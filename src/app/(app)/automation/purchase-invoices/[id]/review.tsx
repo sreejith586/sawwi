@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { MATCHED_BY, money, PushDialog, ResultList, StatusPill, type Status } from "@/components/automation/shared";
 import { buttonClass } from "@/components/ui";
 import type { ErpOpenOrderLine, ErpReceipt } from "@/lib/connectors/types";
+import { PdfResizeHandle, usePdfSplit } from "./pdf-split";
 import { PoMatch } from "./po-match";
 import { approveAction, discardAction, erpDuplicatesAction, pushAction, rereadWithAiAction, retryReadAction, saveDraftAction, unapproveAction } from "@/app/actions/automation";
 import { reviewDraft, type Draft, type DraftLine } from "@/lib/automation/purchase-invoices/draft";
@@ -116,6 +117,7 @@ export function Review({
   const warnings = [...view.serverWarnings, ...review.warnings];
   const lineSum = r2(draft.lines.reduce((s, l) => s + (l.net ?? 0), 0));
   const lineVat = r2(draft.lines.reduce((s, l) => s + (l.vat ?? 0), 0));
+  const { gridRef, gridStyle, gridColumns, share, resizing, setResizing, save: saveSplit } = usePdfSplit();
   const lineQty = Math.round(draft.lines.reduce((s, l) => s + (l.qty ?? 0), 0) * 1000) / 1000;
 
   const set = (patch: Partial<Draft>) => {
@@ -284,10 +286,16 @@ export function Review({
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        {/* The supplier's document, scan or text, as uploaded. */}
-        <section aria-label="Invoice PDF" className="lg:sticky lg:top-4 lg:self-start">
-          <object data={`/api/automation/purchase-invoices/${view.id}/pdf#view=FitH`} type="application/pdf" className="h-[70vh] w-full rounded-xl border border-border bg-surface-muted lg:h-[calc(100dvh-8rem)]">
+      <div ref={gridRef} style={gridStyle} className={`mt-6 grid gap-6 ${gridColumns} ${resizing ? "select-none" : ""}`}>
+        {/* The supplier's document, scan or text, as uploaded. Drag its right edge to resize. */}
+        <section aria-label="Invoice PDF" className="relative lg:sticky lg:top-4 lg:self-start">
+          <PdfResizeHandle gridRef={gridRef} share={share} setResizing={setResizing} save={saveSplit} />
+          <object
+            data={`/api/automation/purchase-invoices/${view.id}/pdf#view=FitH`}
+            type="application/pdf"
+            // While dragging, the PDF viewer would swallow the pointer.
+            className={`h-[70vh] w-full rounded-xl border border-border bg-surface-muted lg:h-[calc(100dvh-8rem)] ${resizing ? "pointer-events-none" : ""}`}
+          >
             <p className="p-4 text-sm">
               Your browser can&apos;t show the PDF here.{" "}
               <a className="underline" href={`/api/automation/purchase-invoices/${view.id}/pdf`} target="_blank" rel="noreferrer">
