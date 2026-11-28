@@ -25,6 +25,15 @@ export const USE_CASES: UseCase[] = [
     href: "/automation/purchase-invoices",
   },
   {
+    id: "three-way-match",
+    title: "Three-way match",
+    flow: "Purchase order + goods receipt (GRN) + supplier invoice → matched, or flagged",
+    summary: "Every supplier invoice Sawwi reads, matched line by line to the vendor's open purchase orders and goods receipts in Business Central. Lines on no order, billed above what was received, or at a different price are flagged before you pay.",
+    value: "Paying for goods never ordered or never received, or at the wrong price, is the costliest purchasing mistake.",
+    status: "live",
+    href: "/automation/three-way-match",
+  },
+  {
     id: "marketplace-settlements",
     title: "Marketplace settlements",
     flow: "Amazon, Noon, Namshi, Trendyol settlement → journal entry",

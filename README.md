@@ -98,11 +98,15 @@ pnpm build
     GRN/PO matches and line coding, and confirm the approvals, pushes and AI readings it lines up as cards. To push to a real tenant, the connection's Entra app needs a permission set that can create
     purchase documents (e.g. D365 PURCH DOC, EDIT). Re-make the sample PDFs with
     `pnpm dlx tsx scripts/make-purchase-invoice-samples.mts`.
-16. **Automation → Marketplace settlements** (D-70–D-73): upload settlement reports (Amazon flat files, Noon or any
+16. **Automation → Three-way match** (D-101): every supplier invoice from Purchase invoices, matched line by line to the
+    vendor's open purchase orders and goods receipts (GRNs) in Business Central. Lines on no order, billed above what was
+    received, or at a different price are listed first; "Resolve" opens the invoice to fix and confirm the match. In the
+    demo store, the GLS-2360 sample matches PO-7002 and GRN PRC-8002.
+17. **Automation → Marketplace settlements** (D-70–D-73): upload settlement reports (Amazon flat files, Noon or any
     marketplace's CSV, Excel or PDF), map each kind of amount to a G/L account once, and get one balanced journal per
     settlement. Review and approve them, then download CSV or add them to a Business Central journal batch, unposted.
     In the demo store, try the two sample reports.
-17. **Automation → COD remittances** (D-74–D-77): upload a courier's cash-on-delivery remittance report. Every parcel is
+18. **Automation → COD remittances** (D-74–D-77): upload a courier's cash-on-delivery remittance report. Every parcel is
     matched to its sales invoice and its cash applied, and parcels collected short, never invoiced, already paid or remitted
     twice are flagged for a decision. The courier's fees and the bank go into a journal. Review and approve, then download CSV or
     add the payments and journal to Business Central, unposted. In the demo store, try the Aramex and SMSA samples.

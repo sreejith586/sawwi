@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AutomationIcon, CalendarIcon, InvoiceIcon, RunsIcon } from "@/components/icons";
+import { AutomationIcon, CalendarIcon, InvoiceIcon, MatchIcon, RunsIcon } from "@/components/icons";
 import { buttonClass } from "@/components/ui";
+import { currentTarget, listViews } from "@/lib/automation/purchase-invoices/service";
 import { listCaptures } from "@/lib/automation/purchase-invoices/store";
+import { threeWay } from "@/lib/automation/purchase-invoices/three-way";
 import { listJournals } from "@/lib/automation/settlements/store";
 import { listRemittances } from "@/lib/automation/cod/store";
 import { USE_CASES } from "@/lib/automation/use-cases";
@@ -17,6 +19,7 @@ export const metadata: Metadata = { title: "Automation" };
 async function LiveCounts({ id }: { id: string }) {
   const session = await getCurrentSession();
   if (!session) return null;
+  if (id === "three-way-match") return <MatchCounts orgKey={session.org.key} />;
   const all = id === "purchase-invoices" ? await listCaptures(session.org.key) : id === "cod-remittances" ? await listRemittances(session.org.key) : await listJournals(session.org.key);
   const count = (s: string) => all.filter((c) => c.status === s).length;
   const toReview = count("needs_review") + count("ready");
@@ -27,10 +30,23 @@ async function LiveCounts({ id }: { id: string }) {
   );
 }
 
+/** Three-way match (D-101): how the invoices stand against their POs and GRNs. */
+async function MatchCounts({ orgKey }: { orgKey: string }) {
+  const [views, target] = await Promise.all([listViews(orgKey), currentTarget(orgKey)]);
+  if (!target) return <p className="mt-3 text-xs text-muted">Connect Business Central to match invoices against purchase orders and goods receipts.</p>;
+  const results = views.filter((v) => v.status !== "failed").map((v) => threeWay(v.draft, { erp: true, pushedToOrder: v.status === "pushed" && v.erp?.mode === "order" }).match);
+  const count = (m: string) => results.filter((r) => r === m).length;
+  return (
+    <p className="mt-3 text-xs text-muted">
+      {results.length === 0 ? "None yet." : `${count("exceptions")} with exceptions · ${count("to_confirm")} to confirm · ${count("matched")} matched · ${count("no_po")} on no PO`}
+    </p>
+  );
+}
+
 export default function AutomationPage() {
   const live = USE_CASES.filter((u) => u.status === "live");
   const soon = USE_CASES.filter((u) => u.status !== "live");
-  const ICONS: Record<string, typeof InvoiceIcon> = { "purchase-invoices": InvoiceIcon, "marketplace-settlements": RunsIcon, "cod-remittances": CalendarIcon };
+  const ICONS: Record<string, typeof InvoiceIcon> = { "purchase-invoices": InvoiceIcon, "marketplace-settlements": RunsIcon, "cod-remittances": CalendarIcon, "three-way-match": MatchIcon };
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Automation</h1>
