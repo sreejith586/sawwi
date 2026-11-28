@@ -1233,3 +1233,11 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
 - **Rejected alternatives:** a separate upload for three-way match (the same PDFs would be read twice, and the push already uses the match); live ERP reads on every page load (slow and costly with many invoices; the links are refreshed by "Match again" and on each read).
 - **Consequences:** Business Central is still the only ERP whose orders and receipts are read; QuickBooks, Xero and NetSuite invoices show "Not checked" until their connectors read POs.
 
+### D-102: The invoice PDF's width on the review page is user-resizable, remembered per browser
+- **Context:** the review page splits the supplier's PDF and the draft at a fixed ratio (5:7, 1:2 on wide screens). Dense invoices need a wider PDF; long line tables need a wider draft. The user asked for a horizontal resize handle on the PDF.
+- **Decision:**
+  - A vertical separator in the gap after the PDF, on large screens only (the page stacks below `lg`). Drag, or arrow keys / Home / End when focused; double-click resets to the default split.
+  - The width is a share of the row (20–75%), not pixels, so it holds across window sizes. It's kept in `localStorage` (`sawwi.invoicePdfWidth`), the same for every invoice, like the chat panel's width.
+  - Same look and behaviour as the chat panel's resize handle.
+- **Rejected alternatives:** saving the width on the user's profile (a per-device preference; not worth a migration); pixel widths (break when the window changes size).
+- **Consequences:** none for the data. A cleared or blocked `localStorage` just means the default split.
