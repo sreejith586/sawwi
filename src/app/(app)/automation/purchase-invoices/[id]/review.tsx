@@ -116,6 +116,7 @@ export function Review({
   const warnings = [...view.serverWarnings, ...review.warnings];
   const lineSum = r2(draft.lines.reduce((s, l) => s + (l.net ?? 0), 0));
   const lineVat = r2(draft.lines.reduce((s, l) => s + (l.vat ?? 0), 0));
+  const lineQty = Math.round(draft.lines.reduce((s, l) => s + (l.qty ?? 0), 0) * 1000) / 1000;
 
   const set = (patch: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...patch }));
@@ -468,17 +469,28 @@ export function Review({
                 </tbody>
                 <tfoot className="border-t border-border text-xs text-muted">
                   <tr>
-                    <td className="px-2 py-2" colSpan={target ? 5 : 4}>
-                      {!locked && (
-                        <button
-                          type="button"
-                          className="text-sm text-brand hover:underline"
-                          onClick={() => set({ lines: [...draft.lines, { description: "", sku: "", qty: 1, unitPrice: null, net: null, vatRate: draft.lines[0]?.vatRate ?? null, vat: null, erpType: null, erpNo: "" }] })}
-                        >
-                          + Add line
-                        </button>
-                      )}
+                    <td className="px-2 py-2" colSpan={target ? 2 : 1}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        {!locked ? (
+                          <button
+                            type="button"
+                            className="text-sm text-brand hover:underline"
+                            onClick={() => set({ lines: [...draft.lines, { description: "", sku: "", qty: 1, unitPrice: null, net: null, vatRate: draft.lines[0]?.vatRate ?? null, vat: null, erpType: null, erpNo: "" }] })}
+                          >
+                            + Add line
+                          </button>
+                        ) : (
+                          <span />
+                        )}
+                        <span>
+                          {draft.lines.length} item{draft.lines.length === 1 ? "" : "s"}
+                        </span>
+                      </div>
                     </td>
+                    <td className="px-2 py-2 text-right tabular-nums" title="Total quantity across all lines">
+                      {lineQty.toLocaleString()}
+                    </td>
+                    <td colSpan={2} />
                     <td className="px-2 py-2 text-right tabular-nums">{money(lineSum)}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{money(lineVat)}</td>
                     <td />

@@ -1220,3 +1220,16 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - Each OCR job starts a fresh worker. That costs about a second, and it's only paid where there's no AI.
   - Scans are no longer cross-checked against an OCR reading when the AI reads them. The AI's own checks (totals, VAT) still run.
   - OCR of a dense Arabic page can still approach 2 GB. Raising the function memory in Vercel (Settings → Functions, 4 GB on Pro) gives OCR-only workspaces headroom.
+
+### D-101: Three-way match gets its own Automation workspace, built on the purchase invoices Sawwi already reads
+- **Context:** the three-way match (D-88, D-92) shipped in #47 as a panel on one purchase invoice's review page. It only shows with Business Central connected and a matched vendor, so in production the user couldn't find it. They asked for it as a feature within Automation; the onboarding question about buying against POs was answered.
+- **Decision:**
+  - **A fourth live use case, "Three-way match"** (`/automation/three-way-match`), second on the Automation page, after Purchase invoices. Its card shows exceptions, to confirm, matched and no-PO counts, or says to connect Business Central.
+  - **No new capture or data.** Invoices still come in through Purchase invoices. The workspace reads the PO and GRN links D-88/D-92 keep on each draft. `three-way.ts` is pure, so the page makes no ERP calls on load; "Match again" re-reads orders and receipts for drafts not yet approved (the existing `refreshErpAction`).
+  - **Per line, worst problem first:** no ERP item; on no open PO with goods received; GRN on another PO; more invoiced than received and not invoiced; price outside the 0.5% tolerance; more than the GRN received. Invoicing part of a receipt is normal and passes, with "300 of 500 received" shown.
+  - **Per invoice:** Exceptions, To confirm (all lines agree but nobody confirmed Sawwi's suggestion), Matched (confirmed, or pushed against the order), No PO, Not checked (no Business Central, no vendor, or no stock lines). Service and expense lines aren't matched.
+  - **The page:** tiles for exceptions, to confirm, matched and price variance not yet pushed; tabs (Needs attention first); one row per invoice with its POs, GRNs and lines matched; "Lines" opens the line-by-line check, ending with the item count and quantity totals (the review page's Lines table shows the same); "Resolve" goes to the invoice's review page, where links are fixed and confirmed as before.
+  - Shown to every workspace, like the other use cases. Failed captures (unread PDFs) are left out.
+- **Rejected alternatives:** a separate upload for three-way match (the same PDFs would be read twice, and the push already uses the match); live ERP reads on every page load (slow and costly with many invoices; the links are refreshed by "Match again" and on each read).
+- **Consequences:** Business Central is still the only ERP whose orders and receipts are read; QuickBooks, Xero and NetSuite invoices show "Not checked" until their connectors read POs.
+
