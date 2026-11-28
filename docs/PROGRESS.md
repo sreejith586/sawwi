@@ -16,7 +16,7 @@ _Updated in every commit. Newest first within each section._
 | 6 | Usage/cost dashboard, scheduled runs, connectors (marketplace APIs, ERP, bank feeds) | Done (#5–#15): usage dashboard (D-25), scheduled runs (D-26), connector framework + Shopify, Business Central and Magento 2 (D-27–D-30), demo store with demo data for all 23 templates (D-31, D-32, D-36), chat sidebar (D-33, D-34, D-35). QuickBooks Online, Xero and NetSuite (D-80–D-85, #46). Live checks and open decisions below |
 | 8 | Email through Resend (reminders, "ready to review" notices, password reset) and public SEO pages (D-44) | In review: email foundation, reminders and notices (D-45, #25); password reset (D-46, #26, based on #25); SEO pages (D-47, this PR, based on #26) |
 | 7 | Go live on Vercel + Neon (D-37): Postgres everywhere (PGlite in dev/tests), private Blob uploads, connector keyring, Vercel deploy, jobs table + Vercel Cron | Done: live at sawwiapp.ai (D-43). Merged: scope (D-37, #16), Postgres everywhere (D-38, #17), files in private Blob (D-39, #18), connector key ring (D-40, #19), Vercel deploy (D-41, #20), docs (#21), jobs table + Vercel Cron (D-42, #22 → #24) |
-| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47) |
+| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). In review: three-way match workspace in Automation (D-101) |
 
 ## In flight
 
@@ -33,6 +33,12 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
+- **Three-way match in Automation** (D-101, `feature/automation-three-way-match`).
+  - **Why:** the match shipped in #47 as a panel on a single invoice's review page, shown only with Business Central connected, so it couldn't be found in production.
+  - **New:** a "Three-way match" use case on the Automation page (with counts) and its workspace at `/automation/three-way-match`: tiles, tabs (Needs attention, Matched, No PO, Not checked, All), one row per invoice with its POs, GRNs and lines matched, a line-by-line check, "Resolve" to the review page and "Match again".
+  - **Built on** the PO/GRN links already on each purchase invoice draft (`three-way.ts`, pure); no new capture, table or migration.
+  - 7 new tests (line and invoice grading, and GLS-2360 against the mock Business Central).
+  - **Line totals:** the purchase invoice review page's Lines table and the board's line-by-line check now end with the number of items and the total quantity (invoiced, and received · open on the board).
 - **Fix: uploads failing on scans, and checkout** (D-100, `fix/production-upload-and-checkout`).
   - **Scans:** 1022825.pdf ran the capture function out of memory in OCR (Vercel log), and the page said only "Check your connection". With the AI on, scans now go straight to the AI. OCR runs only without it, or when the AI can't read the scan, one page at a time, freeing its memory after each page: 3.1 GB → 2.2 GB peak on that file.
   - **Upload errors** now say when Sawwi stopped mid-read, or why the storage upload was refused.

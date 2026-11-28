@@ -52,6 +52,14 @@ export const InvoiceIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** Three documents that agree: PO, goods receipt, invoice. */
+export const MatchIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 4.5h4.5v5H3zM12.5 4.5H17v5h-4.5zM7.75 12h4.5v5h-4.5z" />
+    <path d="M7.5 7h5M5.25 9.5 8.5 12M14.75 9.5 11.5 12" />
+  </Icon>
+);
+
 export const PlusIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M10 4.5v11M4.5 10h11" />
