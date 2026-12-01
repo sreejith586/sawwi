@@ -385,6 +385,8 @@ describe("Accounting connections in a workspace", () => {
     const qbo = await addConnectionFor("quickbooks");
     const xeroMock = mockXero(); // the tokens it issues on sign-in are the ones it accepts
     const x = await completeOAuthConnection("cash", "xero", new URLSearchParams({ code: DEMO_XERO_CODE }), "u", null, deps(xeroMock));
+    // Both demo companies are sandboxes (D-104).
+    await store.setWorkspaceMode("cash", "sandbox", null);
     for (const [id, d] of [
       [qbo, deps(mockQuickBooks())],
       [x.id, deps(xeroMock)],
@@ -402,6 +404,6 @@ describe("Accounting connections in a workspace", () => {
 async function addConnectionFor(provider: "quickbooks"): Promise<string> {
   const { encryptSecret } = await import("./crypto");
   const creds = quickbooks.parseCredentials({ ...DEMO_QBO_CREDENTIALS });
-  const c = await store.insertConnection({ orgKey: "cash", provider, accountLabel: "Sawwi Demo Distribution LLC (Sandbox)", secretEnc: encryptSecret(creds, "sawwi:cash:quickbooks"), createdBy: null });
+  const c = await store.insertConnection({ orgKey: "cash", provider, accountLabel: "Sawwi Demo Distribution LLC (Sandbox)", secretEnc: encryptSecret(creds, "sawwi:cash:quickbooks"), createdBy: null, environment: "sandbox" });
   return c.id;
 }

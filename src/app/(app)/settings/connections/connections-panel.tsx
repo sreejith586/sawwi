@@ -4,7 +4,8 @@ import { LimitText } from "@/components/billing/limit-text";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { addConnectionAction, removeConnectionAction, type ConnectionActionState } from "@/app/actions/connections";
+import { addConnectionAction, removeConnectionAction, setConnectionEnvironmentAction, setWorkspaceModeAction, type ConnectionActionState } from "@/app/actions/connections";
+import { ENV_LABEL, ENVIRONMENTS, type Environment } from "@/lib/connectors/environment";
 import { Pill } from "@/components/data-table";
 import { QueryTable, type QueryColumn } from "@/components/query-table";
 import { buttonClass } from "@/components/ui";
@@ -49,7 +50,55 @@ export function OAuthResult() {
     </p>
   );
 }
-export type ConnectionItem = { id: string; provider: string; accountLabel: string; status: string; lastError: string | null; lastSyncAt: string | null; createdAt: string };
+export type ConnectionItem = { id: string; provider: string; accountLabel: string; status: string; lastError: string | null; lastSyncAt: string | null; createdAt: string; environment: Environment };
+
+const ENV_HINT: Record<Environment, string> = {
+  production: "Your live ERP and stores. Imports, matching and pushes use production connections only.",
+  sandbox: "For testing. Imports, matching and pushes use sandbox connections only; nothing reaches your live systems.",
+};
+
+/** Sandbox or Production for the whole workspace (D-104), with what each mode uses. */
+export function ModeSwitch({ mode, counts, canManage }: { mode: Environment; counts: Record<Environment, number>; canManage: boolean }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string>();
+  const sandbox = mode === "sandbox";
+  return (
+    <section className={`rounded-xl border p-4 ${sandbox ? "border-warn/40 bg-warn-soft/60" : "border-success/30 bg-success-soft/50"}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">This workspace is in</p>
+          <p className={`text-lg font-semibold ${sandbox ? "text-warn" : "text-success"}`}>{ENV_LABEL[mode]} mode</p>
+        </div>
+        <div role="radiogroup" aria-label="Sandbox or Production" className="flex rounded-lg border border-border bg-surface p-0.5">
+          {ENVIRONMENTS.map((env) => (
+            <button
+              key={env}
+              type="button"
+              role="radio"
+              aria-checked={mode === env}
+              disabled={!canManage || pending || mode === env}
+              onClick={() => {
+                const confirmText =
+                  env === "production"
+                    ? `Switch to Production? Imports and pushes will use your ${counts.production} production connection${counts.production === 1 ? "" : "s"}, including your live ERP.`
+                    : `Switch to Sandbox? Imports and pushes will use your ${counts.sandbox} sandbox connection${counts.sandbox === 1 ? "" : "s"} only.`;
+                if (!confirm(confirmText)) return;
+                track("settings_change", { setting: "workspace_mode", value: env });
+                start(async () => setError((await setWorkspaceModeAction(env)).error));
+              }}
+              className={`rounded-md px-3 py-1.5 text-sm ${mode === env ? (env === "sandbox" ? "bg-warn-soft font-semibold text-warn" : "bg-success-soft font-semibold text-success") : "text-muted hover:text-foreground disabled:hover:text-muted"}`}
+            >
+              {ENV_LABEL[env]} <span className="text-xs font-normal text-muted">{counts[env]}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="mt-2 text-sm text-muted">{ENV_HINT[mode]}</p>
+      {!canManage && <p className="mt-1 text-xs text-muted">Only owners and admins can switch.</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+    </section>
+  );
+}
 
 export function AddConnection({ connectors }: { connectors: ConnectorOption[] }) {
   const [provider, setProvider] = useState(connectors[0]?.id ?? "");
@@ -149,7 +198,7 @@ export function AddConnection({ connectors }: { connectors: ConnectorOption[] })
   );
 }
 
-export function ConnectionList({ items, canManage, labels = {} }: { items: ConnectionItem[]; canManage: boolean; labels?: Record<string, string> }) {
+export function ConnectionList({ items, canManage, labels = {}, mode }: { items: ConnectionItem[]; canManage: boolean; labels?: Record<string, string>; mode: Environment }) {
   const [pending, start] = useTransition();
   if (items.length === 0) return <p className="text-sm text-muted">No connections yet.</p>;
   return (
@@ -164,7 +213,32 @@ export function ConnectionList({ items, canManage, labels = {} }: { items: Conne
             </p>
             {c.lastError && <p className="mt-1 text-xs text-danger">{c.lastError}</p>}
           </div>
-          <Pill tone={c.status === "connected" ? "ok" : "high"}>{c.status === "connected" ? "Connected" : "Needs attention"}</Pill>
+          {canManage ? (
+            <select
+              aria-label={`Environment of ${c.accountLabel}`}
+              value={c.environment}
+              disabled={pending}
+              onChange={(e) => {
+                const env = e.target.value;
+                track("settings_change", { setting: "connection_environment", value: env });
+                start(async () => void (await setConnectionEnvironmentAction(c.id, env)));
+              }}
+              className={`h-7 rounded-full border px-2 text-xs font-medium ${c.environment === "sandbox" ? "border-warn/40 bg-warn-soft text-warn" : "border-success/30 bg-success-soft text-success"}`}
+            >
+              {ENVIRONMENTS.map((env) => (
+                <option key={env} value={env}>
+                  {ENV_LABEL[env]}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <Pill tone={c.environment === "sandbox" ? "high" : "ok"}>{ENV_LABEL[c.environment]}</Pill>
+          )}
+          {c.environment === mode ? (
+            <Pill tone={c.status === "connected" ? "ok" : "high"}>{c.status === "connected" ? "Connected" : "Needs attention"}</Pill>
+          ) : (
+            <span className="text-xs text-muted">Not used in {ENV_LABEL[mode]} mode</span>
+          )}
           {canManage && (
             <button
               type="button"

@@ -4,7 +4,8 @@ import { refresh } from "next/cache";
 import { connectorsEnabled } from "@/lib/connectors/crypto";
 import { connectorById } from "@/lib/connectors/registry";
 import { addConnection } from "@/lib/connectors/service";
-import { deleteConnection } from "@/lib/connectors/store";
+import { isEnvironment } from "@/lib/connectors/environment";
+import { deleteConnection, getConnection, setConnectionEnvironment, setWorkspaceMode } from "@/lib/connectors/store";
 import { ConnectorError } from "@/lib/connectors/types";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { blockFor } from "@/lib/saas/limits";
@@ -42,4 +43,25 @@ export async function removeConnectionAction(id: string) {
   if (!session || !canManageTeam(session.access) || isDemoOrg(session.org.key)) return;
   await deleteConnection(session.org.key, id);
   refresh();
+}
+
+/** Switches the workspace between Sandbox and Production (D-104): which connections every import and push uses. */
+export async function setWorkspaceModeAction(mode: string): Promise<{ error?: string }> {
+  const session = await getCurrentSession();
+  if (!session || !canManageTeam(session.access)) return { error: "Only workspace owners and admins can switch between Sandbox and Production." };
+  if (isDemoOrg(session.org.key)) return { error: "The live demo always uses its sandbox sources." };
+  if (!isEnvironment(mode)) return { error: "Pick Sandbox or Production." };
+  await setWorkspaceMode(session.org.key, mode, session.user.id);
+  refresh();
+  return {};
+}
+
+/** Marks one connection as sandbox or production (D-104), when Sawwi guessed wrong. */
+export async function setConnectionEnvironmentAction(id: string, environment: string): Promise<{ error?: string }> {
+  const session = await getCurrentSession();
+  if (!session || !canManageTeam(session.access) || isDemoOrg(session.org.key)) return { error: "Only workspace owners and admins can change this." };
+  if (!isEnvironment(environment) || !(await getConnection(session.org.key, id))) return { error: "That connection no longer exists." };
+  await setConnectionEnvironment(session.org.key, id, environment);
+  refresh();
+  return {};
 }

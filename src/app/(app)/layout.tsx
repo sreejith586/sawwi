@@ -3,6 +3,7 @@ import { ChatPanel } from "@/components/shell/chat-panel";
 import { ActiveNavItems, NavItems, Sidebar } from "@/components/shell/sidebar";
 import { SettingsMenu, SettingsMenuSkeleton } from "@/components/shell/settings-menu";
 import { PlanBanner } from "@/components/shell/plan-banner";
+import { EnvironmentBadge, EnvironmentBanner } from "@/components/shell/environment-banner";
 import { ThemeScope } from "@/components/shell/theme-scope";
 import { TopBar } from "@/components/shell/top-bar";
 import { labelOf, ROLES } from "@/lib/profile/options";
@@ -54,7 +55,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         }
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar />
+        <TopBar
+          badge={
+            <Suspense fallback={null}>
+              <EnvironmentBadge />
+            </Suspense>
+          }
+        />
+        <Suspense fallback={null}>
+          <EnvironmentBanner />
+        </Suspense>
         <Suspense fallback={null}>
           <PlanBanner />
         </Suspense>

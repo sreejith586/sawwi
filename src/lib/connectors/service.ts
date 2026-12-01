@@ -5,11 +5,12 @@ import { ingestFiles } from "@/lib/runs/engine";
 import type { Run } from "@/lib/runs/types";
 import { decryptSecret, encryptSecret } from "./crypto";
 import { isDemoOrg } from "@/lib/demo/demo";
+import { detectEnvironment, modeMismatch, type Environment } from "./environment";
 import { demoDeps, demoSourceFor, demoSourceOffers } from "./mock";
 import { assertPublicUrl } from "./net-guard";
 import { connectorById } from "./registry";
 import * as store from "./store";
-import { ConnectorError, type Connector, type ConnectorDeps, type PullWindow } from "./types";
+import { ConnectorError, ModeMismatchError, type Connector, type ConnectorDeps, type PullWindow } from "./types";
 
 // Connections per workspace: add (validate + test + encrypt), remove, and pull a report
 // into a run slot. A pull becomes a CSV "upload", so mapping and matching are unchanged.
@@ -44,7 +45,16 @@ export async function completeOAuthConnection(orgKey: string, provider: string, 
   const credentials = connector.parseCredentials(await connector.oauth.complete(app, query, redirectUri, deps));
   const { accountLabel } = await connector.test(credentials, deps);
   const secretEnc = encryptSecret(credentials, aad(orgKey, provider));
-  return (await store.reconnect(orgKey, provider, accountLabel, secretEnc)) ?? (await store.insertConnection({ orgKey, provider, accountLabel, secretEnc, createdBy }));
+  const environment = detectEnvironment(provider, credentials, accountLabel);
+  return (await store.reconnect(orgKey, provider, accountLabel, secretEnc)) ?? (await insertFirstSetsMode({ orgKey, provider, accountLabel, secretEnc, createdBy, environment }));
+}
+
+/** Saves a new connection. A workspace's first connection sets its mode (D-104); after that only an admin switches it. */
+async function insertFirstSetsMode(c: Parameters<typeof store.insertConnection>[0] & { environment: Environment }) {
+  const first = (await store.listConnections(c.orgKey)).length === 0;
+  const saved = await store.insertConnection(c);
+  if (first) await store.setWorkspaceMode(c.orgKey, c.environment, c.createdBy);
+  return saved;
 }
 
 export async function addConnection(orgKey: string, provider: string, input: Record<string, string>, createdBy: string | null, deps: ConnectorDeps = liveDeps) {
@@ -53,7 +63,8 @@ export async function addConnection(orgKey: string, provider: string, input: Rec
   if (connector.oauth) throw new ConnectorError(`Use “Connect with ${connector.label}”.`);
   const credentials = connector.parseCredentials(input);
   const { accountLabel } = await connector.test(credentials, deps);
-  return await store.insertConnection({ orgKey, provider, accountLabel, secretEnc: encryptSecret(credentials, aad(orgKey, provider)), createdBy });
+  const environment = detectEnvironment(provider, credentials, accountLabel);
+  return await insertFirstSetsMode({ orgKey, provider, accountLabel, secretEnc: encryptSecret(credentials, aad(orgKey, provider)), createdBy, environment });
 }
 
 /**
@@ -76,12 +87,17 @@ export async function openConnection(
     const sandbox = await loadSandbox();
     const connector = connectorById("business-central");
     if (!sandbox || !connector || isDemoOrg(orgKey)) throw new ConnectorError("That connection no longer exists.");
+    const wrongMode = modeMismatch({ accountLabel: sandbox.file.company, environment: "sandbox" }, await store.getWorkspaceMode(orgKey));
+    if (wrongMode) throw new ModeMismatchError(wrongMode);
     return { connector, credentials: sandboxCredentials(sandbox.file), deps: sandbox.deps, accountLabel: `${sandbox.file.company} (mock sandbox, local)`, demo: false };
   }
   const connection = await store.getConnection(orgKey, connectionId);
   const sealed = connection && await store.getConnectionSecret(orgKey, connectionId);
   const connector = connection && connectorById(connection.provider);
   if (!connection || !sealed || !connector) throw new ConnectorError("That connection no longer exists.");
+  // Sandbox and production never mix (D-104): every read and write goes through here.
+  const wrongMode = modeMismatch(connection, await store.getWorkspaceMode(orgKey));
+  if (wrongMode) throw new ModeMismatchError(wrongMode);
   return { connector, credentials: decryptSecret<Record<string, string>>(sealed, aad(orgKey, connector.id)), deps: savingDeps(deps, orgKey, connectionId, connector.id), accountLabel: connection.accountLabel, demo: false };
 }
 
@@ -108,6 +124,8 @@ export async function pullIntoRun(
   const sealed = demo ? undefined : await store.getConnectionSecret(run.orgKey, connectionId);
   const connector = connectorById(demo?.provider ?? connection?.provider ?? "");
   if (!connector || (!demo && (!connection || !sealed))) throw new ConnectorError("That connection no longer exists.");
+  const wrongMode = connection && modeMismatch(connection, await store.getWorkspaceMode(run.orgKey));
+  if (wrongMode) throw new ModeMismatchError(wrongMode);
   const provider = connector.id;
   const accountLabel = demo?.accountLabel ?? connection!.accountLabel;
   if (!connector.reports.some((r) => r.id === report) || (demo && !demoSourceOffers(demo, report))) throw new ConnectorError("Unknown report.");
