@@ -103,7 +103,7 @@ export function mockXero(options: MockXeroOptions = {}): FetchLike {
       default:
         return reply(404, { Message: `The mock doesn't serve ${resource}` });
     }
-    const statuses = q.get("Statuses")?.split(",");
+    const statuses = (q.get("Statuses") ?? q.get("status"))?.split(",");
     if (statuses) rows = rows.filter((r) => statuses.includes(String(r.Status)));
     const size = options.pageSize ?? Math.min(Number(q.get("pageSize") ?? 100), 1000);
     const page = Number(q.get("page") ?? 1);

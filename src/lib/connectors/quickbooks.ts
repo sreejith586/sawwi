@@ -1,6 +1,6 @@
 import { num, str } from "./format";
 import { accessTokenFor, appFromEnv, parseTokens, tokenRequest, type OAuthTokens } from "./oauth";
-import { ConnectorError, type Connector, type ConnectorDeps, type PullWindow } from "./types";
+import { ConnectorError, type Connector, type ConnectorDeps, type OpenPurchaseOrderReader, type PullWindow } from "./types";
 
 // QuickBooks Online, Accounting API v3 (D-82). Read-only.
 //
@@ -225,6 +225,36 @@ async function poNumbersFor(s: Session, ids: string[]): Promise<Map<string, stri
 
 // ─── Connector ────────────────────────────────────────────────────────────────
 
+// ─── Open purchase orders, page by page (D-103) ──────────────────────────────
+
+/** Orders per page. QuickBooks tracks no received or billed quantity on PO lines, so those are null. */
+export const QBO_OPEN_PO_PAGE = 200;
+
+export const qboOpenPurchaseOrders: OpenPurchaseOrderReader<QuickBooksCredentials> = {
+  async *pages(creds, cursor, deps) {
+    const s = await openSession(creds, deps);
+    const state = cursor ? (JSON.parse(cursor) as { start: number; lcy: string }) : { start: 1, lcy: await homeCurrency(s) };
+    for (let start = Number(state.start) || 1; ; start += QBO_OPEN_PO_PAGE) {
+      const sql = `SELECT * FROM PurchaseOrder WHERE POStatus = 'Open' ORDERBY Id STARTPOSITION ${start} MAXRESULTS ${QBO_OPEN_PO_PAGE}`;
+      const page = await getJson(s, `/query?query=${encodeURIComponent(sql)}`);
+      const docs = ((page.QueryResponse as Doc | undefined)?.PurchaseOrder as Doc[] | undefined) ?? [];
+      const lines = docs.flatMap((d) =>
+        detailLines(d, ["ItemBasedExpenseLineDetail"]).map((l) => {
+          const x = lineDetail(l);
+          return {
+            orderNumber: str(d.DocNumber || d.Id), orderDate: str(d.TxnDate), vendorNumber: str(ref(d.VendorRef).value), vendorName: str(ref(d.VendorRef).name), expectedDate: str(d.DueDate),
+            itemNumber: str(ref(x.ItemRef).name), description: str(l.Description), quantity: Number(x.Qty ?? 0), received: null, invoiced: null,
+            unitPrice: Number(x.UnitPrice ?? 0), lineAmount: Number(l.Amount ?? 0), currency: currency(d, state.lcy), status: str(d.POStatus),
+          };
+        }),
+      );
+      const last = docs.length < QBO_OPEN_PO_PAGE;
+      yield { lines, next: last ? undefined : JSON.stringify({ start: start + QBO_OPEN_PO_PAGE, lcy: state.lcy }) };
+      if (last) return;
+    }
+  },
+};
+
 export const quickbooks: Connector<QuickBooksCredentials> = {
   id: "quickbooks",
   label: "QuickBooks Online",
@@ -268,4 +298,6 @@ export const quickbooks: Connector<QuickBooksCredentials> = {
     if (spec.needsPoNumbers) ctx.poNumbers = await poNumbersFor(s, [...new Set(docs.flatMap(poIdsOf))]);
     return { headers: [...spec.columns], rows: docs.flatMap((d) => spec.rows(d, ctx)) };
   },
+
+  openPurchaseOrders: qboOpenPurchaseOrders,
 };
