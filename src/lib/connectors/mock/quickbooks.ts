@@ -85,6 +85,8 @@ function runQuery(sql: string): Doc {
   const from = /TxnDate >= '([\d-]+)'/.exec(sql)?.[1];
   const to = /TxnDate <= '([\d-]+)'/.exec(sql)?.[1];
   if (from && to) rows = rows.filter((r) => inWindow(String(r.TxnDate), from, to));
+  const poStatus = /POStatus = '(\w+)'/.exec(sql)?.[1];
+  if (poStatus) rows = rows.filter((r) => r.POStatus === poStatus);
   const ids = /Id IN \(([^)]*)\)/.exec(sql)?.[1];
   if (ids) {
     const wanted = ids.split(",").map((s) => s.trim().replace(/^'|'$/g, ""));

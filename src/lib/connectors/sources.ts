@@ -10,6 +10,8 @@ export type ImportSource = {
   provider: string;
   status: string;
   reports: { id: string; label: string; slots: string[] }[];
+  /** Can list every open purchase order, for "Pull open POs" (D-103). */
+  openPos: boolean;
 };
 
 const reportsOf = (id: string) => connectorById(id)?.reports.map(({ id, label, slots }) => ({ id, label, slots })) ?? [];
@@ -23,11 +25,12 @@ export async function importSources(orgKey: string): Promise<ImportSource[]> {
       provider: d.provider,
       status: "connected",
       reports: reportsOf(d.provider).filter((r) => demoSourceOffers(d, r.id)),
+      openPos: Boolean(connectorById(d.provider)?.openPurchaseOrders) && demoSourceOffers(d, "purchase_order_lines"),
     }));
   }
   return (await listConnections(orgKey)).flatMap((c) => {
     const connector = availableConnectors().find((x) => x.id === c.provider);
     if (!connector) return [];
-    return [{ connectionId: c.id, label: `${connector.label}: ${c.accountLabel}`, provider: c.provider, status: c.status, reports: connector.reports.map(({ id, label, slots }) => ({ id, label, slots })) }];
+    return [{ connectionId: c.id, label: `${connector.label}: ${c.accountLabel}`, provider: c.provider, status: c.status, reports: connector.reports.map(({ id, label, slots }) => ({ id, label, slots })), openPos: Boolean(connector.openPurchaseOrders) }];
   });
 }

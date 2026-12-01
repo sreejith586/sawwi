@@ -12,6 +12,7 @@ import { answer, reconcileRun, setFieldColumn, type RunActionResult } from "@/ap
 import type { ChatIntent } from "@/lib/insights/chat";
 import { DemoFill } from "@/components/connectors/demo-fill";
 import { ImportFromConnection } from "@/components/connectors/import-from-connection";
+import { RunOpenPos } from "@/components/connectors/run-open-pos";
 import { Pill } from "@/components/data-table";
 import { useChatPanelSlot } from "@/components/shell/chat-panel";
 import { QueryTable, type QueryColumn } from "@/components/query-table";
@@ -377,6 +378,7 @@ function SlotCard(props: {
               )}
             </label>
           )}
+          <RunOpenPos runId={props.runId} templateId={props.templateId} slotKey={slot.key} sources={props.sources} onView={props.onView} onError={props.onError} />
           <ImportFromConnection runId={props.runId} templateId={props.templateId} slotKey={slot.key} sources={props.sources} onView={props.onView} onError={props.onError} />
         </div>
       </div>
