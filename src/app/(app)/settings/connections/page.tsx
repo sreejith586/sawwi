@@ -4,10 +4,10 @@ import { connectorsEnabled } from "@/lib/connectors/crypto";
 import { DEMO_SOURCES } from "@/lib/connectors/mock";
 import { availableConnectors, CONNECTORS } from "@/lib/connectors/registry";
 import { syncRows } from "@/lib/connectors/rows";
-import { listConnections } from "@/lib/connectors/store";
+import { getWorkspaceMode, listConnections } from "@/lib/connectors/store";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { canManageTeam, getCurrentSession } from "@/lib/saas/session";
-import { AddConnection, ConnectionList, OAuthResult, SyncHistory } from "./connections-panel";
+import { AddConnection, ConnectionList, ModeSwitch, OAuthResult, SyncHistory } from "./connections-panel";
 
 export const metadata: Metadata = { title: "Connections" };
 
@@ -20,7 +20,11 @@ async function Connections() {
   const canManage = canManageTeam(session.access);
   const enabled = connectorsEnabled();
   // Only what the browser needs: no secrets ever leave the server.
-  const items = (await listConnections(orgKey)).map(({ id, provider, accountLabel, status, lastError, lastSyncAt, createdAt }) => ({ id, provider, accountLabel, status, lastError, lastSyncAt, createdAt }));
+  const [all, mode] = await Promise.all([listConnections(orgKey), getWorkspaceMode(orgKey)]);
+  const items = all.map(({ id, provider, accountLabel, status, lastError, lastSyncAt, createdAt, environment }) => ({ id, provider, accountLabel, status, lastError, lastSyncAt, createdAt, environment }));
+  // The current mode's connections first (D-104).
+  items.sort((a, b) => Number(b.environment === mode) - Number(a.environment === mode));
+  const counts = { production: items.filter((c) => c.environment === "production").length, sandbox: items.filter((c) => c.environment === "sandbox").length };
   const connectors = availableConnectors().map(({ id, label, description, fields, oauth }) => ({
     id,
     label,
@@ -32,6 +36,7 @@ async function Connections() {
   return (
     <div className="space-y-10">
       <OAuthResult />
+      <ModeSwitch mode={mode} counts={counts} canManage={canManage} />
       <p className="text-sm text-muted">
         Connect a source once and pull its data straight into a reconciliation instead of exporting and uploading a file. Sawwi only reads, and
         imported data goes through the same column mapping as an upload, so it is remembered next time.
@@ -40,7 +45,11 @@ async function Connections() {
       <section>
         <h2 className="text-sm font-semibold">Your connections</h2>
         <div className="mt-3">
-          <ConnectionList items={items} canManage={canManage} labels={labels} />
+          <ConnectionList items={items} canManage={canManage} labels={labels} mode={mode} />
+          <p className="mt-2 text-xs text-muted">
+            Sawwi marks each connection Sandbox or Production from what the provider says (e.g. a Business Central environment called Sandbox, a NetSuite
+            _SB account). Change it here if it guessed wrong.
+          </p>
         </div>
       </section>
 

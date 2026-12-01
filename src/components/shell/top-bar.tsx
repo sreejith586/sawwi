@@ -12,7 +12,7 @@ const iconButton =
 
 // Content top bar: menu + logo on phones, and the button that opens the right chat panel
 // (components/shell/chat-panel.tsx) everywhere.
-export function TopBar() {
+export function TopBar({ badge }: { badge?: React.ReactNode }) {
   const chatOpen = useChatPanelOpen();
 
   return (
@@ -23,12 +23,14 @@ export function TopBar() {
       <Link href="/home" className="flex items-center md:hidden">
         <LogoLockup />
       </Link>
+      {/* Sandbox or Production (D-104), rendered on the server. */}
+      <div className="ml-auto flex items-center">{badge}</div>
       <button
         type="button"
         onClick={toggleChatPanel}
         aria-expanded={chatOpen}
         aria-controls="chat-panel"
-        className={`${iconButton} relative ml-auto ${chatOpen ? "bg-surface-muted text-foreground" : ""}`}
+        className={`${iconButton} relative ${chatOpen ? "bg-surface-muted text-foreground" : ""}`}
         aria-label={chatOpen ? "Close Ask Sawwi" : "Open Ask Sawwi"}
         title="Ask Sawwi"
       >

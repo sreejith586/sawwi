@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { connectorById } from "@/lib/connectors/registry";
 import { demoConnectionId } from "@/lib/connectors/mock";
 import { liveDeps, openConnection } from "@/lib/connectors/service";
-import { listConnections } from "@/lib/connectors/store";
+import { activeConnections } from "@/lib/connectors/store";
 import { ConnectorError, type ConnectorDeps, type ErpInvoiceRef } from "@/lib/connectors/types";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { parseUploads, UnsupportedFileError } from "@/lib/files/parse";
@@ -33,7 +33,7 @@ export type CodTarget = { connectionId: string; label: string };
 /** Connections that take customer payments and journal lines. In the demo, the store company (D-77). */
 export async function codTargets(orgKey: string): Promise<CodTarget[]> {
   if (isDemoOrg(orgKey)) return [{ connectionId: demoConnectionId("business-central-store"), label: "Business Central: Sawwi Demo Store LLC (Sandbox, mock)" }];
-  return (await listConnections(orgKey)).flatMap((c) => {
+  return (await activeConnections(orgKey)).flatMap((c) => {
     const connector = connectorById(c.provider);
     return connector?.customerPayments && connector.journals ? [{ connectionId: c.id, label: `${connector.label}: ${c.accountLabel}` }] : [];
   });

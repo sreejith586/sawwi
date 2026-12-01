@@ -5,7 +5,7 @@ import { demoConnectionId } from "@/lib/connectors/mock";
 import { loadSandbox, sandboxPath, SANDBOX_CONNECTION_ID } from "@/lib/connectors/mock/sandbox";
 import { connectorById } from "@/lib/connectors/registry";
 import { liveDeps, openConnection } from "@/lib/connectors/service";
-import { listConnections } from "@/lib/connectors/store";
+import { activeConnections, getWorkspaceMode } from "@/lib/connectors/store";
 import { ConnectorError, type ConnectorDeps, type ErpOpenOrderLine, type ErpReceipt } from "@/lib/connectors/types";
 import { extractPdf, PdfInputError, ScanNotRead } from "@/lib/pdf";
 import { llmAvailable, type LlmUsage } from "@/lib/mapping/llm";
@@ -40,12 +40,12 @@ export type PushTarget = { connectionId: string; label: string };
 /** Connections whose connector can write purchase invoices. The demo store has its mock Business Central. */
 export async function pushTargets(orgKey: string): Promise<PushTarget[]> {
   if (isDemoOrg(orgKey)) return [{ connectionId: demoConnectionId("business-central"), label: "Business Central: Sawwi Demo Trading LLC (Sandbox, mock)" }];
-  const real = (await listConnections(orgKey)).flatMap((c) => {
+  const real = (await activeConnections(orgKey)).flatMap((c) => {
     const connector = connectorById(c.provider);
     return connector?.purchaseInvoices ? [{ connectionId: c.id, label: `${connector.label}: ${c.accountLabel}` }] : [];
   });
   // The local mock sandbox (D-94), when a developer has one configured; never in production.
-  const sandbox = sandboxPath() ? await loadSandbox() : undefined;
+  const sandbox = sandboxPath() && (await getWorkspaceMode(orgKey)) === "sandbox" ? await loadSandbox() : undefined;
   return sandbox ? [...real, { connectionId: SANDBOX_CONNECTION_ID, label: `Business Central: ${sandbox.file.company} (mock sandbox, local)` }] : real;
 }
 
