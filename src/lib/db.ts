@@ -466,6 +466,24 @@ CREATE TABLE IF NOT EXISTS open_po_lines (
   PRIMARY KEY (pull_id, seq)
 );`,
   },
+  {
+    id: 13,
+    name: "sandbox and production: per connection, and the workspace's mode (D-104)",
+    sql: `
+ALTER TABLE connections ADD COLUMN IF NOT EXISTS environment TEXT NOT NULL DEFAULT 'production';
+UPDATE connections SET environment = 'sandbox'
+  WHERE LOWER(account_label) LIKE '%(sandbox%' OR LOWER(account_label) LIKE '%(test%' OR LOWER(account_label) LIKE '%(uat%'
+     OR LOWER(account_label) LIKE '%(dev%' OR LOWER(account_label) LIKE '%(staging%' OR LOWER(account_label) LIKE '%(qa%';
+CREATE TABLE IF NOT EXISTS workspace_modes (
+  org_key TEXT PRIMARY KEY,
+  mode TEXT NOT NULL,
+  changed_by TEXT,
+  changed_at TEXT NOT NULL
+);
+INSERT INTO workspace_modes (org_key, mode, changed_at)
+  SELECT org_key, 'sandbox', 'migration 13' FROM connections GROUP BY org_key HAVING bool_and(environment = 'sandbox')
+  ON CONFLICT (org_key) DO NOTHING;`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db";
+import { isEnvironment, type Environment } from "./environment";
 
 // All SQL for connections (D-28). The encrypted secret never leaves this module except
 // to the service that decrypts it for a pull; listing functions don't return it.
@@ -17,6 +18,8 @@ export type Connection = {
   lastError: string | null;
   lastSyncAt: string | null;
   createdAt: string;
+  /** Sandbox or production (D-104). */
+  environment: Environment;
 };
 
 const toConnection = (r: Row): Connection => ({
@@ -28,11 +31,15 @@ const toConnection = (r: Row): Connection => ({
   lastError: r.last_error === null ? null : String(r.last_error),
   lastSyncAt: r.last_sync_at === null ? null : String(r.last_sync_at),
   createdAt: String(r.created_at),
+  environment: r.environment === "sandbox" ? "sandbox" : "production",
 });
 
-export async function insertConnection(c: { orgKey: string; provider: string; accountLabel: string; secretEnc: string; createdBy: string | null }): Promise<Connection> {
+export async function insertConnection(c: { orgKey: string; provider: string; accountLabel: string; secretEnc: string; createdBy: string | null; environment?: Environment }): Promise<Connection> {
   const id = randomUUID();
-  await getDb().run("INSERT INTO connections (id, org_key, provider, account_label, secret_enc, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, 'connected', ?, ?)", id, c.orgKey, c.provider, c.accountLabel, c.secretEnc, c.createdBy, new Date().toISOString());
+  await getDb().run(
+    "INSERT INTO connections (id, org_key, provider, account_label, secret_enc, status, created_by, created_at, environment) VALUES (?, ?, ?, ?, ?, 'connected', ?, ?, ?)",
+    id, c.orgKey, c.provider, c.accountLabel, c.secretEnc, c.createdBy, new Date().toISOString(), c.environment ?? "production",
+  );
   return (await getConnection(c.orgKey, id))!;
 }
 
@@ -48,6 +55,29 @@ export async function getConnectionSecret(orgKey: string, id: string): Promise<s
 
 export async function listConnections(orgKey: string): Promise<Connection[]> {
   return ((await getDb().all("SELECT * FROM connections WHERE org_key = ? ORDER BY created_at", orgKey)) as Row[]).map(toConnection);
+}
+
+/** The workspace's connections usable in its current mode (D-104): sandbox ones in Sandbox mode, production ones otherwise. */
+export async function activeConnections(orgKey: string): Promise<Connection[]> {
+  const mode = await getWorkspaceMode(orgKey);
+  return (await listConnections(orgKey)).filter((c) => c.environment === mode);
+}
+
+export async function setConnectionEnvironment(orgKey: string, id: string, environment: Environment) {
+  await getDb().run("UPDATE connections SET environment = ? WHERE id = ? AND org_key = ?", environment, id, orgKey);
+}
+
+/** Sandbox or Production for the whole workspace (D-104). Production unless switched. */
+export async function getWorkspaceMode(orgKey: string): Promise<Environment> {
+  const r = (await getDb().get("SELECT mode FROM workspace_modes WHERE org_key = ?", orgKey)) as Row | undefined;
+  return isEnvironment(r?.mode) ? r.mode : "production";
+}
+
+export async function setWorkspaceMode(orgKey: string, mode: Environment, changedBy: string | null) {
+  await getDb().run(
+    "INSERT INTO workspace_modes (org_key, mode, changed_by, changed_at) VALUES (?, ?, ?, ?) ON CONFLICT (org_key) DO UPDATE SET mode = excluded.mode, changed_by = excluded.changed_by, changed_at = excluded.changed_at",
+    orgKey, mode, changedBy, new Date().toISOString(),
+  );
 }
 
 /** Stores rotated OAuth tokens (D-81). */

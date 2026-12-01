@@ -377,6 +377,8 @@ Any of these also enables the emailed reminders that D-26 deferred.
 - Reading: `GET /api/open-pos/{id}` pages, searches (PO, vendor, item) and filters (received not invoiced, not yet received) on the server, with a summary; `/export` streams CSV.
 - Used by: the three-way match workspace ("Open purchase orders" panel) and any run slot the PO report is made for (`po`), through `POST /api/runs/{id}/open-pos`, which writes the pull as that slot's file with the PO report's column names, so it maps with no questions. Logged in `connection_syncs` as `open_purchase_orders`.
 
+**Sandbox and production (D-104).** `connections.environment` is `sandbox` or `production`, detected on connect (`environment.ts`) and editable; `workspace_modes.mode` is the workspace's mode (migration 13). `store.activeConnections()` is what every picker lists (import sources, open-PO sources, push targets); `openConnection` and `pullIntoRun` refuse the other mode with `ModeMismatchError`. The layout shows `EnvironmentBadge` in the top bar and `EnvironmentBanner` in Sandbox mode; the switch is `ModeSwitch` in Settings → Connections.
+
 ## 10. Automation (Phase 9, D-60–D-101)
 
 Reconciliation checks work after it's done; Automation does the work: a document in, a reviewed ERP entry out. The section sits beside Reconciliation in the sidebar (Reconcile / Automate groups). `/automation` lists the use cases from `src/lib/automation/use-cases.ts`: the live one, then the backlog ranked by value and marked "Coming soon" (D-60).
@@ -515,7 +517,7 @@ Every event also carries GA4's page fields (route only). Counts are numbers of i
 | `agent_action_proposed` | `action`: approve, confirm_match, push, read_with_ai, retry_failed, delete; `count` | The agent shows an action card |
 | `agent_action_confirmed` | `action`; `count`, `ok_count`, `failed_count` | The user confirms a card |
 | `agent_action_cancelled` | `action`; `count` | The user cancels a card |
-| `settings_change` | `setting`: business_profile, email_prefs, theme, member_invite, member_access, member_status, member_remove, schedule_create, schedule_pause, schedule_delete, push_target, analytics_consent; `value` (a category, e.g. dark, weekly, editor) | A setting is changed |
+| `settings_change` | `setting`: business_profile, email_prefs, theme, member_invite, member_access, member_status, member_remove, schedule_create, schedule_pause, schedule_delete, push_target, workspace_mode, connection_environment, analytics_consent; `value` (a category, e.g. dark, weekly, editor) | A setting is changed |
 | `plan_upgrade_click` | `plan` (plan id); `action`: checkout, request, portal | Subscribe, Choose/Talk to us, or Manage billing |
 | `plan_limit_hit` | `limit`: runs, invoices, members, connectors, schedules, ai_reads, agent_calls; `plan` (plan id, e.g. free) | The server refuses something because of a plan limit (D-99). Sent from `lib/saas/limits.ts` through the flash cookie; skipped where there's no response to carry it |
 | `error_shown` | `area` (normalised route) | Any error alert (`role="alert"`) appears |

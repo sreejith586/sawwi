@@ -26,6 +26,8 @@ export type SettingName =
   | "schedule_pause"
   | "schedule_delete"
   | "push_target"
+  | "workspace_mode"
+  | "connection_environment"
   | "analytics_consent";
 
 export type AnalyticsEvents = {
