@@ -16,7 +16,7 @@ _Updated in every commit. Newest first within each section._
 | 6 | Usage/cost dashboard, scheduled runs, connectors (marketplace APIs, ERP, bank feeds) | Done (#5–#15): usage dashboard (D-25), scheduled runs (D-26), connector framework + Shopify, Business Central and Magento 2 (D-27–D-30), demo store with demo data for all 23 templates (D-31, D-32, D-36), chat sidebar (D-33, D-34, D-35). QuickBooks Online, Xero and NetSuite (D-80–D-85, #46). Live checks and open decisions below |
 | 8 | Email through Resend (reminders, "ready to review" notices, password reset) and public SEO pages (D-44) | In review: email foundation, reminders and notices (D-45, #25); password reset (D-46, #26, based on #25); SEO pages (D-47, this PR, based on #26) |
 | 7 | Go live on Vercel + Neon (D-37): Postgres everywhere (PGlite in dev/tests), private Blob uploads, connector keyring, Vercel deploy, jobs table + Vercel Cron | Done: live at sawwiapp.ai (D-43). Merged: scope (D-37, #16), Postgres everywhere (D-38, #17), files in private Blob (D-39, #18), connector key ring (D-40, #19), Vercel deploy (D-41, #20), docs (#21), jobs table + Vercel Cron (D-42, #22 → #24) |
-| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). In review: resizable PDF on the invoice review page (D-102) |
+| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). In review: "Pull open POs" (D-103) |
 
 ## In flight
 
@@ -26,6 +26,7 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
+| Pull open POs (D-103) | `feature/pull-open-pos` | this PR | Open POs session |
 
 Merged on 28 Nov 2026: three-way match workspace (D-101, #53); Vercel Web Analytics with cleaned paths (D-98, #48); Google Analytics 4 and Microsoft Clarity (D-97, #50); purchase invoices, three-way match and the chat agent (D-86–D-96, #47); QuickBooks Online, Xero and NetSuite connectors (D-80–D-85, #46, rebased on #47).
 
@@ -33,6 +34,14 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
+- **Pull open POs** (D-103, `feature/pull-open-pos`).
+  - **New:** a "Pull open POs" button wherever open purchase orders matter, when an ERP is connected (Business Central, QuickBooks Online, Xero or NetSuite):
+    - the three-way match workspace gets an "Open purchase orders" panel: lines, orders and vendors, lines received but not invoiced, value still to invoice; searchable, filterable, paged list; CSV download;
+    - a reconciliation's PO slot (three-way match template) can take every open PO line as its file, whatever its date; it maps with no questions.
+  - **Large volumes:** read page by page in ~20-second steps driven by the browser, saved as they come, with a running count and Stop. Resumes where it stopped; one step at a time per pull; up to 200,000 lines. The table pages and searches on the server.
+  - **Code:** `openPurchaseOrders` on the four ERP connectors; `lib/connectors/open-pos.ts` and `open-pos-store.ts`; migration 12; `/api/open-pos`, `/api/open-pos/{id}`, `/api/open-pos/{id}/export`, `/api/runs/{id}/open-pos`.
+  - 7 new tests (each reader against its mock, resuming from a cursor, stepping, replacing, locking, failure, workspace wipe, run slot mapping).
+  - **Checked in the browser** (dev server, live demo): Business Central pull → 4 lines, 4 POs, 2 vendors, 1 received not invoiced, AED 28,600 to invoice; filter and search; CSV (header + 4 rows); QuickBooks pull → 1 line, received "Not tracked"; three-way match run → "Pull open POs" on the PO slot imported 4 lines, 8 of 8 fields mapped; no horizontal scroll at 375 px; no console or server errors. Not checked: a live ERP, or a pull large enough to span several steps in the browser (covered by tests with one page per step).
 - **Resizable invoice PDF** (D-102, `feature/pdf-resize-handle`).
   - **New:** on the purchase invoice review page, a handle between the PDF and the draft (large screens). Drag it, or focus it and use the arrow keys, to give the PDF 20–75% of the width; double-click to reset. The width is remembered in this browser for every invoice.
   - **Code:** `pdf-split.tsx` beside the review page; the PDF stops taking pointer events while dragging so the viewer can't swallow the drag.

@@ -370,6 +370,13 @@ My recommendation is to build **Shopify or Odoo first**. Both have free test acc
 - (c) a separate worker process.
 Any of these also enables the emailed reminders that D-26 deferred.
 
+**Open purchase orders, any number of them (D-103).** Business Central, QuickBooks Online, Xero and NetSuite each have an `openPurchaseOrders` reader (`types.ts`): an async generator of pages of `OpenPoLine`s with an opaque cursor to the next page (BC: the `@odata.nextLink`, 200 orders a page; QuickBooks: `STARTPOSITION`; Xero: `page`, approved orders only; NetSuite: the SuiteQL offset). `lib/connectors/open-pos.ts` drives a pull:
+- `POST /api/open-pos` starts one (`runBlocker("work")`); the browser then calls `POST /api/open-pos/{id}` until it isn't `running`. Each step reads for ~20 s, then hands back. Each page's lines and the cursor go into `open_po_lines` and `open_po_pulls` in one transaction (migration 12), so a pull resumes where it stopped and never times out a function, whatever the size.
+- A lease (`lease_until`) lets only one step read a pull at a time. Over 200,000 lines the pull fails with a message. A failed pull drops its lines; the last finished pull stays.
+- Only the newest finished pull per connection is kept. Lines carry `org_key`, so a workspace wipe (and the demo's reset) removes them.
+- Reading: `GET /api/open-pos/{id}` pages, searches (PO, vendor, item) and filters (received not invoiced, not yet received) on the server, with a summary; `/export` streams CSV.
+- Used by: the three-way match workspace ("Open purchase orders" panel) and any run slot the PO report is made for (`po`), through `POST /api/runs/{id}/open-pos`, which writes the pull as that slot's file with the PO report's column names, so it maps with no questions. Logged in `connection_syncs` as `open_purchase_orders`.
+
 ## 10. Automation (Phase 9, D-60–D-101)
 
 Reconciliation checks work after it's done; Automation does the work: a document in, a reviewed ERP entry out. The section sits beside Reconciliation in the sidebar (Reconcile / Automate groups). `/automation` lists the use cases from `src/lib/automation/use-cases.ts`: the live one, then the backlog ranked by value and marked "Coming soon" (D-60).
@@ -487,7 +494,7 @@ Every event also carries GA4's page fields (route only). Counts are numbers of i
 | `connector_connect` | `provider` (connector id, e.g. shopify; `oauth` for a "Connect with …" sign-in) | A connection is tested and saved, or a sign-in comes back connected |
 | `connector_connect_failed` | `provider` | Adding a connection fails |
 | `connector_disconnect` | `provider` | A connection is removed |
-| `connector_import` | `outcome`: ok, failed | "Import from a connection" on a run |
+| `connector_import` | `outcome`: ok, failed; `kind`: report, open_pos; `location`: run, three_way_match; `lines` (count) | "Import from a connection" on a run, or "Pull open POs" (D-103) |
 | `reconciliation_start` | `template_kind`: catalogue, custom, generic; `template` (catalogue id only) | A run is started (server, flash) |
 | `reconciliation_upload` | `file_count`; `file_type`: pdf, csv, excel, mixed; `outcome` | Files uploaded to a run slot |
 | `reconciliation_run` | `outcome`: ok, failed; `rerun` (bool) | "Run reconciliation" / "Run again" |

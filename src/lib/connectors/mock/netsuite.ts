@@ -51,7 +51,8 @@ function rowsFor(q: string): Row[] {
   const rows = TYPES[key];
   if (!rows) throw new Error(`The mock doesn't answer: ${q}`);
   const [from, to] = [...q.matchAll(/TO_DATE\('([\d-]+)'/g)].map((m) => m[1]);
-  return rows.filter((r) => inWindow(String(r.trandate), from, to)).map((r) => ({ links: [], ...r }));
+  // Open purchase orders (D-103) are read without a period.
+  return rows.filter((r) => !from || !to || inWindow(String(r.trandate), from, to)).map((r) => ({ links: [], ...r }));
 }
 
 // The mock's own OAuth 1.0a check, written apart from the connector's signer.

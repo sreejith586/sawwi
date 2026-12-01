@@ -1,5 +1,5 @@
 import { num, str } from "./format";
-import { ConnectorError, type Connector, type ConnectorDeps, type ErpDocumentRef, type ErpMasterData, type CustomerPaymentWriter, type ErpInvoiceRef, type ErpPurchaseInvoice, type JournalWriter, type PullWindow, type PurchaseInvoiceWriter } from "./types";
+import { ConnectorError, type Connector, type ConnectorDeps, type ErpDocumentRef, type ErpMasterData, type CustomerPaymentWriter, type ErpInvoiceRef, type ErpPurchaseInvoice, type JournalWriter, type OpenPoLine, type OpenPurchaseOrderReader, type PullWindow, type PurchaseInvoiceWriter } from "./types";
 
 // Microsoft Dynamics 365 Business Central (online), standard API v2.0 (D-29).
 //
@@ -73,10 +73,13 @@ type Session = { creds: BusinessCentralCredentials; token: string; deps: Connect
 
 const apiRoot = (c: BusinessCentralCredentials) => `${BC_API_HOST}/v2.0/${encodeURIComponent(c.tenantId)}/${encodeURIComponent(c.environment)}/api/v2.0`;
 
-async function getJson(s: Session, url: string): Promise<{ value?: Doc[]; "@odata.nextLink"?: string }> {
+/** `maxPageSize` asks Business Central for smaller pages (it may still send fewer). */
+async function getJson(s: Session, url: string, maxPageSize?: number): Promise<{ value?: Doc[]; "@odata.nextLink"?: string }> {
   if (!url.startsWith(`${BC_API_HOST}/`)) throw new ConnectorError("Business Central sent a link to another host; stopped.");
+  const headers: Record<string, string> = { Authorization: `Bearer ${s.token}`, Accept: "application/json" };
+  if (maxPageSize) headers.Prefer = `odata.maxpagesize=${maxPageSize}`;
   for (let attempt = 1; ; attempt++) {
-    const res = await s.deps.fetch(url, { method: "GET", headers: { Authorization: `Bearer ${s.token}`, Accept: "application/json" } });
+    const res = await s.deps.fetch(url, { method: "GET", headers });
     if (res.status === 401) {
       throw new ConnectorError(
         "Business Central rejected the app. In Business Central, open “Microsoft Entra Applications”, add this client ID, set it to Enabled and grant consent.",
@@ -594,6 +597,60 @@ export const bcPrepareOrderInvoice: NonNullable<PurchaseInvoiceWriter<BusinessCe
   return { company: name, orders: plan.map((o) => o.orderNumber) };
 };
 
+// ─── Open purchase orders, page by page (D-103) ──────────────────────────────
+//
+// Business Central deletes a purchase order once it is fully received and invoiced, so every
+// order the API returns is open; its lines are open while something is left to invoice.
+
+/** Orders per page, each with its lines: small enough that a page is quick, whatever the order size. */
+export const BC_OPEN_PO_PAGE = 200;
+
+type BcOpenPoCursor = { url: string; lcy: string };
+
+export function bcOpenPoLines(d: Doc, lcy: string): OpenPoLine[] {
+  return lines(d, "purchaseOrderLines")
+    .filter((l) => str(l.lineType) !== " " && str(l.lineType) !== "" && qty(l.quantity) - qty(l.invoicedQuantity) > 1e-9)
+    .map((l) => ({
+      orderNumber: str(d.number),
+      orderDate: str(d.orderDate),
+      vendorNumber: str(d.vendorNumber),
+      vendorName: str(d.vendorName),
+      expectedDate: str(l.expectedReceiptDate || d.requestedReceiptDate),
+      itemNumber: str(l.lineObjectNumber),
+      description: str(l.description),
+      quantity: qty(l.quantity),
+      received: qty(l.receivedQuantity),
+      invoiced: qty(l.invoicedQuantity),
+      unitPrice: qty(l.directUnitCost),
+      lineAmount: qty(l.netAmount ?? l.amountExcludingTax),
+      currency: currency(d, lcy),
+      status: str(d.status),
+    }));
+}
+
+export const bcOpenPurchaseOrders: OpenPurchaseOrderReader<BusinessCentralCredentials> = {
+  async *pages(creds, cursor, deps) {
+    const s = await openSession(creds, deps);
+    let state: BcOpenPoCursor;
+    if (cursor) {
+      try {
+        state = JSON.parse(cursor) as BcOpenPoCursor;
+      } catch {
+        throw new ConnectorError("The pull can't continue; start it again.");
+      }
+    } else {
+      const { root, lcy } = await companyContext(s);
+      state = { url: `${root}/purchaseOrders?$expand=purchaseOrderLines`, lcy };
+    }
+    let next: string | undefined = state.url;
+    while (next) {
+      const page = await getJson(s, next, BC_OPEN_PO_PAGE);
+      next = page["@odata.nextLink"];
+      yield { lines: (page.value ?? []).flatMap((d) => bcOpenPoLines(d, state.lcy)), next: next ? JSON.stringify({ url: next, lcy: state.lcy }) : undefined };
+    }
+  },
+};
+
 // ─── Writes: unposted general journal lines (D-71) ─────────────────────────────
 
 const JOURNAL_FORBIDDEN =
@@ -812,4 +869,5 @@ export const businessCentral: Connector<BusinessCentralCredentials> = {
   purchaseInvoices: { ...bcPurchaseInvoices, openOrderLines: bcOpenOrderLines, prepareOrderInvoice: bcPrepareOrderInvoice, receipts: bcReceipts },
   journals: bcJournals,
   customerPayments: bcCustomerPayments,
+  openPurchaseOrders: bcOpenPurchaseOrders,
 };
