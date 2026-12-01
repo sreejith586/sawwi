@@ -9,7 +9,7 @@ import { connectorById } from "./registry";
 import { liveDeps, openConnection } from "./service";
 import * as connections from "./store";
 import * as store from "./open-pos-store";
-import { ConnectorError, type ConnectorDeps, type OpenPoLine } from "./types";
+import { ConnectorError, ModeMismatchError, type ConnectorDeps, type OpenPoLine } from "./types";
 
 // "Pull open POs" (D-103): every open purchase order line of an ERP connection, however many,
 // read page by page over several short requests (each well inside a function's time limit) and
@@ -37,11 +37,11 @@ export async function openPoSources(orgKey: string): Promise<OpenPoSource[]> {
       label: `${connectorById(d.provider)!.label}: ${d.accountLabel}`,
     }));
   }
-  const real = (await connections.listConnections(orgKey))
+  const real = (await connections.activeConnections(orgKey))
     .filter((c) => canReadOpenPos(c.provider))
     .map((c) => ({ connectionId: c.id, label: `${connectorById(c.provider)!.label}: ${c.accountLabel}` }));
   // The local mock sandbox (D-94), when a developer has one configured; never in production.
-  const sandbox = sandboxPath() ? await loadSandbox() : undefined;
+  const sandbox = sandboxPath() && (await connections.getWorkspaceMode(orgKey)) === "sandbox" ? await loadSandbox() : undefined;
   return sandbox ? [...real, { connectionId: SANDBOX_CONNECTION_ID, label: `Business Central: ${sandbox.file.company} (mock sandbox, local)` }] : real;
 }
 
@@ -95,7 +95,7 @@ export async function stepPull(orgKey: string, pullId: string, opts: { budgetMs?
     const message = error instanceof ConnectorError ? error.message : "Reading the open purchase orders failed. Try again.";
     if (!(error instanceof ConnectorError)) console.error("open purchase order pull failed", error);
     // Auth, scope or provider problems: flag the connection so Settings shows it.
-    else if (!demo && !/no longer exists/.test(message)) await connections.setConnectionStatus(orgKey, pull.connectionId, "needs_attention", message).catch(() => undefined);
+    else if (!demo && !(error instanceof ModeMismatchError) && !/no longer exists/.test(message)) await connections.setConnectionStatus(orgKey, pull.connectionId, "needs_attention", message).catch(() => undefined);
     await logSync(orgKey, pull.connectionId, 0, message).catch(() => undefined);
     return (await store.failPull(orgKey, pullId, message))!;
   }

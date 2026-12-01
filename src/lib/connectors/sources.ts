@@ -1,7 +1,7 @@
 import { isDemoOrg } from "@/lib/demo/demo";
 import { DEMO_SOURCES, demoConnectionId, demoSourceOffers } from "./mock";
 import { availableConnectors, connectorById } from "./registry";
-import { listConnections } from "./store";
+import { activeConnections } from "./store";
 
 /** What the run page needs to offer "Import from a connection": no secrets. */
 export type ImportSource = {
@@ -28,7 +28,7 @@ export async function importSources(orgKey: string): Promise<ImportSource[]> {
       openPos: Boolean(connectorById(d.provider)?.openPurchaseOrders) && demoSourceOffers(d, "purchase_order_lines"),
     }));
   }
-  return (await listConnections(orgKey)).flatMap((c) => {
+  return (await activeConnections(orgKey)).flatMap((c) => {
     const connector = availableConnectors().find((x) => x.id === c.provider);
     if (!connector) return [];
     return [{ connectionId: c.id, label: `${connector.label}: ${c.accountLabel}`, provider: c.provider, status: c.status, reports: connector.reports.map(({ id, label, slots }) => ({ id, label, slots })), openPos: Boolean(connector.openPurchaseOrders) }];

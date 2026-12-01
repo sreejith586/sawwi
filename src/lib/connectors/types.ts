@@ -193,6 +193,9 @@ export type ErpOrderInvoicePlan = { orderId: string; orderNumber: string; vendor
 /** A problem the user can act on (bad token, wrong shop, missing scope). */
 export class ConnectorError extends Error {}
 
+/** A connection of the other environment than the workspace's mode (D-104): nothing wrong with the connection itself. */
+export class ModeMismatchError extends ConnectorError {}
+
 export type ErpJournalLine = { accountNumber: string; postingDate: string; documentNumber: string; externalDocumentNumber: string; amount: number; description: string };
 
 export type JournalWriter<C> = {
