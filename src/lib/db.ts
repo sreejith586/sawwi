@@ -425,6 +425,47 @@ CREATE TABLE IF NOT EXISTS agent_actions (
 );
 CREATE INDEX IF NOT EXISTS agent_actions_org ON agent_actions (org_key, created_at);`,
   },
+  {
+    id: 12,
+    name: "open purchase order pulls, read page by page (D-103)",
+    sql: `
+CREATE TABLE IF NOT EXISTS open_po_pulls (
+  id TEXT PRIMARY KEY,
+  org_key TEXT NOT NULL,
+  connection_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  cursor TEXT,
+  started BOOLEAN NOT NULL DEFAULT FALSE,
+  lines INTEGER NOT NULL DEFAULT 0,
+  error TEXT,
+  lease_until TEXT,
+  started_by TEXT,
+  started_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS open_po_pulls_org ON open_po_pulls (org_key, connection_id, started_at);
+CREATE TABLE IF NOT EXISTS open_po_lines (
+  pull_id TEXT NOT NULL,
+  org_key TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  order_number TEXT NOT NULL,
+  order_date TEXT NOT NULL,
+  vendor_number TEXT NOT NULL,
+  vendor_name TEXT NOT NULL,
+  expected_date TEXT NOT NULL,
+  item_number TEXT NOT NULL,
+  description TEXT NOT NULL,
+  quantity DOUBLE PRECISION NOT NULL,
+  received DOUBLE PRECISION,
+  invoiced DOUBLE PRECISION,
+  unit_price DOUBLE PRECISION NOT NULL,
+  line_amount DOUBLE PRECISION NOT NULL,
+  currency TEXT NOT NULL,
+  status TEXT NOT NULL,
+  PRIMARY KEY (pull_id, seq)
+);`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];

@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { num, str } from "./format";
-import { ConnectorError, type Connector, type ConnectorDeps, type PullWindow } from "./types";
+import { ConnectorError, type Connector, type ConnectorDeps, type OpenPurchaseOrderReader, type PullWindow } from "./types";
 
 // Oracle NetSuite, SuiteQL over the REST web services (D-84). Read-only.
 //
@@ -228,6 +228,32 @@ const secret = (v: string | undefined, what: string) => {
   return s.toLowerCase();
 };
 
+// ─── Open purchase orders, page by page (D-103) ──────────────────────────────
+
+/** PO item lines with something left to bill, oldest order first. Closed or rejected orders are dropped too. */
+export const NS_OPEN_PO_SQL = `SELECT ${HEAD}, ${iso("tl.expectedreceiptdate", "expected")}, i.itemid AS sku, tl.memo, tl.quantity, tl.quantityshiprecv, tl.quantitybilled, tl.rate, tl.foreignamount ${FROM} ${LINES} WHERE t.type = 'PurchOrd' AND ${ITEM_LINE} AND ABS(NVL(tl.quantitybilled, 0)) < ABS(tl.quantity) ORDER BY t.id, tl.linesequencenumber`;
+const CLOSED_PO = /closed|fully billed|rejected/i;
+const n = (v: unknown) => Math.abs(Number(v ?? 0)) || 0;
+
+export const nsOpenPurchaseOrders: OpenPurchaseOrderReader<NetSuiteCredentials> = {
+  async *pages(creds, cursor, deps) {
+    for (let offset = cursor ? Number(JSON.parse(cursor).offset) || 0 : 0; ; offset += PAGE) {
+      if (offset >= MAX_ROWS) throw new ConnectorError("More than 100,000 open purchase order lines: NetSuite's query paging stops there.");
+      const { items, hasMore } = await suiteqlPage(creds, deps, NS_OPEN_PO_SQL, offset);
+      const lines = items
+        .filter((r) => !CLOSED_PO.test(str(r.status)))
+        .map((r) => ({
+          orderNumber: str(r.tranid), orderDate: str(r.trandate), vendorNumber: str(r.entityno), vendorName: str(r.entityname), expectedDate: str(r.expected),
+          itemNumber: str(r.sku), description: str(r.memo), quantity: n(r.quantity), received: n(r.quantityshiprecv), invoiced: n(r.quantitybilled),
+          unitPrice: n(r.rate), lineAmount: n(r.foreignamount), currency: str(r.currency), status: str(r.status),
+        }));
+      const last = !hasMore || items.length === 0;
+      yield { lines, next: last ? undefined : JSON.stringify({ offset: offset + PAGE }) };
+      if (last) return;
+    }
+  },
+};
+
 export const netsuite: Connector<NetSuiteCredentials> = {
   id: "netsuite",
   label: "NetSuite",
@@ -263,4 +289,6 @@ export const netsuite: Connector<NetSuiteCredentials> = {
     const rows = (await suiteql(creds, deps, spec.sql(window))).map(spec.row);
     return { headers: [...spec.columns], rows };
   },
+
+  openPurchaseOrders: nsOpenPurchaseOrders,
 };

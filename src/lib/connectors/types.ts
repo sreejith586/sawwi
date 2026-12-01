@@ -82,6 +82,37 @@ export type Connector<C extends Record<string, string> = Record<string, string>>
   journals?: JournalWriter<C>;
   /** Reading open invoices and writing unposted customer payments (D-75). */
   customerPayments?: CustomerPaymentWriter<C>;
+  /** Reading every open purchase order line, page by page, for "Pull open POs" (D-103). */
+  openPurchaseOrders?: OpenPurchaseOrderReader<C>;
+};
+
+// ─── Open purchase orders (D-103) ────────────────────────────────────────────
+
+/** One line of an open purchase order. Quantities the ERP doesn't track (received, invoiced) are null. */
+export type OpenPoLine = {
+  orderNumber: string;
+  orderDate: string;
+  vendorNumber: string;
+  vendorName: string;
+  expectedDate: string;
+  itemNumber: string;
+  description: string;
+  quantity: number;
+  received: number | null;
+  invoiced: number | null;
+  unitPrice: number;
+  lineAmount: number;
+  currency: string;
+  status: string;
+};
+
+/**
+ * Reads all open purchase order lines in pages, so any number of them can be pulled over several
+ * requests (D-103). `cursor` is undefined to start, or a `next` this reader returned before; it is
+ * opaque and kept on the server. Each page ends with `next` until the last, which has none.
+ */
+export type OpenPurchaseOrderReader<C> = {
+  pages(credentials: C, cursor: string | undefined, deps: ConnectorDeps): AsyncGenerator<{ lines: OpenPoLine[]; next?: string }>;
 };
 
 // ─── Writes (D-64) ───────────────────────────────────────────────────────────

@@ -23,6 +23,7 @@ export async function syncRows(orgKey: string): Promise<SyncRow[]> {
   const names = new Map(connections.map((c) => [c.id, `${connectorById(c.provider)?.label ?? c.provider}: ${c.accountLabel}`]));
   const reportLabel = (connectionId: string, report: string) => {
     const provider = connections.find((c) => c.id === connectionId)?.provider;
+    if (report === "open_purchase_orders") return "Open purchase orders"; // "Pull open POs" (D-103)
     return (provider && connectorById(provider)?.reports.find((r) => r.id === report)?.label) || report;
   };
   return (await listSyncs(orgKey)).map((s) => ({

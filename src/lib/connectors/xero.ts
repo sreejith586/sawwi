@@ -1,6 +1,6 @@
 import { num, str } from "./format";
 import { accessTokenFor, appFromEnv, jwtClaims, parseTokens, tokenRequest, type OAuthTokens } from "./oauth";
-import { ConnectorError, type Connector, type ConnectorDeps, type PullWindow } from "./types";
+import { ConnectorError, type Connector, type ConnectorDeps, type OpenPurchaseOrderReader, type PullWindow } from "./types";
 
 // Xero Accounting API 2.0 (D-83). Read-only.
 //
@@ -179,6 +179,34 @@ async function organisation(s: Session): Promise<{ name: string; currency: strin
   return { name: str(org.Name), currency: str(org.BaseCurrency) };
 }
 
+// ─── Open purchase orders, page by page (D-103) ──────────────────────────────
+
+/** Orders per page. Approved orders not yet billed are open; Xero tracks no received or billed quantity per line. */
+export const XERO_OPEN_PO_PAGE = 200;
+
+export const xeroOpenPurchaseOrders: OpenPurchaseOrderReader<XeroCredentials> = {
+  async *pages(creds, cursor, deps) {
+    const s = await openSession(creds, deps);
+    const state = cursor ? (JSON.parse(cursor) as { page: number; lcy: string }) : { page: 1, lcy: (await organisation(s)).currency };
+    for (let page = Number(state.page) || 1; ; page++) {
+      const q = new URLSearchParams({ status: "AUTHORISED", order: "Date", page: String(page), pageSize: String(XERO_OPEN_PO_PAGE) });
+      const json = await getJson(s.deps, s.token, `${XERO_API}/PurchaseOrders?${q}`, s.creds.tenantId);
+      const docs = (json.PurchaseOrders as Doc[] | undefined) ?? [];
+      const lines = docs.flatMap((d) =>
+        lineItems(d).map((l) => ({
+          orderNumber: str(d.PurchaseOrderNumber), orderDate: xeroDay(d, "Date"), vendorNumber: str(contact(d).ContactNumber), vendorName: str(contact(d).Name), expectedDate: xeroDay(d, "DeliveryDate"),
+          itemNumber: str(l.ItemCode), description: str(l.Description), quantity: Number(l.Quantity ?? 0), received: null, invoiced: null,
+          unitPrice: Number(l.UnitAmount ?? 0), lineAmount: lineNet(d, l), currency: cur(d, state.lcy), status: str(d.Status),
+        })),
+      );
+      const pageCount = Number((json.pagination as Doc | undefined)?.pageCount);
+      const last = docs.length === 0 || (Number.isFinite(pageCount) ? page >= pageCount : docs.length < XERO_OPEN_PO_PAGE);
+      yield { lines, next: last ? undefined : JSON.stringify({ page: page + 1, lcy: state.lcy }) };
+      if (last) return;
+    }
+  },
+};
+
 // ─── Connector ────────────────────────────────────────────────────────────────
 
 type XeroConnection = { tenantId?: string; tenantType?: string; tenantName?: string; authEventId?: string };
@@ -236,4 +264,6 @@ export const xero: Connector<XeroCredentials> = {
     const docs = await spec.fetch(s, window);
     return { headers: [...spec.columns], rows: docs.flatMap((d) => spec.rows(d, currency)) };
   },
+
+  openPurchaseOrders: xeroOpenPurchaseOrders,
 };
