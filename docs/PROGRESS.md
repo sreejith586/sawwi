@@ -16,7 +16,7 @@ _Updated in every commit. Newest first within each section._
 | 6 | Usage/cost dashboard, scheduled runs, connectors (marketplace APIs, ERP, bank feeds) | Done (#5–#15): usage dashboard (D-25), scheduled runs (D-26), connector framework + Shopify, Business Central and Magento 2 (D-27–D-30), demo store with demo data for all 23 templates (D-31, D-32, D-36), chat sidebar (D-33, D-34, D-35). QuickBooks Online, Xero and NetSuite (D-80–D-85, #46). Live checks and open decisions below |
 | 8 | Email through Resend (reminders, "ready to review" notices, password reset) and public SEO pages (D-44) | In review: email foundation, reminders and notices (D-45, #25); password reset (D-46, #26, based on #25); SEO pages (D-47, this PR, based on #26) |
 | 7 | Go live on Vercel + Neon (D-37): Postgres everywhere (PGlite in dev/tests), private Blob uploads, connector keyring, Vercel deploy, jobs table + Vercel Cron | Done: live at sawwiapp.ai (D-43). Merged: scope (D-37, #16), Postgres everywhere (D-38, #17), files in private Blob (D-39, #18), connector key ring (D-40, #19), Vercel deploy (D-41, #20), docs (#21), jobs table + Vercel Cron (D-42, #22 → #24) |
-| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56). In review: Sandbox/Production mode (D-104) |
+| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58) |
 
 ## In flight
 
@@ -26,9 +26,8 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| Sandbox / Production mode per workspace (D-104) | `feature/sandbox-production-mode` | this PR | Open POs session |
 
-Merged on 1 Dec 2026: Pull open POs (D-103, #56); fix for the slow invoice page (D-105, #57).
+Merged on 1 Dec 2026: Pull open POs (D-103, #56); fix for the slow invoice page (D-105, #57); Sandbox/Production mode per workspace (D-104, #58).
 
 Merged on 28 Nov 2026: three-way match workspace (D-101, #53); Vercel Web Analytics with cleaned paths (D-98, #48); Google Analytics 4 and Microsoft Clarity (D-97, #50); purchase invoices, three-way match and the chat agent (D-86–D-96, #47); QuickBooks Online, Xero and NetSuite connectors (D-80–D-85, #46, rebased on #47).
 
@@ -36,7 +35,7 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
-- **Sandbox and Production mode per workspace** (D-104, `feature/sandbox-production-mode`).
+- **Sandbox and Production mode per workspace** (D-104, `feature/sandbox-production-mode`, #58, merged 1 Dec 2026).
   - **New:** every connection is marked Sandbox or Production (detected when added, changeable by owners and admins), and each workspace works in one mode. In Sandbox mode imports, matching, "Pull open POs" and pushes use sandbox connections only, so nothing reaches the live ERP; in Production mode, production ones only. The server refuses the other mode's connections too.
   - **Where you are:** a green "Production" or amber "Sandbox" badge in the top bar, and an amber "Sandbox mode" strip above every page. Switch in Settings → Connections (with a confirmation).
   - **Upgrade:** migration 13 tags existing connections from their names and keeps a workspace with only sandbox connections in Sandbox mode, so nothing changes on deploy. A workspace's first connection sets its mode.
@@ -47,7 +46,7 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
   - **Fix:** a search box per line that shows at most 30 matches as you type (code first, then name), with arrow keys and Enter.
   - 2 new tests, including search over 50,000 items.
   - **Checked in the browser** (dev server, live demo, GLS-2342): line 1 shows LED-40; typing "fan" on line 2 and Enter picks FAN-1200; the list isn't clipped by the table; 10 `<option>` elements on the whole page. Not checked: the user's own workspace and item master (Claude in Chrome wasn't connected).
-- **Pull open POs** (D-103, `feature/pull-open-pos`).
+- **Pull open POs** (D-103, `feature/pull-open-pos`, #56, merged 1 Dec 2026).
   - **New:** a "Pull open POs" button wherever open purchase orders matter, when an ERP is connected (Business Central, QuickBooks Online, Xero or NetSuite):
     - the three-way match workspace gets an "Open purchase orders" panel: lines, orders and vendors, lines received but not invoiced, value still to invoice; searchable, filterable, paged list; CSV download;
     - a reconciliation's PO slot (three-way match template) can take every open PO line as its file, whatever its date; it maps with no questions.
