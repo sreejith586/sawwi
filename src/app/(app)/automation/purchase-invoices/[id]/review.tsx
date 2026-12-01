@@ -1,5 +1,6 @@
 "use client";
 
+import { MasterPicker, type PickerOption } from "@/components/automation/master-picker";
 import { LimitText } from "@/components/billing/limit-text";
 import { track } from "@/lib/analytics/track";
 import Link from "next/link";
@@ -113,6 +114,14 @@ export function Review({
   }, [target, view.id, view.status, view.draft.vendorNo, view.draft.invoiceNumber]);
 
   const review = useMemo(() => reviewDraft(draft, { erp: Boolean(target) }), [draft, target]);
+  // Items and G/L accounts for the line pickers, built once, not per line or keystroke.
+  const erpOptions = useMemo<PickerOption[]>(
+    () => [
+      ...(master?.items ?? []).map((it) => ({ value: `item:${it.number}`, code: it.number, name: it.name, group: "Item" })),
+      ...(master?.accounts ?? []).map((a) => ({ value: `account:${a.number}`, code: a.number, name: a.name, group: "G/L account" })),
+    ],
+    [master],
+  );
   const blockers = [...view.serverBlockers, ...(erpDupes?.length ? [`Already in Business Central as ${erpDupes.map((d) => `${d.number} (${d.status})`).join(", ")}.`] : []), ...review.blockers];
   const warnings = [...view.serverWarnings, ...review.warnings];
   const lineSum = r2(draft.lines.reduce((s, l) => s + (l.net ?? 0), 0));
@@ -416,31 +425,17 @@ export function Review({
                       </td>
                       {target && (
                         <td className="px-2 py-2">
-                          <select
-                            aria-label={`Line ${i + 1} item or account`}
-                            className={`${cell} ${erpValue(l) ? "" : "border-warn"}`}
+                          <MasterPicker
+                            label={`Line ${i + 1} item or account`}
+                            className={cell}
+                            invalid={!erpValue(l)}
                             value={erpValue(l)}
-                            onChange={(e) => {
-                              const [type, no] = e.target.value.split(":");
+                            options={erpOptions}
+                            onChange={(value) => {
+                              const [type, no] = value.split(":");
                               setLine(i, type ? { erpType: type as "item" | "account", erpNo: no, matchedBy: "user" } : { erpType: null, erpNo: "", matchedBy: undefined });
                             }}
-                          >
-                            <option value="">— Pick —</option>
-                            <optgroup label="Items">
-                              {master?.items.map((it) => (
-                                <option key={it.number} value={`item:${it.number}`}>
-                                  {it.number} · {it.name}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <optgroup label="G/L accounts">
-                              {master?.accounts.map((a) => (
-                                <option key={a.number} value={`account:${a.number}`}>
-                                  {a.number} · {a.name}
-                                </option>
-                              ))}
-                            </optgroup>
-                          </select>
+                          />
                           {l.erpNo && l.matchedBy && <span className="text-xs text-success">{MATCHED_BY[l.matchedBy]}</span>}
                           {l.po && (
                             <span className="block text-xs text-muted" title="The purchase order line and goods receipt (GRN) this line invoices">
