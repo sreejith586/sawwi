@@ -28,7 +28,7 @@ _Updated in every commit. Newest first within each section._
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
 | Sandbox / Production mode per workspace (D-104) | `feature/sandbox-production-mode` | this PR | Open POs session |
 
-Merged on 1 Dec 2026: Pull open POs (D-103, #56).
+Merged on 1 Dec 2026: Pull open POs (D-103, #56); fix for the slow invoice page (D-105, #57).
 
 Merged on 28 Nov 2026: three-way match workspace (D-101, #53); Vercel Web Analytics with cleaned paths (D-98, #48); Google Analytics 4 and Microsoft Clarity (D-97, #50); purchase invoices, three-way match and the chat agent (D-86–D-96, #47); QuickBooks Online, Xero and NetSuite connectors (D-80–D-85, #46, rebased on #47).
 
@@ -42,6 +42,11 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
   - **Upgrade:** migration 13 tags existing connections from their names and keeps a workspace with only sandbox connections in Sandbox mode, so nothing changes on deploy. A workspace's first connection sets its mode.
   - 6 new tests (detection, first connection, what's offered in each mode, the server refusing the other mode without flagging the connection). The accounting test marks its QuickBooks sandbox.
   - **Checked in the browser** (dev server, a new local workspace): Settings → Connections shows "Production mode" with counts; switching to Sandbox asks to confirm, then the amber "Sandbox mode" strip and the "Sandbox" badge show on every page; no horizontal scroll at 375 px; no server errors. Not checked in the browser: the per-connection Sandbox/Production picker with a real connection (covered by tests), and a live ERP.
+- **Fix: opening a purchase invoice froze the page** (D-105, `fix/invoice-review-item-picker`, #57, merged 1 Dec 2026).
+  - **Cause:** every invoice line had a dropdown of the whole Business Central item master and G/L accounts. With thousands of items, a 30-line invoice built hundreds of thousands of options.
+  - **Fix:** a search box per line that shows at most 30 matches as you type (code first, then name), with arrow keys and Enter.
+  - 2 new tests, including search over 50,000 items.
+  - **Checked in the browser** (dev server, live demo, GLS-2342): line 1 shows LED-40; typing "fan" on line 2 and Enter picks FAN-1200; the list isn't clipped by the table; 10 `<option>` elements on the whole page. Not checked: the user's own workspace and item master (Claude in Chrome wasn't connected).
 - **Pull open POs** (D-103, `feature/pull-open-pos`).
   - **New:** a "Pull open POs" button wherever open purchase orders matter, when an ERP is connected (Business Central, QuickBooks Online, Xero or NetSuite):
     - the three-way match workspace gets an "Open purchase orders" panel: lines, orders and vendors, lines received but not invoiced, value still to invoice; searchable, filterable, paged list; CSV download;
