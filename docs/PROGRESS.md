@@ -35,6 +35,8 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
+- **Homepage channel chips link to their pages** (D-106, `fix/homepage-channel-chip-links`, in review).
+  - **Fixed:** "Noon", "Amazon", "Shopify", "Magento", "Tabby", "Tamara" and "your bank and ERP" in the homepage's "Works with exports from" strip now open their `/reconciliation/...` page. Clarity showed visitors tapping "Noon" with nothing happening. Channels without a page are plain text, no pill.
 - **Sandbox and Production mode per workspace** (D-104, `feature/sandbox-production-mode`, #58, merged 1 Dec 2026).
   - **New:** every connection is marked Sandbox or Production (detected when added, changeable by owners and admins), and each workspace works in one mode. In Sandbox mode imports, matching, "Pull open POs" and pushes use sandbox connections only, so nothing reaches the live ERP; in Production mode, production ones only. The server refuses the other mode's connections too.
   - **Where you are:** a green "Production" or amber "Sandbox" badge in the top bar, and an amber "Sandbox mode" strip above every page. Switch in Settings → Connections (with a confirmation).
