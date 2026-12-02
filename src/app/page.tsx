@@ -29,7 +29,24 @@ const DESCRIPTION = "Reconciliation for e-commerce sellers in the GCC: marketpla
 // Public intro page. Everything is static except the header's sign-in state and the
 // pricing block (which depends on whether the superadmin has switched the paywall on).
 
-const CHANNELS = ["Amazon.ae", "Amazon.sa", "Noon", "Namshi", "Trendyol", "Shopify", "Magento", "WooCommerce", "Salla", "Zid", "Tabby", "Tamara"];
+// Channels in the "Works with exports from" strip. A chip with a solution page (D-47)
+// links to it; the rest are plain text, styled so they don't look clickable (D-106).
+const CHANNELS: { name: string; slug?: string }[] = [
+  { name: "Amazon.ae", slug: "amazon-settlement" },
+  { name: "Amazon.sa", slug: "amazon-settlement" },
+  { name: "Noon", slug: "noon-settlement" },
+  { name: "Namshi" },
+  { name: "Trendyol" },
+  { name: "Shopify", slug: "shopify" },
+  { name: "Magento", slug: "magento-2" },
+  { name: "WooCommerce" },
+  { name: "Salla" },
+  { name: "Zid" },
+  { name: "Tabby", slug: "bnpl" },
+  { name: "Tamara", slug: "bnpl" },
+];
+const LINKED_CHIP = "inline-flex rounded-full border border-border px-3 py-1 text-sm text-muted hover:border-foreground/40 hover:text-foreground";
+const PLAIN_CHIP = "inline-flex px-2 py-1 text-sm text-muted";
 
 const FEATURES = [
   {
@@ -123,11 +140,21 @@ export default function LandingPage() {
           <p className="text-center text-xs font-medium uppercase tracking-wide text-muted">Works with exports from</p>
           <ul className="mt-4 flex flex-wrap justify-center gap-2">
             {CHANNELS.map((c) => (
-              <li key={c} className="rounded-full border border-border px-3 py-1 text-sm text-muted">
-                {c}
+              <li key={c.name}>
+                {c.slug ? (
+                  <Link href={`/reconciliation/${c.slug}`} className={LINKED_CHIP}>
+                    {c.name}
+                  </Link>
+                ) : (
+                  <span className={PLAIN_CHIP}>{c.name}</span>
+                )}
               </li>
             ))}
-            <li className="rounded-full border border-dashed border-border px-3 py-1 text-sm text-muted">your bank and ERP</li>
+            <li>
+              <Link href="/reconciliation/bank" className={`${LINKED_CHIP} border-dashed`}>
+                your bank and ERP
+              </Link>
+            </li>
           </ul>
         </div>
       </section>
