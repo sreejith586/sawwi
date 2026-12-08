@@ -97,8 +97,8 @@ export function Chat({
       {followUps && <FollowUps view={view} disabled={busy || thinking} onIntent={onIntent} />}
       {view.usage.calls > 0 && (
         <div className="tabular border-t border-border px-4 py-2 text-[11px] text-muted">
-          AI calls {view.usage.calls} · in {view.usage.inputTokens.toLocaleString()} · cached {view.usage.cacheReadTokens.toLocaleString()} · out{" "}
-          {view.usage.outputTokens.toLocaleString()}
+          AI calls {view.usage.calls} · in {view.usage.inputTokens.toLocaleString("en-US")} · cached {view.usage.cacheReadTokens.toLocaleString("en-US")} · out{" "}
+          {view.usage.outputTokens.toLocaleString("en-US")}
         </div>
       )}
     </section>

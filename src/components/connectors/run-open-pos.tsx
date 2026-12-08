@@ -23,7 +23,7 @@ export function RunOpenPos(props: { runId: string; templateId: string; slotKey: 
     const json = (await res.json().catch(() => ({}))) as { view?: RunView; error?: string };
     if (json.view) props.onView(json.view);
     if (json.error || !res.ok) throw new Error(json.error ?? "The open purchase orders couldn't be added to this slot. Try again.");
-    setDone(`${lines.toLocaleString()} open PO lines imported`);
+    setDone(`${lines.toLocaleString("en-US")} open PO lines imported`);
   };
 
   return (

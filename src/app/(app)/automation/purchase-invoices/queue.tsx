@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "@/components/local-time";
 import { LimitText } from "@/components/billing/limit-text";
 import { outcomeOf } from "@/lib/analytics/events";
 import { track } from "@/lib/analytics/track";
@@ -306,7 +307,13 @@ export function Queue(props: Props) {
         {props.target ? (
           <>
             <span className="text-xs text-muted">
-              {props.masterFetchedAt ? `Vendors and items read ${new Date(props.masterFetchedAt).toLocaleString()}` : "Vendors and items not read yet"}
+              {props.masterFetchedAt ? (
+                <>
+                  Vendors and items read <LocalTime iso={props.masterFetchedAt} />
+                </>
+              ) : (
+                "Vendors and items not read yet"
+              )}
             </span>
             {props.canEdit && (
               <button type="button" className={`${buttonClass("secondary")} ml-auto`} onClick={refreshErp} disabled={busy}>

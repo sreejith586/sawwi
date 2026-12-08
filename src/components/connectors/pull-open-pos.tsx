@@ -94,7 +94,7 @@ export function PullOpenPos(props: {
       {busy && (
         <>
           <span role="status" className="text-sm tabular-nums text-muted">
-            {phase === "saving" ? `${lines.toLocaleString()} lines read` : lines ? `${lines.toLocaleString()} lines read so far…` : "Reading open purchase orders…"}
+            {phase === "saving" ? `${lines.toLocaleString("en-US")} lines read` : lines ? `${lines.toLocaleString("en-US")} lines read so far…` : "Reading open purchase orders…"}
           </span>
           {phase === "reading" && (
             <button

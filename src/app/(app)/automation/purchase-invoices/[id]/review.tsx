@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "@/components/local-time";
 import { MasterPicker, type PickerOption } from "@/components/automation/master-picker";
 import { LimitText } from "@/components/billing/limit-text";
 import { track } from "@/lib/analytics/track";
@@ -271,13 +272,13 @@ export function Review({
       )}
       {view.erp?.mode === "order" && (
         <p className="mt-4 rounded-lg bg-brand-soft px-4 py-3 text-sm">
-          Set up to invoice on <strong>{view.erp.number}</strong> in {view.erp.company}, {new Date(view.erp.pushedAt).toLocaleString()}. In Business Central, open the order, enter Vendor
+          Set up to invoice on <strong>{view.erp.number}</strong> in {view.erp.company}, <LocalTime iso={view.erp.pushedAt} />. In Business Central, open the order, enter Vendor
           Invoice No. <strong>{draft.invoiceNumber}</strong> and post Invoice.
         </p>
       )}
       {view.erp && view.erp.mode !== "order" && (
         <p className="mt-4 rounded-lg bg-brand-soft px-4 py-3 text-sm">
-          In Business Central as draft <strong>{view.erp.number}</strong> in {view.erp.company}, pushed {new Date(view.erp.pushedAt).toLocaleString()}.
+          In Business Central as draft <strong>{view.erp.number}</strong> in {view.erp.company}, pushed <LocalTime iso={view.erp.pushedAt} />.
           {view.erp.erpTotal !== null && draft.total !== null && Math.abs(view.erp.erpTotal - draft.total) > 0.01
             ? ` Business Central's total is ${money(view.erp.erpTotal)}, not ${money(draft.total)}: check the VAT setup on the draft there.`
             : " Post it in Business Central when you're ready."}
@@ -491,7 +492,7 @@ export function Review({
                       </div>
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums" title="Total quantity across all lines">
-                      {lineQty.toLocaleString()}
+                      {lineQty.toLocaleString("en-US")}
                     </td>
                     <td colSpan={2} />
                     <td className="px-2 py-2 text-right tabular-nums">{money(lineSum)}</td>
@@ -569,7 +570,7 @@ export function Review({
             >
               Excel
             </a>
-            {view.approvedAt && view.status === "approved" && <span className="text-xs text-muted">Approved {new Date(view.approvedAt).toLocaleString()}</span>}
+            {view.approvedAt && view.status === "approved" && <span className="text-xs text-muted">Approved <LocalTime iso={view.approvedAt} /></span>}
             {canEdit && aiAvailable && view.status !== "pushed" && view.status !== "pushing" && (
               <button type="button" className={buttonClass("secondary")} onClick={onReread} disabled={busy} title="Claude reads the PDF again; you review the result before approving.">
                 Read again with AI
