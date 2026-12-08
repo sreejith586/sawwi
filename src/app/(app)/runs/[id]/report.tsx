@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { LocalTime } from "@/components/local-time";
 import {
   ExcelButton,
   FilterSelect,
@@ -43,7 +44,7 @@ export function Report({ runId, report, onExplain }: { runId: string; report: Re
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Reconciliation report</h2>
           <p className="text-sm text-muted">
-            Data as of {report.asOf} · run {new Date(report.ranAt).toLocaleString()}
+            Data as of {report.asOf} · run <LocalTime iso={report.ranAt} />
           </p>
         </div>
         <ExcelButton href={`${exportBase}?table=all`} label="Download full report" />

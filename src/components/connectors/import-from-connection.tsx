@@ -52,7 +52,7 @@ export function ImportFromConnection(props: {
       const json = (await res.json()) as { view?: RunView; error?: string; rows?: number };
       if (json.view) props.onView(json.view);
       if (json.error) props.onError(json.error);
-      if (json.rows) setDone(`${json.rows.toLocaleString()} rows imported`);
+      if (json.rows) setDone(`${json.rows.toLocaleString("en-US")} rows imported`);
       track("connector_import", { outcome: json.error ? "failed" : "ok" });
     } catch {
       track("connector_import", { outcome: "failed" });

@@ -136,7 +136,7 @@ export function QueryTable<T extends Record<string, unknown> & { id: string }>({
         </table>
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-xs text-muted">
-        <span className="tabular">{visible.length === rows.length ? `${rows.length.toLocaleString()} rows` : `${visible.length.toLocaleString()} of ${rows.length.toLocaleString()} rows`}</span>
+        <span className="tabular">{visible.length === rows.length ? `${rows.length.toLocaleString("en-US")} rows` : `${visible.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} rows`}</span>
         <Pager page={current} pages={pages} onPage={setPage} />
       </div>
     </div>

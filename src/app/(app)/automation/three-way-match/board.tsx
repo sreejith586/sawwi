@@ -50,7 +50,7 @@ const LINE_TONE: Record<LineMatch, string> = {
 // Sum of the quantities that are known, rounded off float noise; "—" when none are.
 function qtySum(values: (number | null | undefined)[]) {
   const known = values.filter((v): v is number => typeof v === "number");
-  return known.length ? (Math.round(known.reduce((s, v) => s + v, 0) * 1000) / 1000).toLocaleString() : "—";
+  return known.length ? (Math.round(known.reduce((s, v) => s + v, 0) * 1000) / 1000).toLocaleString("en-US") : "—";
 }
 
 function MatchPill({ match }: { match: InvoiceMatch }) {

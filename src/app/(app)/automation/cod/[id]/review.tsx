@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "@/components/local-time";
 import { outcomeOf } from "@/lib/analytics/events";
 import { track } from "@/lib/analytics/track";
 import Link from "next/link";
@@ -101,7 +102,7 @@ export function RemittanceReviewPage({ view, target, canEdit }: { view: View; ta
       {view.erp && (
         <p className="mt-4 rounded-lg bg-brand-soft px-4 py-3 text-sm">
           {view.erp.payments} customer payments in batch {view.erp.paymentJournal} and {view.erp.glLines} journal lines in {view.erp.generalJournal}, unposted, in {view.erp.company}, added{" "}
-          {new Date(view.erp.pushedAt).toLocaleString()}. Post them in Business Central when you&apos;re ready.
+          <LocalTime iso={view.erp.pushedAt} />. Post them in Business Central when you&apos;re ready.
         </p>
       )}
       {error && (
@@ -300,7 +301,7 @@ export function RemittanceReviewPage({ view, target, canEdit }: { view: View; ta
         <a href={`/api/automation/cod/export?ids=${view.id}`} className={buttonClass("secondary")} onClick={() => track("automation_export", { automation: "cod", format: "csv" })}>
           Download CSV
         </a>
-        {view.approvedAt && view.status === "approved" && <span className="text-xs text-muted">Approved {new Date(view.approvedAt).toLocaleString()}</span>}
+        {view.approvedAt && view.status === "approved" && <span className="text-xs text-muted">Approved <LocalTime iso={view.approvedAt} /></span>}
         {canEdit && view.status !== "pushed" && view.status !== "pushing" && (
           <button type="button" className="ml-auto text-sm text-muted hover:text-danger" onClick={onDelete} disabled={busy}>
             Delete
