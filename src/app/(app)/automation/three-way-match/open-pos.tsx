@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "@/components/local-time";
 import { useEffect, useState } from "react";
 import { money } from "@/components/automation/shared";
 import { PullOpenPos, type OpenPoSourceOption } from "@/components/connectors/pull-open-pos";
@@ -20,12 +21,7 @@ const FILTERS: { id: LineFilter; label: string; hint: string }[] = [
   { id: "to_receive", label: "Not yet received", hint: "Still to be delivered." },
 ];
 
-const qty = (n: number | null) => (n === null ? "—" : (Math.round(n * 1000) / 1000).toLocaleString());
-
-function when(iso: string) {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
+const qty = (n: number | null) => (n === null ? "—" : (Math.round(n * 1000) / 1000).toLocaleString("en-US"));
 
 export function OpenPos(props: { sources: OpenPoSourceOption[]; defaultConnectionId?: string; latest: LatestPull | null; canEdit: boolean }) {
   const [latest, setLatest] = useState(props.latest);
@@ -80,9 +76,9 @@ export function OpenPos(props: { sources: OpenPoSourceOption[]; defaultConnectio
   const s = latest?.summary;
   const tiles: [string, string, string?][] = s
     ? [
-        ["Open PO lines", s.lines.toLocaleString()],
-        ["Purchase orders", `${s.orders.toLocaleString()} · ${s.vendors.toLocaleString()} vendor${s.vendors === 1 ? "" : "s"}`],
-        ["Received, not invoiced", s.toInvoice === null ? "Not tracked" : `${s.toInvoice.toLocaleString()} line${s.toInvoice === 1 ? "" : "s"}`, s.toInvoice ? "text-warn" : undefined],
+        ["Open PO lines", s.lines.toLocaleString("en-US")],
+        ["Purchase orders", `${s.orders.toLocaleString("en-US")} · ${s.vendors.toLocaleString("en-US")} vendor${s.vendors === 1 ? "" : "s"}`],
+        ["Received, not invoiced", s.toInvoice === null ? "Not tracked" : `${s.toInvoice.toLocaleString("en-US")} line${s.toInvoice === 1 ? "" : "s"}`, s.toInvoice ? "text-warn" : undefined],
         ["Still to invoice", s.openValue.length === 0 ? "—" : s.openValue.map((v) => money(v.amount, v.currency)).join(" + ")],
       ]
     : [];
@@ -96,9 +92,14 @@ export function OpenPos(props: { sources: OpenPoSourceOption[]; defaultConnectio
         <div className="min-w-0 flex-1">
           <h2 className="font-medium">Open purchase orders</h2>
           <p className="mt-0.5 text-muted">
-            {latest
-              ? `${latest.lines.toLocaleString()} line${latest.lines === 1 ? "" : "s"} pulled ${when(latest.finishedAt)}${latest.source ? ` from ${latest.source}` : ""}.`
-              : "Pull every open PO line from your ERP to see what's ordered, received and still to be invoiced."}
+            {latest ? (
+              <>
+                {latest.lines.toLocaleString("en-US")} line{latest.lines === 1 ? "" : "s"} pulled <LocalTime iso={latest.finishedAt} />
+                {latest.source ? ` from ${latest.source}` : ""}.
+              </>
+            ) : (
+              "Pull every open PO line from your ERP to see what's ordered, received and still to be invoiced."
+            )}
           </p>
         </div>
         {props.canEdit && (
@@ -229,7 +230,7 @@ export function OpenPos(props: { sources: OpenPoSourceOption[]; defaultConnectio
           {total > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-3 text-muted">
               <span className="tabular-nums">
-                {(offset + 1).toLocaleString()}–{Math.min(offset + PAGE, total).toLocaleString()} of {total.toLocaleString()}
+                {(offset + 1).toLocaleString("en-US")}–{Math.min(offset + PAGE, total).toLocaleString("en-US")} of {total.toLocaleString("en-US")}
               </span>
               <button type="button" className="underline hover:text-foreground disabled:no-underline disabled:opacity-40" disabled={offset === 0 || loading} onClick={() => setOffset((o) => Math.max(o - PAGE, 0))}>
                 Previous

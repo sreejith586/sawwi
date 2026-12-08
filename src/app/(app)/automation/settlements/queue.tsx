@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "@/components/local-time";
 import { outcomeOf } from "@/lib/analytics/events";
 import { track } from "@/lib/analytics/track";
 import { uploadPresigned as uploadToBlob } from "@vercel/blob/client";
@@ -122,7 +123,7 @@ function AccountsPanel(props: Pick<Props, "settings" | "buckets" | "erp" | "canE
             </label>
             {props.target && (
               <label className="text-xs text-muted">
-                Journal batch {props.erp && <span>(read {new Date(props.erp.fetchedAt).toLocaleString()})</span>}
+                Journal batch {props.erp && <span>(read <LocalTime iso={props.erp.fetchedAt} />)</span>}
                 <div className="flex gap-2">
                   <select className={input} value={journalId} onChange={(e) => setJournalId(e.target.value)}>
                     <option value="">— Pick a batch —</option>
