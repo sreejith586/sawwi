@@ -336,7 +336,7 @@ function SlotCard(props: {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{slot.file.name}</p>
                   <p className="tabular text-xs text-muted">
-                    {slot.file.rowCount.toLocaleString()} rows · {slot.file.columns.length} columns
+                    {slot.file.rowCount.toLocaleString("en-US")} rows · {slot.file.columns.length} columns
                   </p>
                 </div>
                 {slot.file.remembered && <Pill tone="ok">Mapping remembered</Pill>}
@@ -662,7 +662,7 @@ function FilePreview({ runId, slotKey, fileName, pdf }: { runId: string; slotKey
       />
       {data.total > data.rows.length && (
         <p className="tabular mt-2 text-xs text-muted">
-          Previewing the first {data.rows.length.toLocaleString()} of {data.total.toLocaleString()} rows. The Excel download has all of them.
+          Previewing the first {data.rows.length.toLocaleString("en-US")} of {data.total.toLocaleString("en-US")} rows. The Excel download has all of them.
         </p>
       )}
     </>

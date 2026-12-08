@@ -26,6 +26,7 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
+| Fix: invoice pages stuck on "Loading invoices…" (D-107) | `fix/local-time-hydration` | open | BC sandbox test session |
 
 Merged on 2 Dec 2026: homepage channel chips link to their reconciliation pages (D-106, #60).
 
@@ -37,6 +38,8 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
+- **Invoice pages no longer stick on "Loading invoices…"** (D-107, `fix/local-time-hydration`, PR open).
+  - **Fixed:** Purchase invoices and Three-way match stayed on "Loading invoices…" once vendors and items had been read from Business Central. The time shown ("Vendors and items read …", "pulled …") was formatted in UTC on the server and in local time in the browser, and the mismatch stopped the page rendering. Times now show in the viewer's local time without a mismatch, with the UTC time as a tooltip; the same fix covers pushed and approved times on purchase invoices, settlements and COD remittances, and the run report.
 - **Homepage channel chips link to their pages** (D-106, `fix/homepage-channel-chip-links`, #60, merged 2 Dec 2026).
   - **Fixed:** "Noon", "Amazon", "Shopify", "Magento", "Tabby", "Tamara" and "your bank and ERP" in the homepage's "Works with exports from" strip now open their `/reconciliation/...` page. Clarity showed visitors tapping "Noon" with nothing happening. Channels without a page are plain text, no pill.
 - **Sandbox and Production mode per workspace** (D-104, `feature/sandbox-production-mode`, #58, merged 1 Dec 2026).
