@@ -183,6 +183,8 @@ describe("Business Central writes (D-64)", () => {
     // LCY documents carry no currency code; no posting, no other document touched.
     expect(header).toEqual({ vendorNumber: "V0001", vendorInvoiceNumber: "T-1", invoiceDate: "2026-11-01" });
     expect(log.filter((l) => l.method !== "GET" && !l.url.includes("login.")).map((l) => l.url.split("/").pop())).toEqual([expect.stringMatching(/^purchaseInvoices$/), "purchaseInvoiceLines"]);
+    // Invoice lines take unitCost; directUnitCost exists only on order lines and BC refuses it (D-108).
+    expect(JSON.parse(log.find((l) => l.method === "POST" && l.url.endsWith("/purchaseInvoiceLines"))!.body!)).toEqual({ lineType: "Item", lineObjectNumber: "AC-18K", quantity: 2, unitCost: 100 });
     expect(await bcPurchaseInvoices.findExisting(DEMO_BC_CREDENTIALS, "V0001", "T-1", deps)).toEqual([{ id: created.id, number: created.number, status: "Draft" }]);
     expect(await bcPurchaseInvoices.findExisting(DEMO_BC_CREDENTIALS, "V0002", "GLS-2307", deps)).toMatchObject([{ number: "PI-9003" }]);
   });

@@ -472,7 +472,8 @@ export const bcPurchaseInvoices: PurchaseInvoiceWriter<BusinessCentralCredential
     const doc = `${root}/purchaseInvoices(${id})`;
     try {
       for (const l of inv.lines) {
-        const line: Doc = { lineType: l.type === "item" ? "Item" : "Account", lineObjectNumber: l.number, quantity: l.quantity, directUnitCost: l.directUnitCost };
+        // The API calls the price unitCost on invoice lines; directUnitCost is the order-line name and is refused here (D-108).
+        const line: Doc = { lineType: l.type === "item" ? "Item" : "Account", lineObjectNumber: l.number, quantity: l.quantity, unitCost: l.directUnitCost };
         // Item lines keep Business Central's item description; account lines need the supplier's text.
         if (l.type === "account" && l.description) line.description = l.description.slice(0, 100);
         await sendJson(s, "POST", `${doc}/purchaseInvoiceLines`, line);

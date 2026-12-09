@@ -259,18 +259,22 @@ export function mockBusinessCentral(opts: MockBusinessCentralOptions = {}): Fetc
       }
       if (init.method === "POST" && found && sub === "purchaseInvoiceLines") {
         const lines = found.purchaseInvoiceLines as Doc[];
+        // Like Business Central (D-108): an invoice line has no directUnitCost (that's on order lines); its price is unitCost.
+        const allowed = ["lineType", "lineObjectNumber", "description", "quantity", "unitCost"];
+        const unknown = Object.keys(body ?? {}).find((k) => !allowed.includes(k));
+        if (unknown) return reply(odataError(400, "BadRequest", `The property '${unknown}' does not exist on type 'Microsoft.NAV.purchaseInvoiceLine'. Make sure to only use property names that are defined by the type.`));
         const type = String(body!.lineType);
         const no = String(body!.lineObjectNumber ?? "");
         const master = type === "Item" ? books.data.items : type === "Account" ? books.data.accounts : undefined;
         const record = master?.find((r) => r.number === no);
         if (!record) return reply(odataError(400, "Internal_RecordNotFound", `The ${type === "Account" ? "G/L Account" : type} does not exist. Identification fields and values: No.='${no}'`));
         const qty = Number(body!.quantity ?? 0);
-        const cost = Number(body!.directUnitCost ?? 0);
+        const cost = Number(body!.unitCost ?? 0);
         // The company's VAT rate: 5% for the invented UAE companies, set per sandbox otherwise (D-94).
         const vatPct = Number((books.info[0] as Doc | undefined)?.mockVatPercent ?? 5);
         const net = r2(qty * cost);
         const line = {
-          id: newId(), sequence: (lines.length + 1) * 10000, lineType: type, lineObjectNumber: no, description: body!.description ?? record.displayName, quantity: qty, directUnitCost: cost,
+          id: newId(), sequence: (lines.length + 1) * 10000, lineType: type, lineObjectNumber: no, description: body!.description ?? record.displayName, quantity: qty, unitCost: cost,
           taxPercent: vatPct, netAmount: net, netTaxAmount: r2((net * vatPct) / 100), netAmountIncludingTax: r2(net + (net * vatPct) / 100),
         };
         lines.push(line);
