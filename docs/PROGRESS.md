@@ -26,7 +26,8 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| Fix: Business Central refuses invoice lines (`directUnitCost`, D-108) | `fix/bc-invoice-line-unit-cost` | open | BC sandbox test session |
+
+Merged on 9 Dec 2026: invoice lines pushed to Business Central with `unitCost` (D-108, #64).
 
 Merged on 8 Dec 2026: fix for invoice pages stuck on "Loading invoices…" (D-107, #62).
 
@@ -40,7 +41,7 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
-- **Pushing a standalone purchase invoice to Business Central works** (D-108, `fix/bc-invoice-line-unit-cost`, PR open).
+- **Pushing a standalone purchase invoice to Business Central works** (D-108, `fix/bc-invoice-line-unit-cost`, #64, merged 9 Dec 2026).
   - **Fixed:** pushing an invoice as an unposted purchase invoice failed on a real Business Central with "The property 'directUnitCost' does not exist on type 'Microsoft.NAV.purchaseInvoiceLine'". Lines now send the price as `unitCost`, the name BC uses on invoice lines. Found in the CRONUS sandbox test; the failed push left nothing in BC. The mock BC now refuses the wrong name too, so tests catch it.
 - **Invoice pages no longer stick on "Loading invoices…"** (D-107, `fix/local-time-hydration`, #62, merged 8 Dec 2026).
   - **Fixed:** Purchase invoices and Three-way match stayed on "Loading invoices…" once vendors and items had been read from Business Central. The time shown ("Vendors and items read …", "pulled …") was formatted in UTC on the server and in local time in the browser, and the mismatch stopped the page rendering. Times now show in the viewer's local time without a mismatch, with the UTC time as a tooltip; the same fix covers pushed and approved times on purchase invoices, settlements and COD remittances, and the run report.
