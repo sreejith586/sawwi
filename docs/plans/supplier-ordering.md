@@ -122,14 +122,27 @@ Typing a price by hand is always possible. Each quote keeps its source file.
 
 ## 4. The screens
 
-Four steps, named in plain words, each with a one-line status under its name and one main button at the bottom. The main numbers are bold; supporting detail stays on screen in smaller, grey text (the prototype shows them):
+Four steps, named in plain words, each with a one-line status under its name and one main button at the bottom, and an Excel download of its result (below). The main numbers are bold; supporting detail stays on screen in smaller, grey text (the prototype shows them):
 
 1. **What to order:** five tiles (needed, already coming, to order today, ordered today, still short) and one row per item × location: **Needed** · in stock · invoiced, on the way · open PO · **To order** · priced · **Ordered today**, with a slim coverage bar (full width = needed) and a status. Under the item name: location, item no. and barcode. Filters: all, ordering today, covered, no price. The netting rule is spelled out under the table. Main button: **Ask suppliers for prices**.
 2. **Ask for prices:** what was sent (lines, units, suppliers, time), one row per supplier with its vendor no., email and **price-request file name**, sent, reply (sheet, email or PDF), lines priced, how it was read (sheet columns or AI), status; a drop zone for replies and a short "worth knowing" list (part quantities, foreign currency, minimums, expired prices). Main button: **Compare prices**.
 3. **Pick suppliers:** one row per line to order, one column per supplier with its price; the winner is marked ✓ with the quantity ordered, the cheapest valid price is labelled "lowest", and quantity available, minimums, expiry and currency show under each price. Each row says who it's ordered from and flags tie, split, short, MOQ or expired. Totals per supplier and for the day underneath. Main button: **Confirm N units**.
 4. **Send orders:** one card per supplier × location (vendor no., Sawwi PO ref, lines with prices, value, units, and its **order-sheet file name**), the day's totals and what's carried to tomorrow, and a preview of the Business Central file with its BC columns. Main button: **Download for Business Central (.xlsx)**.
 
-Search, location filter and table download come with the real build; the prototype leaves them out.
+**Excel at every step.** Every step that changes or produces data has its own "Download Excel" of that step's result, as it stands on screen (filters aside, manual changes included), through the existing `lib/excel/sheet.ts` `workbook()` (D-87):
+
+| Step | Download | File |
+| --- | --- | --- |
+| 1 What to order | netted needs: every column of the table, plus a sheet of the open PO and invoice lines behind "invoiced" and "open PO" | `Needs_<date>.xlsx` |
+| 2 Ask for prices | the price-request sheets, one per supplier | `RFQ_<date>_<vendor>-<short>.xlsx` (§3, File names) |
+| 2 Ask for prices | every reply's prices merged in one sheet (supplier, line, price, currency, SAR, qty, MOQ, valid until, source) | `Prices_<date>.xlsx` |
+| 3 Pick suppliers | prices side by side and the allocation, with manual moves and the reason for each line | `Allocation_<date>.xlsx` |
+| 4 Send orders | all confirmations in one workbook, and each supplier's order sheet | `Orders_<date>.xlsx`, `PO_<date>_<vendor>-<short>_<location>.xlsx` |
+| 4 Send orders | the Business Central PO workbook | `BC-PO_<date>.xlsx` |
+
+A second round the same day adds `_R2` after the date, as in File names. Downloads are logged like the other Automation exports.
+
+Search and location filter come with the real build; the prototype leaves them out.
 
 ## 5. Business Central export, then push
 
