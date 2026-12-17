@@ -1,4 +1,4 @@
-// The demo store's sample demand file (D-110): a "sleeping orders" export in the shape a Remex or
+// The demo store's sample demand file (D-110): a "sleeping orders" export in the shape a Aramex or
 // Infor export takes, raw lines with repeats, for the mock Business Central's items (D-29). Its
 // open purchase orders cover part of it: PO-7003 (FAN-1200, Jeddah), PO-7001 and PO-7004
 // (AC-18K, Riyadh). SPK-900 isn't in Business Central, to show an unmatched code.

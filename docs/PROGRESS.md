@@ -46,8 +46,9 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 - **Supplier ordering: demand pulled from Business Central** (D-111, `feature/supplier-ordering-bc-sales-orders`).
   - **New:** "Pull open sales orders" on step 1, next to the file upload. It reads the sales order lines in Business Central that haven't shipped (outstanding = quantity − shipped), per item and the line's location, read-only, through the workspace's connection in its Sandbox or Production mode.
-  - The lines become the same item × location demand as an uploaded file, so netting, the dashboard and `Needs_<date>.xlsx` are unchanged. The upload stays for Remex/Infor exports. A new setting, "Sales orders count as sleeping after" (0–7 days), holds back new orders.
+  - The lines become the same item × location demand as an uploaded file, so netting, the dashboard and `Needs_<date>.xlsx` are unchanged. The upload stays for Aramex/Infor exports. A new setting, "Sales orders count as sleeping after" (0–7 days), holds back new orders.
   - **Defaults to confirm** (D-111): every status counts; reserved or picked lines aren't excluded (the API doesn't show them); BC stock isn't taken off (the API gives it per item, not per location); locations map through Settings → location names.
+  - **Corrected:** "Remex" was a mis-hearing in the meeting transcript; the system is Aramex. The plan, D-109 to D-111, PROGRESS and the code now say Aramex. Whether its export is Aramex fulfilment's report is a new open question.
   - **Code:** `Connector.openSalesOrders` (Business Central), `supplier-ordering/sales-orders.ts`, `pullSalesOrdersAction`. The mock sales order lines now carry RUH/JED locations.
   - 4 new tests: the BC reader, outstanding and minimum age, the demo pull replacing the day's file, and Sandbox/Production mode.
   - **Checked in the browser** (dev server, live demo, Business Central sandbox mock):
@@ -499,9 +500,10 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Open questions
 
+- **Aramex, not "Remex" (supplier ordering):** if Aramex is the courier or 3PL running the warehouses, is the sleeping-orders export Aramex fulfilment's unfulfilled-orders report? Which columns does it have? (Plan §9, Q13.)
 - **Supplier ordering from BC sales orders (D-111), to confirm:** which orders count as sleeping (now: every status, any age unless the minimum age is set; reserved or picked lines not excluded); whether BC stock should come off (now: no, it isn't per location in the API); how BC location codes map to Riyadh and Jeddah (Settings → location names).
 - **Supplier ordering Phase 1 defaults (D-110), to confirm:** demand from the uploaded sleeping-orders export; stock on hand from the file's own column; 30-day cut-off for open POs and invoices; file codes matched to BC items by item no., then barcode.
-- **Supplier ordering (D-109):** twelve questions in `docs/plans/supplier-ordering.md` §9, among them: demand source, whether stock is subtracted, open-PO cutoff (10 or 30 days), item code sent to suppliers, one PO per supplier × location, and BC's import format.
+- **Supplier ordering (D-109):** thirteen questions (the 13th added with the Aramex correction) in `docs/plans/supplier-ordering.md` §9, among them: demand source, whether stock is subtracted, open-PO cutoff (10 or 30 days), item code sent to suppliers, one PO per supplier × location, and BC's import format.
 - **Free plan limits (D-99):** 10 reconciliations, 25 purchase invoices, 2 teammates, 1 connection, no schedules, and 10 AI readings and 25 Ask Sawwi calls a day are placeholders, like the prices. Revisit them once paid plans start (`PLANS` in `lib/saas/plans.ts`).
 - **Barcodes in the client's BC:** are they in the item's GTIN field (Sawwi matches on it, D-62) or kept as Item References (Sawwi would need to read those too)?
 - **Purchase invoices against POs (D-88), for the client's BC partner:**

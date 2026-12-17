@@ -1306,7 +1306,7 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
 - **Consequences:** a new Automation card and `/automation/supplier-ordering`. `OpenPoLine.location` is optional, so the QuickBooks, Xero and NetSuite readers are unchanged. The mock Business Central has two locations (RUH, JED) on its PO lines. The plan's §8 notes these differences.
 
 ### D-111: Supplier ordering demand can be pulled from Business Central's open sales orders; the file upload stays as the fallback
-- **Context:** the user asked to fetch the open orders automatically through the existing Business Central connection rather than upload the Remex/Infor export. API v2.0 has `salesOrders` with `salesOrderLines` (quantity, shippedQuantity, locationId).
+- **Context:** the user asked to fetch the open orders automatically through the existing Business Central connection rather than upload the Aramex/Infor export. API v2.0 has `salesOrders` with `salesOrderLines` (quantity, shippedQuantity, locationId).
 - **Decision:**
   - **Pull:** "Pull open sales orders" on step 1 reads every sales order's lines through the connector's new `openSalesOrders` reader (Business Central only). The read is paged like open POs, done in one request (≤ 45 s, ≤ 50,000 lines), read-only.
   - **Mode:** only connections in the workspace's Sandbox or Production mode are offered (D-104), and `openConnection` refuses the others. The demo reads the mock Business Central.
@@ -1317,7 +1317,8 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
     - reserved or picked lines aren't excluded, because API v2.0 doesn't expose reservations or warehouse picks;
     - BC stock isn't taken off, because the API gives an item's inventory across all locations, not per location, and a notice says so;
     - locations are BC location codes, mapped to the names "Riyadh" and "Jeddah" through Settings → location names, as for files.
-  - The upload stays for Remex/Infor exports.
-- **Rejected alternatives:** a stepped, resumable pull like "Pull open POs" (sales order books are much smaller than PO history, and one request keeps it simple; revisit if a tenant hits the limit); subtracting BC's total inventory from each location (would under-order at one warehouse); dropping the file upload (Remex/Infor demand isn't in BC).
+  - The upload stays for Aramex/Infor exports.
+- **Rejected alternatives:** a stepped, resumable pull like "Pull open POs" (sales order books are much smaller than PO history, and one request keeps it simple; revisit if a tenant hits the limit); subtracting BC's total inventory from each location (would under-order at one warehouse); dropping the file upload (Aramex/Infor demand isn't in BC).
+- **Correction:** the system the meeting transcript heard as "Remex" is **Aramex** (the user's correction). D-109 to D-111, the plan, PROGRESS and the code now say Aramex. Whether the sleeping-orders export is Aramex fulfilment's unfulfilled-orders report is an open question (plan §9, Q13).
 - **Consequences:** `Connector.openSalesOrders` and `OpenSoLine` in `connectors/types.ts`. The shared `locationCodes` helper now serves both readers. Mock sales order lines carry RUH/JED locations, so the demo pull gives LED-40 Riyadh 20 and CBL-25 Jeddah 30. A new setting, `salesMinAgeDays`. Per-location stock or reservations would need item ledger entries or a small AL API page.
 
