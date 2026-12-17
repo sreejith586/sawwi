@@ -186,7 +186,7 @@ describe("asking for prices, end to end", () => {
       roundDate: "2026-12-17",
       demandFile: "f.xlsx",
       demand: { lines: [], rows: 0, skipped: 0, columns: { item: "Item", qty: "Qty", location: null, onHand: null, description: null } },
-      result: { lines: [need({ key: "A|RUH" })], unlocated: { openPo: 0, invoiced: 0 }, tooOld: { poLines: 0, invoiceLines: 0 }, unusedSupplyLines: 0, defaultLocation: "", sources: { computedAt: "t", pull: null, invoices: { counted: 0, lines: 0 }, settings: { cutoffDays: 30, countStock: true, defaultLocation: "", locations: [], salesMinAgeDays: 0, currency: "SAR" }, items: false } } as never,
+      result: { lines: [need({ key: "A|RUH" })], unlocated: { openPo: 0, invoiced: 0 }, tooOld: { poLines: 0, invoiceLines: 0 }, unusedSupplyLines: 0, defaultLocation: "", sources: { computedAt: "t", pull: null, invoices: { counted: 0, lines: 0 }, settings: { cutoffDays: 30, countStock: true, defaultLocation: "", locations: [], salesMinAgeDays: 0, currency: "SAR", fxRates: { USD: 3.75 } }, items: false } } as never,
       createdBy: null,
     });
     await expect(pricing.askForPrices(org, round.id)).rejects.toThrow(/Add the suppliers/);

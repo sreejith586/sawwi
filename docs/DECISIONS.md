@@ -1357,3 +1357,56 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - New: `POST /api/automation/supplier-ordering/reply`, and export steps `rfq` and `prices`.
   - Step 2 of the page (`?step=prices`); the stepper links steps 1 and 2.
   - "Compare prices" waits for PR 3.
+
+### D-113: Supplier ordering steps 3 and 4: lowest price in SAR after conversion, confirmations per supplier × location with a hash, order sheets and a Business Central PO workbook
+- **Context:** Phase 3 of the plan (D-109 §8, PR 3): compare the replies, pick a supplier per line, confirm, and hand the orders to the suppliers and to Business Central. Phase 2 (D-112) flagged prices in other currencies without converting them. The plan left open one PO per supplier × location or per supplier (Q5), BC's import layout (Q6), preferred suppliers on ties (Q8), a reply deadline (Q9) and backorders (Q11).
+- **Decision:**
+  - **Allocation** (`allocate.ts`, pure apart from the hash):
+    - Per line asked (item × location), the lowest valid price in the workspace's currency wins.
+    - A price is valid if:
+      - its currency has a rate;
+      - it hasn't expired (a price with no date holds for the round's day);
+      - the supplier has something to supply;
+      - its minimum isn't above the need.
+    - If the cheapest supplier can't supply all of it, the rest goes to the next cheapest (a split). What's left is short.
+    - Flags: tie, split, short, minimum, expired, no price, no rate, chosen by hand, not today.
+  - **Currency:**
+    - Rates are a workspace setting (`fxRates`, units of the workspace's currency per unit of another): default USD 3.75, the SAR peg. Others are entered on step 3.
+    - A quoted currency without a rate isn't compared and blocks confirming its lines.
+    - Each PO keeps its supplier's currency; the BC workbook's Currency Code is blank for the workspace's own (BC's LCY).
+  - **Choices:**
+    - A line can go all to one supplier, be taken out ("not today"), or go back to the lowest price.
+    - "Move all of X's lines to Y" moves the lines Y priced.
+    - Choosing a supplier whose minimum is above the need orders the minimum. Choosing an expired price uses it, flagged.
+    - Choices are kept on the round (`ordering_rounds.overrides_json`) with reason, user and time.
+  - **Orders:**
+    - One PO per supplier × location (Q5 default).
+    - Confirming stores the PO's lines and a hash of them (`ordering_confirmations`), with a PO ref `SW<yymmdd>-<round>-<nn>`, which is also BC's Your Reference.
+    - Any later change to its lines (a choice, a new reply, a rate) makes the hash differ: the confirmation shows "Changed: confirm again" and stays out of the downloads until confirmed again. A PO keeps its ref when re-confirmed.
+  - **Out (step 4):**
+    - each supplier's order sheet, `PO_<date>[_R<n>]_<vendor no.>-<short name>_<location>.xlsx` (download, "Email" with the sheet attached and replies to the sender, or "Sent it myself");
+    - `Orders_<date>.xlsx` (every confirmed PO and line);
+    - `Allocation_<date>.xlsx` (who got each line and why, and the prices side by side in SAR);
+    - `BC-PO_<date>.xlsx`.
+  - **Business Central:** the BC-PO workbook is how POs get created in BC: it is imported there, and Sawwi doesn't write to BC. It has two sheets:
+    - **Purchase Headers:** Document Type = Order, No. = PO ref, Buy-from Vendor No., Location Code, Order Date, Expected Receipt Date (blank), Currency Code, Your Reference = PO ref, and the Sawwi round.
+    - **Purchase Lines:** Document Type, Document No., Line No. in 10,000s, Type = Item, No., Description, Location Code, Quantity, Unit of Measure Code (blank = the item's base unit) and Direct Unit Cost.
+    - Column names follow BC's Purchase Header (38) and Purchase Line (39) fields, for a configuration package (Q6 default).
+    - Creating them through the API stays Phase 5: it needs write permission, and the call agreed to run read-only first.
+  - **Ordered today:** lines confirmed in the day's earlier rounds come off a later round's netting as "ordered today". This lasts until an open PO pull finishes after that round's BC workbook was downloaded; from then the import is taken as done, and the pull counts them as open POs.
+  - **Carried to tomorrow:** lines short or not ordered are listed. They aren't added to tomorrow's demand, because the sleeping orders still hold them and adding them would count them twice.
+  - **Other defaults, to confirm:**
+    - no preferred suppliers: a tie goes to the supplier already getting more lines, then by vendor no. (Q8);
+    - no reply deadline: the comparison follows replies as they come, and a late one withdraws confirmations it changes (Q9);
+    - backorders come back through the netting once the invoice and goods receipt are in, with no separate list (Q11).
+- **Rejected alternatives:**
+  - converting at BC's exchange rates (D-58): needs the currencyExchangeRates API and a date rule. Rates entered by hand are enough for comparing; BC converts the posted PO itself.
+  - one PO per supplier with a location per line: BC POs carry a header Location Code, and receiving per warehouse is simpler.
+  - `ordering_allocations` rows: the allocation is worked out from quotes and choices each time; only choices and confirmations are stored.
+  - adding carried lines to tomorrow's demand: double counting.
+  - pushing POs to BC in this PR: Phase 5.
+- **Consequences:**
+  - Migration 16: `ordering_rounds.overrides_json` and `bc_exported_at`, and `ordering_confirmations`.
+  - `net()` takes `orderedToday`.
+  - New: `poEmail` template, export steps `allocation`, `po`, `orders` and `bc`, and steps 3 and 4 of the page (`?step=pick`, `?step=orders`).
+  - "GmbH", "AG" and other suffixes are dropped from short names.

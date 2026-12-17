@@ -239,6 +239,26 @@ export function rfqEmail(d: RfqEmailData): RenderedEmail {
   });
 }
 
+export type PoEmailData = { supplier: string; workspace: string; sender: string; poRef: string; location: string; lines: number; value: number; currency: string; fileName: string };
+
+/** A purchase order to a supplier, with its order sheet attached (D-113). Sent straight away, like price requests. */
+export function poEmail(d: PoEmailData): RenderedEmail {
+  const total = `${d.currency} ${d.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return layout({
+    subject: `Purchase order ${d.poRef} from ${d.workspace}${d.location ? ` (${d.location})` : ""}`,
+    preheader: `${d.lines} lines, ${total}. Order sheet attached.`,
+    heading: "Purchase order",
+    blocks: [
+      { kind: "p", text: `Dear ${d.supplier},` },
+      { kind: "p", text: `Please supply the ${d.lines} lines in the attached order sheet, ${d.fileName}${d.location ? `, for delivery to ${d.location}` : ""}, at the prices you quoted.` },
+      { kind: "stats", items: [{ label: "Our PO ref", value: d.poRef }, { label: "Lines", value: String(d.lines) }, { label: "Value", value: total }] },
+      { kind: "p", text: "Please quote our PO ref on your delivery note and invoice, and reply to confirm, or to tell us of any line you can't supply in full." },
+      { kind: "note", text: `Sent by ${d.sender} through Sawwi. Replies go to ${d.sender}.` },
+    ],
+    footer: { text: `You get this email because ${d.workspace} orders from you.` },
+  });
+}
+
 // ─── By name, for the send_email job ───────────────────────────────────────
 
 const RENDERERS = {

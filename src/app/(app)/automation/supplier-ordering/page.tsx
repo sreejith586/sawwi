@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { getRound, latestRound, listRounds } from "@/lib/automation/supplier-ordering/store";
 import { CUTOFF_CHOICES, getSettings, invoiceSupply, latestPull } from "@/lib/automation/supplier-ordering/service";
 import { salesOrderSources } from "@/lib/automation/supplier-ordering/sales-orders";
+import { allocationView } from "@/lib/automation/supplier-ordering/orders";
 import { listSuppliers, pricingView, vendorOptions } from "@/lib/automation/supplier-ordering/pricing";
 import { currentTarget } from "@/lib/automation/purchase-invoices/service";
 import { isDemoOrg } from "@/lib/demo/demo";
@@ -16,7 +17,9 @@ export const maxDuration = 60;
 
 // Supplier ordering (D-109). Step 1, "What to order" (D-110, D-111): the day's demand netted against
 // open purchase orders and supplier invoices, per item and location. Step 2, "Ask for prices"
-// (D-112, ?step=prices): price requests to suppliers and their replies. Steps 3–4 follow.
+// (D-112, ?step=prices): price requests to suppliers and their replies. Steps 3 "Pick suppliers"
+// (?step=pick) and 4 "Send orders" (?step=orders) (D-113): allocation, confirmations, order
+// sheets and the Business Central workbook.
 
 async function Workspace({ searchParams }: { searchParams: Promise<{ round?: string; step?: string }> }) {
   await connection();
@@ -34,8 +37,9 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
     salesOrderSources(orgKey),
   ]);
   const [suppliers, vendors] = await Promise.all([listSuppliers(orgKey), vendorOptions(orgKey).catch(() => [])]);
-  const onPrices = step === "prices" && round?.rfq;
+  const shown = round?.rfq && (step === "prices" || step === "pick" || step === "orders") ? step : "needs";
   const view = round?.rfq ? await pricingView(orgKey, round) : undefined;
+  const allocation = round?.rfq && (shown === "pick" || shown === "orders") ? await allocationView(orgKey, round) : undefined;
   return (
     <OrderingWorkspace
       round={round ?? null}
@@ -49,7 +53,8 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
       invoices={{ invoices: invoices.invoices, lines: invoices.lines.length }}
       canEdit={canRun(session.access)}
       demo={isDemoOrg(orgKey)}
-      step={onPrices ? "prices" : "needs"}
+      step={shown}
+      allocation={allocation}
       suppliers={suppliers}
       vendors={vendors}
       pricing={view}

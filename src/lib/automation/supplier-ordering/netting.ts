@@ -53,6 +53,8 @@ export type NettingSettings = {
   salesMinAgeDays: number;
   /** The workspace's own currency: prices in another are flagged in step 2 (D-112). */
   currency: string;
+  /** Units of the workspace's currency per unit of another, to compare quotes (D-113). */
+  fxRates: Record<string, number>;
 };
 
 export type PoSource = { orderNumber: string; orderDate: string; vendorName: string; toReceive: number; invoiced: number; openPo: number };
@@ -71,7 +73,7 @@ export type NeedLine = {
   inStock: number;
   invoiced: number;
   openPo: number;
-  /** Confirmed in an earlier round today and not in the ERP yet. Always 0 until confirmations exist (PR 3). */
+  /** Confirmed in an earlier round today and not in the ERP yet (D-113). */
   orderedToday: number;
   toOrder: number;
   demandRows: number;
@@ -123,7 +125,10 @@ export function daysBefore(date: string, n: number): string {
 
 const keyOf = (itemNo: string, location: string) => `${itemNo.toUpperCase()}\u0000${location.toUpperCase()}`;
 
-export function net(input: { asOf: string; demand: DemandLine[]; items: ItemRef[]; pos: SupplyPo[]; invoices: SupplyInvoice[]; settings: NettingSettings }): NettingResult {
+/** Confirmed in an earlier round today and not in the ERP yet (D-113): taken off as "ordered today". */
+export type OrderedToday = { itemNo: string; location: string; qty: number };
+
+export function net(input: { asOf: string; demand: DemandLine[]; items: ItemRef[]; pos: SupplyPo[]; invoices: SupplyInvoice[]; settings: NettingSettings; orderedToday?: OrderedToday[] }): NettingResult {
   const { asOf, settings } = input;
   const since = daysBefore(asOf, settings.cutoffDays);
   const recent = (d: string) => !d || d.slice(0, 10) >= since;
@@ -220,12 +225,18 @@ export function net(input: { asOf: string; demand: DemandLine[]; items: ItemRef[
   }
   for (const [key, list] of invoiceSources) lines.get(key)?.invoices.unshift(...list);
 
-  // 5. The rule.
+  // 5. Ordered in an earlier round today (D-113).
+  for (const o of input.orderedToday ?? []) {
+    const line = lines.get(keyOf(o.itemNo, o.location));
+    if (line) line.orderedToday += o.qty;
+  }
+
+  // 6. The rule.
   const out = [...lines.values()].map((l) => {
     const inStock = settings.countStock ? l.inStock : 0;
     const invoiced = round3(l.invoiced);
     const openPo = round3(l.openPo);
-    return { ...l, needed: round3(l.needed), inStock: round3(inStock), invoiced, openPo, toOrder: round3(Math.max(0, l.needed - inStock - invoiced - openPo - l.orderedToday)) };
+    return { ...l, needed: round3(l.needed), inStock: round3(inStock), invoiced, openPo, orderedToday: round3(l.orderedToday), toOrder: round3(Math.max(0, l.needed - inStock - invoiced - openPo - l.orderedToday)) };
   });
   out.sort((a, b) => b.toOrder - a.toOrder || a.itemNo.localeCompare(b.itemNo) || a.location.localeCompare(b.location));
   return {
