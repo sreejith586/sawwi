@@ -1,0 +1,182 @@
+# Plan: supplier order placement (Automation)
+
+_Status: plan only, nothing built (D-109). Clickable prototype with invented data: <https://claude.ai/artifact/Mn5TzkMSoYUQLUEi5yZosi> (private to the owner until shared)._
+
+## 1. The job today
+
+Sources: the user's description and the 17 Dec 2026 call with Maha (Granola, "Order automation and supplier pricing workflow with Maha").
+
+Every day the purchasing team:
+
+1. pulls "sleeping" (unfulfilled) customer orders from Infor and Remex, split by warehouse: **Riyadh** and **Jeddah**;
+2. fills in missing item names, classifications and prices from the ERP (a QuickSight sync);
+3. merges the raw lines into a summary: one line per item per location;
+4. checks stock in the warehouse and, **by hand**, what is already on the way from earlier days' POs;
+5. sends the same order sheet to a fixed list of suppliers for pricing (an Excel sheet that emails them);
+6. puts each supplier's reply (quantity they can supply + cost) back into the sheet; the sheet marks the **lowest price per item and location**;
+7. sends each supplier its PO; short deliveries are tracked in a backorder (BO) summary.
+
+Everything runs in linked Excel sheets with VLOOKUPs. The bottleneck is step 4: a PO says what was ordered, but what is actually coming is only known when the supplier's **invoice** arrives and is checked against the PO. The PO is then created in Business Central by hand.
+
+The plan replaces the sheets with one screen per step in Sawwi. The team never opens Excel, except to send a supplier its sheet and to import POs into BC.
+
+## 2. What Sawwi already has to build on
+
+| Need | Existing piece |
+| --- | --- |
+| Open PO lines from BC, by item, with received and invoiced quantities | "Pull open POs" (D-103): `Connector.openPurchaseOrders`, `open-pos.ts`, `open_po_lines`, resumable pull |
+| What suppliers have invoiced but not yet delivered | Purchase invoice capture, AI reading and PO/GRN links (D-60–D-69, D-88, D-92, D-101) |
+| Reading a supplier's reply that isn't a clean sheet | The invoice AI reader (`ai.ts`, structured output, once per file, `aiGuard` caps; D-69, D-89) |
+| Reading Excel/CSV | `parseUploads` (Phase 2) |
+| Item master, vendors, barcodes (GTIN) | `erp_master_data` cache, `cleanSku`, `isGtin` (D-62, D-89) |
+| Writing Excel | `lib/excel/sheet.ts` `workbook()` (D-87) |
+| Email out | Resend email foundation (D-45) |
+| Never touching the live ERP by mistake | Sandbox/Production mode per workspace (D-104) |
+| Review → approve (hash) → export/push | The pattern every Automation use case uses (D-64, D-66) |
+
+New code lives in `src/lib/automation/supplier-ordering/` and `/automation/supplier-ordering`, as a fourth live card on the Automation page (replacing nothing in the backlog).
+
+## 3. The daily cycle
+
+```
+Demand in ─► Net need ─► Price requests (RFQ) ─► Supplier replies ─► Allocate (lowest price) ─► Confirm ─► Order sheets + BC PO export
+  (07:00)    (dashboard)   (one sheet, N suppliers)   (upload / email / AI)    (per item × location)     (per supplier × location)
+```
+
+One **round** per workspace per day (a second round the same day is allowed: "top-up round"). Each step is a tab of the round, and the round's status moves: `draft → rfq_sent → pricing → allocated → confirmed → exported` (→ `pushed` later).
+
+### 3.1 Demand in
+
+- **Phase 1:** upload the sleeping-orders export (Remex/Infor raw Excel), as many files as they have. Columns are mapped once with the existing mapping step (cache → heuristics → chips) and remembered. Lines are merged per item × location; the item is resolved to a BC item number (item no. → GTIN → item references; never fuzzy, as D-62).
+- Unresolved items are listed at the top ("12 lines not matched to a BC item") with a picker, like invoice lines (D-105).
+- **Later:** read demand straight from BC (sales order lines not shipped, or a custom API page) or Infor, if Azad can expose it.
+
+### 3.2 Net need (the netting rule)
+
+Per item × location:
+
+```
+to order = max(0,
+    needed                       demand from sleeping orders
+  − in stock                     BC item inventory at that location (setting: count it or not)
+  − invoiced, on the way         supplier invoice lines in Sawwi not yet received in BC
+  − on open PO, not invoiced     open PO lines (≤ cutoff days old): ordered − received − invoiced-in-Sawwi
+  − already ordered today        lines confirmed in earlier rounds that aren't in BC yet)
+```
+
+Rules that stop double counting:
+
+- An invoice line **linked to a PO line** (D-88) counts once, as "invoiced, on the way"; its quantity is taken off that PO line's open quantity. An invoice line with no PO counts on its own.
+- An invoice line counts until BC shows its goods received (the GRN, D-92) or it's older than the cutoff. Then it's "in stock" or gone.
+- **Cutoff:** open PO lines older than N days (setting; 10 or 30, to be confirmed with the warehouse) are left out and listed separately ("old open POs: 14 lines, not counted").
+- "Already ordered today" stops a second round, or tomorrow's round before the BC import, from ordering the same units again.
+- Each number on the dashboard links to the lines behind it (which POs, which invoices).
+
+### 3.3 Price requests (RFQ)
+
+- One price-request sheet per round, the same lines for every supplier (as today). Columns **we** fill: line ref (hidden key), our item no., international barcode (GTIN), supplier's own code when known, description, location, quantity, unit of measure. Columns the **supplier** fills: unit price, currency, quantity they can supply, MOQ, price valid until, remarks.
+- Which suppliers get it: the round's supplier list (setting), optionally narrowed per item category later.
+- **Phase 1:** download the sheet and send it yourself, or "Email to N suppliers" through Resend with the sheet attached and a reply-to address. **Later:** the sheet as a link to a small supplier page where they type prices (no file).
+
+### 3.4 Supplier replies
+
+Three ways in, all landing as **quotes** on the round's lines:
+
+1. **The returned sheet** (xlsx/csv): mapped by line ref, then item no., then barcode. No AI.
+2. **Any other file** (PDF quote, a sheet in their own layout, a photo): read by the AI with the same reader, guards and once-per-file cache as purchase invoices, into a quote schema (item code, barcode, description, price, currency, qty, MOQ, validity). Every AI-read line is shown for checking before it counts.
+3. **Emailed replies (Phase 4):** an inbound address per workspace (Resend inbound) or a Microsoft 365 / Gmail mailbox connection; attachments go through 1 or 2.
+
+Typing a price by hand is always possible. Each quote keeps its source file.
+
+### 3.5 Allocate
+
+- Per item × location, the **lowest valid price** wins: same currency after conversion, not expired, quantity > 0, MOQ ≤ quantity needed.
+- If the cheapest supplier can't supply all of it, the rest goes to the next cheapest (a split).
+- The team can move any line to another supplier with one click, line by line or "all of supplier X's lines". The reason is kept ("manual").
+- Flags on each line: tie, split, short (no supplier can cover it), MOQ above the need, expired price used, price well above the last PO price (later), no price.
+
+### 3.6 Confirm and export
+
+- Confirmations are grouped **per supplier × location** (one BC PO each, as BC POs carry one Location Code; to confirm).
+- Confirm per supplier or all at once. A confirmation holds a hash of its lines, like approvals today; changing a line after it withdraws it.
+- Out:
+  - a **supplier order sheet** (xlsx) per confirmation, and "Email confirmations";
+  - the **Business Central PO workbook** (§5);
+  - what nobody could supply is **carried to tomorrow** (it's still needed, so it comes back as demand; the dashboard shows "carried 2 days").
+
+## 4. The item dashboard
+
+One row per item × location, with the numbers in one order and a bar that tells the story at a glance (full width = units needed):
+
+| Needed | In stock | Invoiced, on the way | Open PO | **To order** | Priced | Ordered today | Coverage bar | Status |
+
+Bar segments: in stock (grey), invoiced on the way (dark blue), open PO not invoiced (light blue), ordered today (emerald), still short (dashed orange). Tiles above: units needed, already coming, to order today, ordered today, still short. Filters: all, ordering today, covered, no price; search; location. CSV/Excel download of the table.
+
+The prototype's tab 1 shows it with eight demo lines.
+
+## 5. Business Central export, then push
+
+**Phase 1 (Excel):** a workbook BC can import, with a **Purchase Headers** sheet (one row per PO: Sawwi ref, Vendor No., Location Code, Order Date, Expected Receipt Date, Currency Code, Your Reference = round id) and a **Purchase Lines** sheet (Sawwi ref, Type = Item, No., Location Code, Quantity, Unit of Measure Code, Direct Unit Cost). Column names follow BC's Purchase Header (38) / Purchase Line (39) fields so it fits a configuration package; the exact layout their BC team imports today is an open question, and the sheet's columns are a setting if it differs.
+
+**Phase 5 (push):** "Create in Business Central" through the same connection as "Pull open POs": a `purchaseOrders` writer on the BC connector (API v2.0 `purchaseOrders` + `purchaseOrderLines`, where the price **is** `directUnitCost`, D-108). Same safety as invoice pushes (D-64): confirmation names the company and every PO, hash check, duplicate check by Your Reference, delete our half-made PO on a failed line, never release. Needs write permission (D365 PURCH DOC, EDIT), so it waits until read-only use has been trusted for a while (as agreed in the call). Sandbox first (D-104).
+
+After a push or import, the next "Pull open POs" finds the new POs and the "already ordered today" bucket empties itself (matched by Your Reference).
+
+## 6. Data model (migration 14)
+
+| Table | Holds |
+| --- | --- |
+| `ordering_settings` | per workspace: locations (code ↔ name), open-PO cutoff days, count stock yes/no, supplier list, item code field sent to suppliers, FX rates, BC export column layout |
+| `ordering_suppliers` | BC vendor no. + name, emails, currency, active, optional categories |
+| `ordering_rounds` | id, org_key, date, seq, status, cutoff used, snapshot ids (demand upload, open-PO pull), created_by |
+| `ordering_demand_lines` | round, source file/line, raw item code, item no. (resolved), location, qty |
+| `ordering_round_lines` | round, item no., location, needed, in stock, invoiced, open PO, ordered today, to order, override qty + reason (one row per item × location; the netting snapshot, so a round never changes under you) |
+| `ordering_rfqs` | round, supplier, status (`draft`, `sent`, `replied`, `declined`), sent at, sheet file |
+| `ordering_quotes` | rfq, round line, unit price, currency, price in local currency, qty, MOQ, UoM, valid until, source (`sheet`, `ai`, `manual`, `email`), file, needs-check |
+| `ordering_allocations` | round line, supplier, qty, unit price, reason (`lowest`, `split`, `manual`, `tie`), by, at |
+| `ordering_confirmations` | round, supplier, location, lines hash, status (`confirmed`, `sent`, `exported`, `pushed`), BC PO no. |
+
+All keyed by `org_key` (demo reset clears them). Netting reads `open_po_lines` and `purchase_invoices` (+ their PO/GRN links); nothing new is stored about them.
+
+## 7. Edge cases
+
+- **Partial pricing:** a supplier prices some lines → only those lines get its quotes. A line nobody priced is "no price" and carries over. A supplier who sends nothing by a cut-off time (setting) is marked "no reply"; the round can be allocated without it.
+- **Partial quantity:** "can supply 30 of 50" → split to the next cheapest; nobody left → short, carried over.
+- **Ties:** the supplier already getting more lines in this round wins (fewer POs), then the last supplier used for the item; flagged "tie" for a person to confirm.
+- **MOQ:** above the need → skipped by default and flagged; choosing it orders the MOQ (shown as "orders 100 for 80 needed").
+- **Price validity:** expired quotes are greyed and not picked unless chosen. A quote without a date is valid for the round's day.
+- **Units of measure:** quotes per carton vs per piece are converted with the item's units of measure in BC (Item Unit of Measure; API v2.0 may need a small API page for it, to check); unknown conversions block the line until set.
+- **Currency:** quotes in another currency are converted with the workspace rate (or BC's exchange rates, as D-58) for comparison only; the PO keeps the supplier's currency.
+- **Item codes:** suppliers price against the code we send; invoices come with the international barcode. Sawwi pulls all codes it can (item no., GTIN, item references, vendor item no.) and matches on each in turn, never fuzzy.
+- **Same item, two locations:** separate lines, separate allocations; a supplier gets one PO per location.
+- **Demand changes mid-day:** a new upload starts a top-up round; the first round's confirmed lines count as "ordered today".
+- **Late invoice for an old PO:** still counted once (it's linked to the PO line), so nothing is ordered twice.
+- **A supplier replies twice:** the later reply replaces the earlier one's quotes, with a note; history kept.
+- **Large rounds:** hundreds of lines × several suppliers is small; the table pages and searches like open POs.
+
+## 8. Phased PRs
+
+Each PR ships with tests, docs and a browser check, like the rest of Phase 9.
+
+1. **Round, demand and netting dashboard** (read only). Settings, suppliers, demand upload and mapping, netting from open POs + purchase invoices, dashboard tab, demo data. Uses "Pull open POs" as is. _This alone replaces steps 1–4 of today's sheet._
+2. **Price requests and returned sheets.** RFQ sheet download, Resend email with attachment, returned-sheet upload and mapping, quotes, manual entry.
+3. **Compare, allocate, confirm, export.** Allocation rules and flags, one-click moves, confirmations with hash, supplier order sheets, BC PO workbook, carry-over.
+4. **AI and email replies.** AI reading of PDF/odd-layout quotes (reusing the invoice reader), inbound email or mailbox connection.
+5. **Create POs in Business Central.** `purchaseOrders` writer, sandbox first, then production with write permission.
+
+Later: demand straight from BC/Infor, supplier portal page, price history and "price jumped" flags, scheduled rounds (jobs table, D-42), Ask Sawwi actions ("move all Red Sea lines to Gulf Beauty").
+
+## 9. Open questions
+
+1. **Demand source:** is the Remex/Infor sleeping-orders export the right input for Phase 1, or can BC give us the same lines (sales order lines not shipped)?
+2. **Stock:** subtract BC stock on hand from the need, or are sleeping orders already net of stock? Per location?
+3. **Open-PO cutoff:** 10 or 30 days (warehouse team)?
+4. **Item code sent to suppliers:** main SKU, international barcode or both (Khalid)? Do the client's items keep barcodes in GTIN or Item References?
+5. **POs per location:** one BC PO per supplier × location, or one PO per supplier with a location per line?
+6. **BC import format:** which layout does their BC team import today (configuration package, Edit in Excel on purchase lines, a partner tool)? A sample file would settle it.
+7. **Supplier list:** the same suppliers for every item, or per brand/category? Does any supplier get only part of the sheet?
+8. **Ties and preferences:** any preferred supplier per brand that should win a tie or a small price difference?
+9. **Reply deadline:** what time of day do they allocate, with or without late suppliers?
+10. **Emails:** send from Sawwi (sawwi@sawwiapp.ai with their reply-to), or keep sending from their own mailbox and only upload replies?
+11. **Backorders:** when a supplier delivers less than confirmed, should the gap come back automatically (it will, via netting, once the invoice and GRN are in), or does the team want a separate BO list like today's?
+12. **Where it runs:** the call proposed building it in Maha's own GitHub/Vercel setup. Is this a Sawwi feature (this plan) or prompts for an in-house build, or both?
