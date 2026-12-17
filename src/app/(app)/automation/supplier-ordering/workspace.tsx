@@ -9,8 +9,10 @@ import { buttonClass } from "@/components/ui";
 import { askForPricesAction, loadSampleDemandAction, pullSalesOrdersAction, recomputeRoundAction, updateOrderingSettingsAction } from "@/app/actions/supplier-ordering";
 import { fileName } from "@/lib/automation/supplier-ordering/files";
 import { totals, type NeedLine, type NettingSettings } from "@/lib/automation/supplier-ordering/netting";
+import type { AllocationView } from "@/lib/automation/supplier-ordering/orders";
 import type { PricingView } from "@/lib/automation/supplier-ordering/pricing";
 import type { Round, RoundSummary, Supplier } from "@/lib/automation/supplier-ordering/store";
+import { OrdersStep, PickStep } from "./orders";
 import { PricesStep, SuppliersPanel } from "./prices";
 
 // Supplier ordering, step 1 "What to order" (D-109, D-110): sources, settings and the item
@@ -29,8 +31,8 @@ function steps(round: Round | null, pricing: PricingView | undefined) {
       sub: round?.rfq ? `${pricing?.rfqs.length ?? 0} suppliers · ${replied} replied` : "After step 1",
       href: round?.rfq ? `/automation/supplier-ordering?round=${round.id}&step=prices` : null,
     },
-    { label: "Pick suppliers", sub: "Coming next", href: null },
-    { label: "Send orders", sub: "Coming next", href: null },
+    { label: "Pick suppliers", sub: round?.rfq ? "Lowest price per line" : "After step 2", href: round?.rfq ? `/automation/supplier-ordering?round=${round.id}&step=pick` : null },
+    { label: "Send orders", sub: round?.rfq ? "Confirm, send, Business Central" : "After step 3", href: round?.rfq ? `/automation/supplier-ordering?round=${round.id}&step=orders` : null },
   ];
 }
 
@@ -73,7 +75,8 @@ export function OrderingWorkspace(props: {
   invoices: { invoices: number; lines: number };
   canEdit: boolean;
   demo: boolean;
-  step: "needs" | "prices";
+  step: "needs" | "prices" | "pick" | "orders";
+  allocation?: AllocationView;
   suppliers: Supplier[];
   vendors: { number: string; name: string; currency: string }[];
   pricing?: PricingView;
@@ -150,7 +153,7 @@ export function OrderingWorkspace(props: {
 
   const exportName = round ? fileName("Needs", { date: round.roundDate, seq: round.seq }) : "";
   const res = round?.result;
-  const current = props.step === "prices" ? 1 : 0;
+  const current = { needs: 0, prices: 1, pick: 2, orders: 3 }[props.step];
   const activeSuppliers = props.suppliers.filter((s) => s.active).length;
 
   const askForPrices = () =>
@@ -196,7 +199,11 @@ export function OrderingWorkspace(props: {
         </p>
       )}
 
-      {props.step === "prices" && round?.rfq && props.pricing ? (
+      {props.step === "pick" && round?.rfq && props.allocation ? (
+        <PickStep round={round} view={props.allocation} canEdit={props.canEdit} onError={setError} />
+      ) : props.step === "orders" && round?.rfq && props.allocation ? (
+        <OrdersStep round={round} view={props.allocation} canEdit={props.canEdit} demo={props.demo} onError={setError} />
+      ) : props.step === "prices" && round?.rfq && props.pricing ? (
         <PricesStep round={round} view={props.pricing} suppliers={props.suppliers} vendors={props.vendors} currency={props.settings.currency} canEdit={props.canEdit} demo={props.demo} onError={setError} />
       ) : (
       <>

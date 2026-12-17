@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import { LocalTime } from "@/components/local-time";
@@ -22,7 +23,8 @@ import type { Round, Supplier } from "@/lib/automation/supplier-ordering/store";
 // Supplier ordering, step 2 "Ask for prices" (D-109, D-112): one row per supplier with its
 // price-request file, how it went out, its reply and how many lines it priced; each row opens
 // into its lines to check or type prices in. Returned sheets come in through the drop zone or a
-// row's Upload reply. Excel: each supplier's sheet, and every price in one workbook.
+// row's Upload reply. Excel: each supplier's sheet, and every price in one workbook. "Compare
+// prices" goes on to step 3 (D-113).
 
 type Vendor = { number: string; name: string; currency: string };
 type RfqView = PricingView["rfqs"][number];
@@ -300,10 +302,10 @@ export function PricesStep(props: { round: Round; view: PricingView; suppliers: 
       <SuppliersPanel suppliers={props.suppliers} vendors={props.vendors} canEdit={props.canEdit} onError={props.onError} />
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
-        <span className="text-xs text-muted">Comparing prices and picking suppliers come in the next release.</span>
-        <button type="button" className={buttonClass("primary")} disabled title="Comes in the next release">
+        <span className="text-xs text-muted">{replied ? "Late replies can still come in: the comparison follows them." : "Compare once the replies are in."}</span>
+        <Link href={`/automation/supplier-ordering?round=${round.id}&step=pick`} className={buttonClass("primary")}>
           Compare prices
-        </button>
+        </Link>
       </div>
     </section>
   );

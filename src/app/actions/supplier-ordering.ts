@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { ConnectorError } from "@/lib/connectors/types";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { canRun, getCurrentSession, runBlocker } from "@/lib/saas/session";
+import * as orders from "@/lib/automation/supplier-ordering/orders";
 import * as pricing from "@/lib/automation/supplier-ordering/pricing";
 import * as service from "@/lib/automation/supplier-ordering/service";
 import * as store from "@/lib/automation/supplier-ordering/store";
@@ -137,4 +138,55 @@ export async function saveQuotesAction(rfqId: string, rows: pricing.QuoteInput[]
 
 export async function loadSampleRepliesAction(roundId: string): Promise<Partial<Fail>> {
   return run((orgKey) => pricing.loadSampleReplies(orgKey, roundId));
+}
+
+// ─── Steps 3 and 4: pick suppliers, confirm, send (D-113) ──────────────────
+
+export async function chooseSupplierAction(roundId: string, lineNo: number, rfqId: string | null | undefined, reason: string): Promise<Partial<Fail>> {
+  const session = await editor();
+  return run((orgKey) => orders.chooseSupplier(orgKey, roundId, lineNo, rfqId, reason, session?.user.id ?? null));
+}
+
+export async function moveSupplierLinesAction(roundId: string, fromRfqId: string, toRfqId: string, reason: string): Promise<{ moved?: number; notPriced?: number } & Partial<Fail>> {
+  const session = await editor();
+  if (!session) return { error: "Viewers can't change this." };
+  try {
+    const r = await orders.moveSupplierLines(session.org.key, roundId, fromRfqId, toRfqId, reason, session.user.id);
+    refresh();
+    return r;
+  } catch (error) {
+    return { error: message(error) };
+  }
+}
+
+export async function updateFxRatesAction(rates: Record<string, string>): Promise<Partial<Fail>> {
+  return run((orgKey) => service.updateSettings(orgKey, { fxRates: rates }));
+}
+
+export async function confirmOrdersAction(roundId: string, keys?: string[]): Promise<Partial<Fail>> {
+  const blocked = await runBlocker("work");
+  if (blocked) return { error: blocked.message };
+  const session = await editor();
+  return run((orgKey) => orders.confirm(orgKey, roundId, keys, session?.user.id ?? null));
+}
+
+export async function withdrawOrderAction(confirmationId: string): Promise<Partial<Fail>> {
+  return run((orgKey) => orders.withdraw(orgKey, confirmationId));
+}
+
+export async function markOrderSentAction(confirmationId: string): Promise<Partial<Fail>> {
+  return run((orgKey) => orders.markOrderSent(orgKey, confirmationId));
+}
+
+export async function emailOrdersAction(roundId: string, ids?: string[]): Promise<{ sent?: string[]; noEmail?: string[] } & Partial<Fail>> {
+  const session = await editor();
+  if (!session) return { error: "Viewers can't change this." };
+  try {
+    const r = await orders.emailOrders(session.org.key, roundId, { name: session.user.name, email: session.user.email, workspace: session.org.name }, ids);
+    refresh();
+    return r;
+  } catch (error) {
+    if (!(error instanceof service.OrderingError)) console.error("Emailing orders failed", error);
+    return { error: message(error) };
+  }
 }
