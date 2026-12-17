@@ -649,6 +649,15 @@ CREATE TABLE IF NOT EXISTS ordering_drafts (
 );
 CREATE INDEX IF NOT EXISTS ordering_drafts_round ON ordering_drafts (org_key, round_id, status);`,
   },
+  {
+    id: 18,
+    name: "personal mailboxes: a Gmail connection belongs to one user; who sent each draft (D-115)",
+    sql: `
+ALTER TABLE connections ADD COLUMN IF NOT EXISTS owner_user_id TEXT;
+UPDATE connections SET owner_user_id = created_by WHERE provider = 'gmail' AND owner_user_id IS NULL;
+ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS sent_connection_id TEXT;
+ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS sent_from TEXT;`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];
