@@ -74,9 +74,25 @@ Rules that stop double counting:
 
 ### 3.3 Price requests (RFQ)
 
-- One price-request sheet per round, the same lines for every supplier (as today). Columns **we** fill: line ref (hidden key), our item no., international barcode (GTIN), supplier's own code when known, description, location, quantity, unit of measure. Columns the **supplier** fills: unit price, currency, quantity they can supply, MOQ, price valid until, remarks.
+- One price-request sheet per round, the same lines for every supplier (as today), saved as one file per supplier named for it (see File names below). Columns **we** fill: line ref (hidden key), our item no., international barcode (GTIN), supplier's own code when known, description, location, quantity, unit of measure. Columns the **supplier** fills: unit price, currency, quantity they can supply, MOQ, price valid until, remarks.
 - Which suppliers get it: the round's supplier list (setting), optionally narrowed per item category later.
 - **Phase 1:** download the sheet and send it yourself, or "Email to N suppliers" through Resend with the sheet attached and a reply-to address. **Later:** the sheet as a link to a small supplier page where they type prices (no file).
+
+### File names
+
+Every sheet that goes to or comes from one supplier carries the supplier in its name, so a downloaded or emailed file is never mixed up:
+
+```
+<kind>_<round date>[_R<n>]_<vendor no.>-<short name>[_<location>].xlsx
+```
+
+- `kind`: `RFQ` (price request) or `PO` (order confirmation).
+- `round date`: ISO date; `_R2`, `_R3` only for a second or third round the same day.
+- `vendor no.`: the BC vendor number as is (letters, digits and hyphens).
+- `short name`: a setting per supplier, defaulting to the name in CamelCase without legal suffixes (Trading, LLC, Co., Est.) and spaces, at most 20 characters: Al Noor Trading → `AlNoor`.
+- `location`: when the sheet is for one location. Order confirmations always are; the price request covers every location, so it has none.
+
+Examples: `RFQ_2026-12-17_V-10021-AlNoor.xlsx`, `PO_2026-12-17_V-10021-AlNoor_Riyadh.xlsx`, `PO_2026-12-17_R2_V-10078-RedSea_Jeddah.xlsx`. The Business Central workbook covers every supplier: `BC-PO_2026-12-17.xlsx`. A returned sheet keeps its supplier's line refs, so Sawwi doesn't depend on the name it comes back with.
 
 ### 3.4 Supplier replies
 
@@ -100,7 +116,7 @@ Typing a price by hand is always possible. Each quote keeps its source file.
 - Confirmations are grouped **per supplier × location** (one BC PO each, as BC POs carry one Location Code; to confirm).
 - Confirm per supplier or all at once. A confirmation holds a hash of its lines, like approvals today; changing a line after it withdraws it.
 - Out:
-  - a **supplier order sheet** (xlsx) per confirmation, and "Email confirmations";
+  - a **supplier order sheet** (xlsx) per confirmation, named for its supplier and location (`PO_2026-12-17_V-10021-AlNoor_Riyadh.xlsx`), and "Email confirmations";
   - the **Business Central PO workbook** (§5);
   - what nobody could supply is **carried to tomorrow** (it's still needed, so it comes back as demand; the dashboard shows "carried 2 days").
 
