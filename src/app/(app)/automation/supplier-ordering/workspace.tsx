@@ -9,9 +9,11 @@ import { buttonClass } from "@/components/ui";
 import { askForPricesAction, loadSampleDemandAction, pullSalesOrdersAction, recomputeRoundAction, updateOrderingSettingsAction } from "@/app/actions/supplier-ordering";
 import { fileName } from "@/lib/automation/supplier-ordering/files";
 import { totals, type NeedLine, type NettingSettings } from "@/lib/automation/supplier-ordering/netting";
+import type { MailView } from "@/lib/automation/supplier-ordering/mail";
 import type { AllocationView } from "@/lib/automation/supplier-ordering/orders";
 import type { PricingView } from "@/lib/automation/supplier-ordering/pricing";
 import type { Round, RoundSummary, Supplier } from "@/lib/automation/supplier-ordering/store";
+import { MailPanel } from "./mail";
 import { OrdersStep, PickStep } from "./orders";
 import { PricesStep, SuppliersPanel } from "./prices";
 
@@ -77,6 +79,7 @@ export function OrderingWorkspace(props: {
   demo: boolean;
   step: "needs" | "prices" | "pick" | "orders";
   allocation?: AllocationView;
+  mail?: MailView;
   suppliers: Supplier[];
   vendors: { number: string; name: string; currency: string }[];
   pricing?: PricingView;
@@ -202,9 +205,15 @@ export function OrderingWorkspace(props: {
       {props.step === "pick" && round?.rfq && props.allocation ? (
         <PickStep round={round} view={props.allocation} canEdit={props.canEdit} onError={setError} />
       ) : props.step === "orders" && round?.rfq && props.allocation ? (
-        <OrdersStep round={round} view={props.allocation} canEdit={props.canEdit} demo={props.demo} onError={setError} />
+        <>
+          <OrdersStep round={round} view={props.allocation} canEdit={props.canEdit} demo={props.demo} onError={setError} />
+          {props.mail && <MailPanel round={round} view={props.mail} step="orders" canEdit={props.canEdit} onError={setError} />}
+        </>
       ) : props.step === "prices" && round?.rfq && props.pricing ? (
-        <PricesStep round={round} view={props.pricing} suppliers={props.suppliers} vendors={props.vendors} currency={props.settings.currency} canEdit={props.canEdit} demo={props.demo} onError={setError} />
+        <>
+          <PricesStep round={round} view={props.pricing} suppliers={props.suppliers} vendors={props.vendors} currency={props.settings.currency} canEdit={props.canEdit} demo={props.demo} onError={setError} />
+          {props.mail && <MailPanel round={round} view={props.mail} step="prices" canEdit={props.canEdit} onError={setError} />}
+        </>
       ) : (
       <>
       <section className="grid gap-3 lg:grid-cols-3" aria-label="Sources">

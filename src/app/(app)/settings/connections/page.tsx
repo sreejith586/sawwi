@@ -38,8 +38,9 @@ async function Connections() {
       <OAuthResult />
       <ModeSwitch mode={mode} counts={counts} canManage={canManage} />
       <p className="text-sm text-muted">
-        Connect a source once and pull its data straight into a reconciliation instead of exporting and uploading a file. Sawwi only reads, and
-        imported data goes through the same column mapping as an upload, so it is remembered next time.
+        Connect a source once and pull its data straight into a reconciliation instead of exporting and uploading a file. Sawwi only reads from your
+        systems, and imported data goes through the same column mapping as an upload, so it is remembered next time. Gmail is for supplier ordering:
+        Sawwi reads your suppliers&rsquo; replies and sends only the emails you approve, one by one.
       </p>
 
       <section>
@@ -85,7 +86,7 @@ function DemoConnections({ labels, history }: { labels: Record<string, string>; 
   return (
     <div className="space-y-10">
       <p className="text-sm text-muted">
-        This live demo has built-in sources with invented data: two Business Central companies (a trading company and the web store&rsquo;s books), a Magento store, a distributor&rsquo;s books in QuickBooks Online, Xero and NetSuite, and demo files for the other side of
+        This live demo has built-in sources with invented data: two Business Central companies (a trading company and the web store&rsquo;s books), a Magento store, a distributor&rsquo;s books in QuickBooks Online, Xero and NetSuite, a Gmail mailbox whose suppliers answer supplier ordering&rsquo;s emails, and demo files for the other side of
         each reconciliation (marketplace, gateway, courier, warehouse, bank). On a reconciliation, click <strong>Fill with demo data</strong>, or use
         “Import from a connection” on a file. In your own workspace you connect your real systems here.
       </p>

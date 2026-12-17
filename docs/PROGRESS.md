@@ -16,7 +16,7 @@ _Updated in every commit. Newest first within each section._
 | 6 | Usage/cost dashboard, scheduled runs, connectors (marketplace APIs, ERP, bank feeds) | Done (#5–#15): usage dashboard (D-25), scheduled runs (D-26), connector framework + Shopify, Business Central and Magento 2 (D-27–D-30), demo store with demo data for all 23 templates (D-31, D-32, D-36), chat sidebar (D-33, D-34, D-35). QuickBooks Online, Xero and NetSuite (D-80–D-85, #46). Live checks and open decisions below |
 | 8 | Email through Resend (reminders, "ready to review" notices, password reset) and public SEO pages (D-44) | In review: email foundation, reminders and notices (D-45, #25); password reset (D-46, #26, based on #25); SEO pages (D-47, this PR, based on #26) |
 | 7 | Go live on Vercel + Neon (D-37): Postgres everywhere (PGlite in dev/tests), private Blob uploads, connector keyring, Vercel deploy, jobs table + Vercel Cron | Done: live at sawwiapp.ai (D-43). Merged: scope (D-37, #16), Postgres everywhere (D-38, #17), files in private Blob (D-39, #18), connector key ring (D-40, #19), Vercel deploy (D-41, #20), docs (#21), jobs table + Vercel Cron (D-42, #22 → #24) |
-| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58). Planned: supplier ordering (D-109, `docs/plans/supplier-ordering.md`); Phase 1, "What to order" (D-110, #67); demand from BC sales orders (D-111, #68); Phase 2, price requests (D-112, #69); Phase 3, allocate and export (D-113, in review) |
+| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58). Planned: supplier ordering (D-109, `docs/plans/supplier-ordering.md`); Phase 1, "What to order" (D-110, #67); demand from BC sales orders (D-111, #68); Phase 2, price requests (D-112, #69); Phase 3, allocate and export (D-113, #70); Phase 4, supplier mail through Gmail (D-114, in review) |
 
 ## In flight
 
@@ -26,9 +26,9 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| Supplier ordering Phase 3: pick suppliers, confirm, order sheets, BC PO workbook (D-113) | `feature/supplier-ordering-phase-3-allocate-export` | this PR | Supplier ordering session |
+| Supplier ordering Phase 4: Gmail, supplier threads, drafts to approve and send (D-114) | `feature/supplier-ordering-phase-4-gmail` | this PR | Supplier ordering session |
 
-Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67); demand from BC sales orders and the Aramex correction (D-111, #68); price requests and returned sheets (D-112, #69).
+Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67); demand from BC sales orders and the Aramex correction (D-111, #68); price requests and returned sheets (D-112, #69); pick suppliers, confirm, order sheets and BC PO workbook (D-113, #70).
 
 Merged on 9 Dec 2026: invoice lines pushed to Business Central with `unitCost` (D-108, #64).
 
@@ -44,7 +44,28 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
-- **Supplier ordering, Phase 3: "Pick suppliers" and "Send orders"** (D-113, `feature/supplier-ordering-phase-3-allocate-export`).
+- **Supplier ordering, Phase 4: supplier mail through Gmail** (D-114, `feature/supplier-ordering-phase-4-gmail`).
+  - **New:** Gmail on Settings → Connections ("Connect with Gmail": read and send only). The demo has a mock mailbox whose suppliers answer.
+  - **Supplier email** on steps 2 and 4:
+    - **Check mail** reads the threads with the round's suppliers and shows them per supplier.
+    - Returned sheets attached to replies are read in, with no upload.
+    - Prices written in an email are read by AI and wait under the message for **Use these N prices**.
+    - Draft price requests, follow-ups on missing prices, order emails and replies. Each waits in **Approve and send**, can be read and edited, and goes out only when approved, in the supplier's thread, with its file named for the supplier.
+  - **Defaults to confirm** (D-114):
+    - Gmail first (Outlook later), sending from the connected address;
+    - Check mail as a button (no background polling), last 30 days;
+    - AI only for prices written in an email, Sonnet 5.5, once per message, up to 100 a day, checked by a person;
+    - no AI-written drafts.
+  - **Not yet:** AI reading of PDF/odd-layout quote attachments.
+  - **Code:** migration 17 (`ordering_mail`, `ordering_drafts`, `ordering_rfqs.thread_id`); `connectors/gmail.ts`, `connectors/mock/gmail.ts`, `lib/email/mime.ts`; `supplier-ordering/mail.ts`, `mail-ai.ts`, `mail-demo.ts`, `mail.tsx`; `Connector.mailbox`.
+  - 5 new tests (`mail.test.ts`).
+  - **Checked in the browser** (dev server, live demo after a reset):
+    - Sample → Ask suppliers for prices → Draft price requests made 3 drafts, and nothing was sent.
+    - Approved each: the suppliers answered in their threads. Coolbreeze's and Gulf Lighting's returned sheets were read in (6/6, 5/6, with the part quantity and expired price flagged). Al Noor's USD prices written in the email were shown for checking and used with one click.
+    - Confirmed 4 POs (SAR 45,474). Draft order emails made 4 drafts; approving Coolbreeze Jeddah's sent it in its price-request thread and marked the order Emailed.
+    - The Connections page lists the demo mailbox. No app console errors.
+    - Not checked: a live Google sign-in and real Gmail; that needs the Google Cloud setup in DEPLOY.md and the user's own account.
+- **Supplier ordering, Phase 3: "Pick suppliers" and "Send orders"** (D-113, `feature/supplier-ordering-phase-3-allocate-export`, #70, merged 17 Dec 2026).
   - **Step 3** (`?step=pick`): one row per line, one column per supplier with its price in SAR (USD and others converted at rates set on the page; USD 3.75 by default). The lowest valid price wins, with the rest split to the next cheapest when the cheapest is short.
     - Flags: tie, split, short, minimum, expired, no price, no rate.
     - A line can go all to one supplier or "not today", and "Move all of X's lines to Y" moves the lines Y priced.
@@ -536,6 +557,7 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 ## Open questions
 
 - **Aramex, not "Remex" (supplier ordering):** if Aramex is the courier or 3PL running the warehouses, is the sleeping-orders export Aramex fulfilment's unfulfilled-orders report? Which columns does it have? (Plan §9, Q13.)
+- **Supplier ordering Phase 4 (D-114), to confirm and set up:** Gmail first (Outlook later); mail sent from the connected Gmail address; Check mail as a button, last 30 days; AI only for prices written in an email (Sonnet 5.5, once per message, ≤ 100/day, checked by a person); drafts are templates. For a live connection: a Google Cloud project with the Gmail API, an OAuth consent screen (restricted scopes `gmail.readonly`, `gmail.send`: test users until Google verifies the app), a Web client with redirect `APP_URL/api/connections/oauth/gmail/callback`, and `SAWWI_GOOGLE_CLIENT_ID` / `_SECRET`.
 - **Supplier ordering Phase 3 defaults (D-113), to confirm:** one PO per supplier × location (Q5); BC import as Purchase Headers/Lines with our ref as No. and Your Reference, blank UoM and Expected Receipt Date (Q6; a sample of their import would settle it); ties to the supplier with more lines, no preferred suppliers (Q8); no reply deadline (Q9); backorders via netting (Q11); USD 3.75 and other rates set by hand; carried lines not re-added to demand.
 - **Supplier ordering Phase 2 defaults (D-112), to confirm:** item no. and barcode both on the supplier sheet (Q4); every active supplier gets every line (Q7); email from sawwi@sawwiapp.ai with the sender as reply-to, replies uploaded (Q10); workspace currency SAR; codes not in BC aren't sent for pricing.
 - **Supplier ordering from BC sales orders (D-111), to confirm:** which orders count as sleeping (now: every status, any age unless the minimum age is set; reserved or picked lines not excluded); whether BC stock should come off (now: no, it isn't per location in the API); how BC location codes map to Riyadh and Jeddah (Settings → location names).
