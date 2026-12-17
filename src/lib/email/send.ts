@@ -5,7 +5,12 @@
 // Tests mock fetch; nothing here is called against the live API in tests.
 
 export type OutgoingEmail = {
-  to: string;
+  /** One address, or several on one message (a supplier's purchasing mailboxes, D-112). */
+  to: string | string[];
+  /** Where replies go, when it isn't the sender (D-112: the person who sent the price request). */
+  replyTo?: string;
+  /** Files, base64 (D-112: a price-request sheet). */
+  attachments?: { filename: string; content: string }[];
   subject: string;
   text: string;
   html: string;
@@ -37,7 +42,7 @@ export async function sendEmail(email: OutgoingEmail): Promise<SendResult> {
     // Locally the whole message is printed, so a reset link can be followed in development.
     // On a deployment only the envelope is: a body can hold a single-use link.
     const local = !process.env.VERCEL;
-    console.log(`email not sent (RESEND_API_KEY is not set) to=${email.to} subject=${JSON.stringify(email.subject)}${local ? `\n${email.text}` : ""}`);
+    console.log(`email not sent (RESEND_API_KEY is not set) to=${[email.to].flat().join(",")} subject=${JSON.stringify(email.subject)}${local ? `\n${email.text}` : ""}`);
     return { via: "log" };
   }
   const response = await fetch(RESEND_URL, {
@@ -48,7 +53,15 @@ export async function sendEmail(email: OutgoingEmail): Promise<SendResult> {
       // Resend keeps these for 24 hours and answers a repeat without sending it again.
       "idempotency-key": email.idempotencyKey.slice(0, 256),
     },
-    body: JSON.stringify({ from: fromAddress(), to: [email.to], subject: email.subject, text: email.text, html: email.html }),
+    body: JSON.stringify({
+      from: fromAddress(),
+      to: [email.to].flat(),
+      subject: email.subject,
+      text: email.text,
+      html: email.html,
+      ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+      ...(email.attachments?.length ? { attachments: email.attachments } : {}),
+    }),
   });
   if (!response.ok) {
     let detail = "";
