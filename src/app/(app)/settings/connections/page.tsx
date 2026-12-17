@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connectorsEnabled } from "@/lib/connectors/crypto";
 import { DEMO_SOURCES } from "@/lib/connectors/mock";
-import { availableConnectors, CONNECTORS } from "@/lib/connectors/registry";
+import { availableConnectors, connectorById, CONNECTORS } from "@/lib/connectors/registry";
 import { syncRows } from "@/lib/connectors/rows";
 import { getWorkspaceMode, listConnections } from "@/lib/connectors/store";
 import { isDemoOrg } from "@/lib/demo/demo";
-import { canManageTeam, getCurrentSession } from "@/lib/saas/session";
-import { AddConnection, ConnectionList, ModeSwitch, OAuthResult, SyncHistory } from "./connections-panel";
+import { getUser } from "@/lib/saas/store";
+import { canManageTeam, canRun, getCurrentSession } from "@/lib/saas/session";
+import { AddConnection, ConnectionList, ModeSwitch, OAuthResult, PersonalMailbox, SyncHistory } from "./connections-panel";
 
 export const metadata: Metadata = { title: "Connections" };
 
@@ -21,11 +22,32 @@ async function Connections() {
   const enabled = connectorsEnabled();
   // Only what the browser needs: no secrets ever leave the server.
   const [all, mode] = await Promise.all([listConnections(orgKey), getWorkspaceMode(orgKey)]);
-  const items = all.map(({ id, provider, accountLabel, status, lastError, lastSyncAt, createdAt, environment }) => ({ id, provider, accountLabel, status, lastError, lastSyncAt, createdAt, environment }));
+  // Personal mailboxes (D-115) are each user's own: shown under "Your Gmail", not among the workspace's connections.
+  const personal = all.filter((c) => c.ownerUserId);
+  const mine = personal.find((c) => c.ownerUserId === session.user.id && c.provider === "gmail");
+  const gmailOAuth = connectorById("gmail")?.oauth;
+  const teammates = canManage
+    ? await Promise.all(personal.filter((c) => c.ownerUserId !== session.user.id).map(async (c) => ({ id: c.id, address: c.accountLabel, owner: (await getUser(c.ownerUserId!))?.name || "A former member" })))
+    : null;
+  const items = all
+    .filter((c) => !c.ownerUserId)
+    .map(({ id, provider, accountLabel, status, lastError, lastSyncAt, createdAt, environment }) => ({
+      id,
+      provider,
+      // A workspace Gmail from before personal mailboxes, with nobody to hand it to (D-115).
+      accountLabel: provider === "gmail" ? `${accountLabel} (not used: connect your own Gmail above, then remove this)` : accountLabel,
+      status,
+      lastError,
+      lastSyncAt,
+      createdAt,
+      environment,
+    }));
   // The current mode's connections first (D-104).
   items.sort((a, b) => Number(b.environment === mode) - Number(a.environment === mode));
   const counts = { production: items.filter((c) => c.environment === "production").length, sandbox: items.filter((c) => c.environment === "sandbox").length };
-  const connectors = availableConnectors().map(({ id, label, description, fields, oauth }) => ({
+  const connectors = availableConnectors()
+    .filter((c) => !c.mailbox)
+    .map(({ id, label, description, fields, oauth }) => ({
     id,
     label,
     description,
@@ -36,6 +58,19 @@ async function Connections() {
   return (
     <div className="space-y-10">
       <OAuthResult />
+      {canRun(session.access) && (
+        <section>
+          <h2 className="text-sm font-semibold">Your Gmail</h2>
+          <div className="mt-3">
+            <PersonalMailbox
+              mailbox={mine ? { id: mine.id, address: mine.accountLabel, status: mine.status, lastError: mine.lastError, createdAt: mine.createdAt } : null}
+              ready={Boolean(gmailOAuth?.app()) && enabled}
+              envVars={gmailOAuth?.envVars ?? []}
+              teammates={teammates}
+            />
+          </div>
+        </section>
+      )}
       <ModeSwitch mode={mode} counts={counts} canManage={canManage} />
       <p className="text-sm text-muted">
         Connect a source once and pull its data straight into a reconciliation instead of exporting and uploading a file. Sawwi only reads from your

@@ -46,6 +46,11 @@ export async function completeOAuthConnection(orgKey: string, provider: string, 
   const { accountLabel } = await connector.test(credentials, deps);
   const secretEnc = encryptSecret(credentials, aad(orgKey, provider));
   const environment = detectEnvironment(provider, credentials, accountLabel);
+  // A mailbox is the signed-in user's own (D-115): it never sets the workspace's mode.
+  if (connector.mailbox) {
+    if (!createdBy) throw new ConnectorError("Sign in again to connect your mailbox.");
+    return (await store.reconnect(orgKey, provider, accountLabel, secretEnc, createdBy)) ?? (await store.insertConnection({ orgKey, provider, accountLabel, secretEnc, createdBy, environment, ownerUserId: createdBy }));
+  }
   return (await store.reconnect(orgKey, provider, accountLabel, secretEnc)) ?? (await insertFirstSetsMode({ orgKey, provider, accountLabel, secretEnc, createdBy, environment }));
 }
 
@@ -75,6 +80,8 @@ export async function openConnection(
   orgKey: string,
   connectionId: string,
   deps: ConnectorDeps = liveDeps,
+  /** Who is using it: a personal mailbox (D-115) opens for its owner only. */
+  userId?: string | null,
 ): Promise<{ connector: Connector; credentials: Record<string, string>; deps: ConnectorDeps; accountLabel: string; demo: boolean }> {
   const demo = demoSourceFor(connectionId);
   if (demo) {
@@ -95,6 +102,7 @@ export async function openConnection(
   const sealed = connection && await store.getConnectionSecret(orgKey, connectionId);
   const connector = connection && connectorById(connection.provider);
   if (!connection || !sealed || !connector) throw new ConnectorError("That connection no longer exists.");
+  if (connector.mailbox && (!connection.ownerUserId || connection.ownerUserId !== userId)) throw new ConnectorError("That mailbox belongs to someone else. Connect your own Gmail in Settings → Connections.");
   // Sandbox and production never mix (D-104): every read and write goes through here. A mailbox
   // isn't an ERP, so it works in either mode (D-114).
   const wrongMode = !connector.mailbox && modeMismatch(connection, await store.getWorkspaceMode(orgKey));

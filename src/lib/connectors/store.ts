@@ -20,6 +20,8 @@ export type Connection = {
   createdAt: string;
   /** Sandbox or production (D-104). */
   environment: Environment;
+  /** Set for a personal mailbox (D-115): only this user reads and sends through it. Null for the workspace's connections. */
+  ownerUserId: string | null;
 };
 
 const toConnection = (r: Row): Connection => ({
@@ -32,13 +34,14 @@ const toConnection = (r: Row): Connection => ({
   lastSyncAt: r.last_sync_at === null ? null : String(r.last_sync_at),
   createdAt: String(r.created_at),
   environment: r.environment === "sandbox" ? "sandbox" : "production",
+  ownerUserId: r.owner_user_id ? String(r.owner_user_id) : null,
 });
 
-export async function insertConnection(c: { orgKey: string; provider: string; accountLabel: string; secretEnc: string; createdBy: string | null; environment?: Environment }): Promise<Connection> {
+export async function insertConnection(c: { orgKey: string; provider: string; accountLabel: string; secretEnc: string; createdBy: string | null; environment?: Environment; ownerUserId?: string | null }): Promise<Connection> {
   const id = randomUUID();
   await getDb().run(
-    "INSERT INTO connections (id, org_key, provider, account_label, secret_enc, status, created_by, created_at, environment) VALUES (?, ?, ?, ?, ?, 'connected', ?, ?, ?)",
-    id, c.orgKey, c.provider, c.accountLabel, c.secretEnc, c.createdBy, new Date().toISOString(), c.environment ?? "production",
+    "INSERT INTO connections (id, org_key, provider, account_label, secret_enc, status, created_by, created_at, environment, owner_user_id) VALUES (?, ?, ?, ?, ?, 'connected', ?, ?, ?, ?)",
+    id, c.orgKey, c.provider, c.accountLabel, c.secretEnc, c.createdBy, new Date().toISOString(), c.environment ?? "production", c.ownerUserId ?? null,
   );
   return (await getConnection(c.orgKey, id))!;
 }
@@ -85,11 +88,21 @@ export async function updateConnectionSecret(orgKey: string, id: string, secretE
   await getDb().run("UPDATE connections SET secret_enc = ? WHERE id = ? AND org_key = ?", secretEnc, id, orgKey);
 }
 
-/** Reconnecting the same account through OAuth replaces its tokens instead of adding a duplicate (D-81). */
-export async function reconnect(orgKey: string, provider: string, accountLabel: string, secretEnc: string): Promise<Connection | undefined> {
-  const existing = (await listConnections(orgKey)).find((c) => c.provider === provider && c.accountLabel === accountLabel);
+/** The user's own mailbox of this provider in the workspace (D-115), if they connected one. */
+export async function personalConnection(orgKey: string, userId: string, provider: string): Promise<Connection | undefined> {
+  const r = (await getDb().get("SELECT * FROM connections WHERE org_key = ? AND owner_user_id = ? AND provider = ? ORDER BY created_at DESC LIMIT 1", orgKey, userId, provider)) as Row | undefined;
+  return r ? toConnection(r) : undefined;
+}
+
+/**
+ * Reconnecting the same account through OAuth replaces its tokens instead of adding a duplicate (D-81).
+ * A personal mailbox (D-115) is matched within its owner's connections only: a user signing in again
+ * replaces their own tokens, never a teammate's.
+ */
+export async function reconnect(orgKey: string, provider: string, accountLabel: string, secretEnc: string, ownerUserId: string | null = null): Promise<Connection | undefined> {
+  const existing = (await listConnections(orgKey)).find((c) => c.provider === provider && (ownerUserId ? c.ownerUserId === ownerUserId : c.accountLabel === accountLabel && !c.ownerUserId));
   if (!existing) return undefined;
-  await getDb().run("UPDATE connections SET secret_enc = ?, status = 'connected', last_error = NULL WHERE id = ? AND org_key = ?", secretEnc, existing.id, orgKey);
+  await getDb().run("UPDATE connections SET secret_enc = ?, account_label = ?, status = 'connected', last_error = NULL WHERE id = ? AND org_key = ?", secretEnc, accountLabel, existing.id, orgKey);
   return getConnection(orgKey, existing.id);
 }
 

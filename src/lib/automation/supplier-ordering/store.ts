@@ -582,16 +582,24 @@ export async function getMail(orgKey: string, messageId: string): Promise<Stored
   return r ? toMail(r) : undefined;
 }
 
-/** The mail with these suppliers, newest first. */
-export async function mailFor(orgKey: string, supplierIds: string[], limit = 300): Promise<StoredMail[]> {
+/** The mail with these suppliers, newest first; from one mailbox when a connection is given (D-115). */
+export async function mailFor(orgKey: string, supplierIds: string[], limit = 300, connectionId?: string): Promise<StoredMail[]> {
   if (supplierIds.length === 0) return [];
   const rows = await getDb().all<AnyRow>(
-    `SELECT * FROM ordering_mail WHERE org_key = ? AND supplier_id IN (${supplierIds.map(() => "?").join(", ")}) ORDER BY sent_at DESC LIMIT ?`,
+    `SELECT * FROM ordering_mail WHERE org_key = ? AND supplier_id IN (${supplierIds.map(() => "?").join(", ")})${connectionId ? " AND connection_id = ?" : ""} ORDER BY sent_at DESC LIMIT ?`,
     orgKey,
     ...supplierIds,
+    ...(connectionId ? [connectionId] : []),
     limit,
   );
   return rows.map(toMail);
+}
+
+/** Whether this mailbox has the thread: a thread id means nothing in another user's mailbox (D-115). */
+export async function threadInMailbox(orgKey: string, connectionId: string, threadId: string): Promise<boolean> {
+  const seen = await getDb().get<AnyRow>("SELECT 1 AS x FROM ordering_mail WHERE org_key = ? AND connection_id = ? AND thread_id = ? LIMIT 1", orgKey, connectionId, threadId);
+  if (seen) return true;
+  return Boolean(await getDb().get<AnyRow>("SELECT 1 AS x FROM ordering_drafts WHERE org_key = ? AND sent_connection_id = ? AND thread_id = ? AND status = 'sent' LIMIT 1", orgKey, connectionId, threadId));
 }
 
 export async function setMailResults(orgKey: string, messageId: string, results: SheetResult[]) {
@@ -633,6 +641,9 @@ export type Draft = {
   approvedBy: string | null;
   sentAt: string | null;
   sentMessageId: string | null;
+  /** The mailbox it went out from, and its address (D-115). */
+  sentConnectionId: string | null;
+  sentFrom: string | null;
   updatedAt: string;
 };
 
@@ -656,6 +667,8 @@ const toDraft = (r: AnyRow): Draft => ({
   approvedBy: r.approved_by ? String(r.approved_by) : null,
   sentAt: r.sent_at ? String(r.sent_at) : null,
   sentMessageId: r.sent_message_id ? String(r.sent_message_id) : null,
+  sentConnectionId: r.sent_connection_id ? String(r.sent_connection_id) : null,
+  sentFrom: r.sent_from ? String(r.sent_from) : null,
   updatedAt: String(r.updated_at),
 });
 
@@ -705,10 +718,20 @@ export async function claimDraft(orgKey: string, id: string, by: string | null):
   return r.changes > 0;
 }
 
-export async function finishDraft(orgKey: string, id: string, result: { status: "sent"; messageId: string; threadId: string } | { status: "failed"; error: string } | { status: "discarded" }) {
+export async function finishDraft(orgKey: string, id: string, result: { status: "sent"; messageId: string; threadId: string; connectionId: string; from: string } | { status: "failed"; error: string } | { status: "discarded" }) {
   const t = now();
   if (result.status === "sent")
-    await getDb().run("UPDATE ordering_drafts SET status = 'sent', sent_at = ?, sent_message_id = ?, thread_id = ?, error = NULL, updated_at = ? WHERE org_key = ? AND id = ?", t, result.messageId, result.threadId, t, orgKey, id);
+    await getDb().run(
+      "UPDATE ordering_drafts SET status = 'sent', sent_at = ?, sent_message_id = ?, thread_id = ?, sent_connection_id = ?, sent_from = ?, error = NULL, updated_at = ? WHERE org_key = ? AND id = ?",
+      t,
+      result.messageId,
+      result.threadId,
+      result.connectionId,
+      result.from,
+      t,
+      orgKey,
+      id,
+    );
   else if (result.status === "failed") await getDb().run("UPDATE ordering_drafts SET status = 'failed', error = ?, updated_at = ? WHERE org_key = ? AND id = ?", result.error, t, orgKey, id);
   else await getDb().run("UPDATE ordering_drafts SET status = 'discarded', updated_at = ? WHERE org_key = ? AND id = ? AND status IN ('draft', 'failed')", t, orgKey, id);
 }

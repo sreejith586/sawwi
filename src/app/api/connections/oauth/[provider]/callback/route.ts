@@ -4,7 +4,8 @@ import { completeOAuthConnection } from "@/lib/connectors/service";
 import { ConnectorError } from "@/lib/connectors/types";
 import { listConnections } from "@/lib/connectors/store";
 import { blockFor } from "@/lib/saas/limits";
-import { canManageTeam, getCurrentSession } from "@/lib/saas/session";
+import { connectorById } from "@/lib/connectors/registry";
+import { canManageTeam, canRun, getCurrentSession } from "@/lib/saas/session";
 
 // Where QuickBooks and Xero send the user back (D-81). The state must match this browser's
 // cookie and workspace before the code is used; then the connection is tested and saved.
@@ -18,9 +19,11 @@ export async function GET(request: Request, ctx: RouteContext<"/api/connections/
   const pending = jar.get(OAUTH_COOKIE)?.value;
   jar.delete({ name: OAUTH_COOKIE, path: OAUTH_COOKIE_PATH });
   try {
-    if (!canManageTeam(session.access)) throw new ConnectorError("Only workspace owners and admins can add connections.");
+    // A user's own mailbox (D-115) is theirs to connect and doesn't count toward the plan's connectors.
+    const personal = Boolean(connectorById(provider)?.mailbox);
+    if (personal ? !canRun(session.access) : !canManageTeam(session.access)) throw new ConnectorError(personal ? "Viewers can't connect a mailbox." : "Only workspace owners and admins can add connections.");
     // A new connection counts toward the plan (D-99); signing in again to one already there doesn't.
-    if (!(await listConnections(session.org.key)).some((c) => c.provider === provider)) {
+    if (!personal && !(await listConnections(session.org.key)).some((c) => c.provider === provider)) {
       const overPlan = await blockFor(session.org, "connector");
       if (overPlan) throw new ConnectorError(overPlan.message);
     }

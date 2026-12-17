@@ -165,7 +165,8 @@ export async function billingState(org: Org): Promise<BillingState> {
     runsThisMonth(org.key),
     memberCount(org),
     count("SELECT COUNT(*) AS n FROM purchase_invoices WHERE org_key = ? AND created_at >= ?", org.key, monthStart()),
-    count("SELECT COUNT(*) AS n FROM connections WHERE org_key = ?", org.key),
+    // Personal mailboxes (D-115) are each user's own, not the workspace's connectors.
+    count("SELECT COUNT(*) AS n FROM connections WHERE org_key = ? AND owner_user_id IS NULL", org.key),
     count("SELECT COUNT(*) AS n FROM llm_usage WHERE org_key = ? AND purpose = 'invoice_extraction' AND created_at >= ?", org.key, dayAgo()),
     count("SELECT COUNT(*) AS n FROM llm_usage WHERE org_key = ? AND purpose = 'agent_chat' AND created_at >= ?", org.key, dayAgo()),
   ]);
