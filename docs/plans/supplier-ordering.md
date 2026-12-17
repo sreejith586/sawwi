@@ -104,15 +104,16 @@ Typing a price by hand is always possible. Each quote keeps its source file.
   - the **Business Central PO workbook** (§5);
   - what nobody could supply is **carried to tomorrow** (it's still needed, so it comes back as demand; the dashboard shows "carried 2 days").
 
-## 4. The item dashboard
+## 4. The screens
 
-One row per item × location, with the numbers in one order and a bar that tells the story at a glance (full width = units needed):
+Four steps, named in plain words, with one main button at the bottom of each (the prototype shows them):
 
-| Needed | In stock | Invoiced, on the way | Open PO | **To order** | Priced | Ordered today | Coverage bar | Status |
+1. **What to order:** three tiles (needed, already covered, to order today) and one row per item × location: **Needed · Already covered · To order · Priced · Ordered**, plus a status (covered, ordering, part, no price). Clicking "Already covered" opens the breakdown for that line: a bar and the numbers for in the warehouse, invoiced by suppliers (on the way) and on earlier orders not invoiced yet. The breakdown stays hidden until asked for. Main button: **Ask suppliers for prices**.
+2. **Ask for prices:** what was sent and when, one row per supplier (replied at, items priced, status), and a drop zone for replies. Main button: **Compare prices**.
+3. **Pick suppliers:** one row per line to order, one column per supplier with its price; the cheapest is picked, a click switches, and a short note explains splits, ties, minimum quantities, expired prices and lines nobody priced. Main button: **Confirm N units**.
+4. **Send orders:** one card per supplier × location (lines, value, its order sheet), what is carried to tomorrow, and a preview of the Business Central file. Main button: **Download for Business Central (.xlsx)**.
 
-Bar segments: in stock (grey), invoiced on the way (dark blue), open PO not invoiced (light blue), ordered today (emerald), still short (dashed orange). Tiles above: units needed, already coming, to order today, ordered today, still short. Filters: all, ordering today, covered, no price; search; location. CSV/Excel download of the table.
-
-The prototype's tab 1 shows it with eight demo lines.
+Search, location filter and table download come with the real build; the prototype leaves them out.
 
 ## 5. Business Central export, then push
 
