@@ -16,7 +16,7 @@ _Updated in every commit. Newest first within each section._
 | 6 | Usage/cost dashboard, scheduled runs, connectors (marketplace APIs, ERP, bank feeds) | Done (#5–#15): usage dashboard (D-25), scheduled runs (D-26), connector framework + Shopify, Business Central and Magento 2 (D-27–D-30), demo store with demo data for all 23 templates (D-31, D-32, D-36), chat sidebar (D-33, D-34, D-35). QuickBooks Online, Xero and NetSuite (D-80–D-85, #46). Live checks and open decisions below |
 | 8 | Email through Resend (reminders, "ready to review" notices, password reset) and public SEO pages (D-44) | In review: email foundation, reminders and notices (D-45, #25); password reset (D-46, #26, based on #25); SEO pages (D-47, this PR, based on #26) |
 | 7 | Go live on Vercel + Neon (D-37): Postgres everywhere (PGlite in dev/tests), private Blob uploads, connector keyring, Vercel deploy, jobs table + Vercel Cron | Done: live at sawwiapp.ai (D-43). Merged: scope (D-37, #16), Postgres everywhere (D-38, #17), files in private Blob (D-39, #18), connector key ring (D-40, #19), Vercel deploy (D-41, #20), docs (#21), jobs table + Vercel Cron (D-42, #22 → #24) |
-| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58). Planned: supplier ordering (D-109, `docs/plans/supplier-ordering.md`) |
+| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58). Planned: supplier ordering (D-109, `docs/plans/supplier-ordering.md`); Phase 1, "What to order" (D-110, in review) |
 
 ## In flight
 
@@ -26,7 +26,9 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| Supplier ordering plan and prototype (D-109) | `docs/supplier-ordering-plan` | this PR | Supplier ordering session |
+| Supplier ordering Phase 1: what to order (D-110) | `feature/supplier-ordering-phase-1` | this PR | Supplier ordering session |
+
+Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66).
 
 Merged on 9 Dec 2026: invoice lines pushed to Business Central with `unitCost` (D-108, #64).
 
@@ -42,7 +44,16 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
-- **Plan: supplier order placement** (D-109, `docs/supplier-ordering-plan`, plan only, no code).
+- **Supplier ordering, Phase 1: "What to order"** (D-110, `feature/supplier-ordering-phase-1`).
+  - **New:** a Supplier ordering card on Automation and `/automation/supplier-ordering`. Upload the day's sleeping-orders file (Excel or CSV); Sawwi merges it per item and location and takes off stock on hand (from the file), supplier invoices for goods not received yet, and open purchase order lines from the newest "Pull open POs", within a cut-off (30 days by default). The table shows needed, in stock, invoiced on the way, open PO and to order per item × location, with a coverage bar, filters, search and the orders and invoices behind each line. "Download Excel" gives `Needs_<date>.xlsx`. Settings: cut-off, stock on/off, default location, location names. Steps 2–4 show as "Coming next".
+  - **Changed:** "Pull open POs" now reads each Business Central PO line's location code (migration 14 adds the column). The mock Business Central has two locations, RUH and JED.
+  - **Defaults chosen for open questions, waiting for the user to confirm** (D-110): demand from the uploaded export; stock from the file's own column; 30-day cut-off; items matched by item no., then barcode.
+  - 12 new tests; the migration test now expects 14.
+  - **Checked in the browser** (dev server, live demo, Business Central sandbox mock):
+    - "Pull open POs" read 4 lines; "Load the sample file" gave 9 rows → 7 lines: 231 needed, 78 covered, 153 to order; Ceiling fan, Jeddah: 45 needed, 5 in stock, 20 on PO-7003, 20 to order; SPK-900 shown "Not in ERP".
+    - The breakdown opens under a line. The Excel downloads as `Needs_2026-12-17.xlsx`. The Automation card reads "2026-12-17: 7 of 7 lines to order · 153 units". No horizontal scroll at 375 px; no console or server errors.
+    - Not checked in the browser: "invoiced, on the way" with real reads (the demo's sample invoices all have goods receipts, so they count as received; covered by tests); a real upload (the demo takes none; covered by tests); a live Business Central.
+- **Plan: supplier order placement** (D-109, `docs/supplier-ordering-plan`, #66, merged 17 Dec 2026; plan only, no code).
   - **What:** `docs/plans/supplier-ordering.md`: the daily round (demand → net need → price requests → replies → lowest-price allocation → confirmations → BC PO workbook), the netting rule, data model, edge cases, five PRs and twelve open questions. Built from the 17 Dec 2026 call with Maha and the user's description.
   - **Prototype:** a clickable mockup with invented data (four steps: what to order, ask for prices, pick suppliers, send orders; a middle ground the user asked for: the full per-item breakdown, prices with the winner marked and totals kept, secondary detail in quieter text, one main button per step; an Excel download of each step's result; every order sheet's file name carries the supplier's code and short name): <https://claude.ai/artifact/Mn5TzkMSoYUQLUEi5yZosi>.
   - **Next:** answers to the plan's open questions, then PR 1 (round, demand upload and netting dashboard, read only).
@@ -478,6 +489,7 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Open questions
 
+- **Supplier ordering Phase 1 defaults (D-110), to confirm:** demand from the uploaded sleeping-orders export; stock on hand from the file's own column; 30-day cut-off for open POs and invoices; file codes matched to BC items by item no., then barcode.
 - **Supplier ordering (D-109):** twelve questions in `docs/plans/supplier-ordering.md` §9, among them: demand source, whether stock is subtracted, open-PO cutoff (10 or 30 days), item code sent to suppliers, one PO per supplier × location, and BC's import format.
 - **Free plan limits (D-99):** 10 reconciliations, 25 purchase invoices, 2 teammates, 1 connection, no schedules, and 10 AI readings and 25 Ask Sawwi calls a day are placeholders, like the prices. Revisit them once paid plans start (`PLANS` in `lib/saas/plans.ts`).
 - **Barcodes in the client's BC:** are they in the item's GTIN field (Sawwi matches on it, D-62) or kept as Item References (Sawwi would need to read those too)?

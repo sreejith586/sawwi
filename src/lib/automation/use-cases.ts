@@ -34,6 +34,15 @@ export const USE_CASES: UseCase[] = [
     href: "/automation/three-way-match",
   },
   {
+    id: "supplier-ordering",
+    title: "Supplier ordering",
+    flow: "Sleeping orders + open POs + supplier invoices → what to order, item by item",
+    summary: "Upload the day's sleeping orders. Sawwi takes off what's in stock, invoiced by suppliers and on open purchase orders in Business Central, and shows what's left to order per item and location, with an Excel download. Price requests, supplier choice and orders come next.",
+    value: "A daily job done in linked spreadsheets, where checking what's already on the way by hand is the slow and risky part.",
+    status: "live",
+    href: "/automation/supplier-ordering",
+  },
+  {
     id: "marketplace-settlements",
     title: "Marketplace settlements",
     flow: "Amazon, Noon, Namshi, Trendyol settlement → journal entry",

@@ -484,6 +484,32 @@ INSERT INTO workspace_modes (org_key, mode, changed_at)
   SELECT org_key, 'sandbox', 'migration 13' FROM connections GROUP BY org_key HAVING bool_and(environment = 'sandbox')
   ON CONFLICT (org_key) DO NOTHING;`,
   },
+  {
+    id: 14,
+    name: "supplier ordering: open PO line locations, settings and daily rounds (D-110)",
+    sql: `
+ALTER TABLE open_po_lines ADD COLUMN IF NOT EXISTS location TEXT NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS ordering_settings (
+  org_key TEXT PRIMARY KEY,
+  settings_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ordering_rounds (
+  id TEXT PRIMARY KEY,
+  org_key TEXT NOT NULL,
+  round_date TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  demand_file TEXT NOT NULL,
+  demand_json TEXT NOT NULL,
+  result_json TEXT NOT NULL,
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (org_key, round_date, seq)
+);
+CREATE INDEX IF NOT EXISTS ordering_rounds_org ON ordering_rounds (org_key, round_date);`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];

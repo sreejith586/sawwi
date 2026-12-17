@@ -8,6 +8,8 @@ import { listCaptures } from "@/lib/automation/purchase-invoices/store";
 import { threeWay } from "@/lib/automation/purchase-invoices/three-way";
 import { listJournals } from "@/lib/automation/settlements/store";
 import { listRemittances } from "@/lib/automation/cod/store";
+import { totals } from "@/lib/automation/supplier-ordering/netting";
+import { latestRound } from "@/lib/automation/supplier-ordering/store";
 import { USE_CASES } from "@/lib/automation/use-cases";
 import { getCurrentSession } from "@/lib/saas/session";
 
@@ -20,12 +22,25 @@ async function LiveCounts({ id }: { id: string }) {
   const session = await getCurrentSession();
   if (!session) return null;
   if (id === "three-way-match") return <MatchCounts orgKey={session.org.key} />;
+  if (id === "supplier-ordering") return <OrderingCounts orgKey={session.org.key} />;
   const all = id === "purchase-invoices" ? await listCaptures(session.org.key) : id === "cod-remittances" ? await listRemittances(session.org.key) : await listJournals(session.org.key);
   const count = (s: string) => all.filter((c) => c.status === s).length;
   const toReview = count("needs_review") + count("ready");
   return (
     <p className="mt-3 text-xs text-muted">
       {all.length === 0 ? "None yet." : `${toReview} to review · ${count("approved")} approved · ${count("pushed")} sent to the ERP`}
+    </p>
+  );
+}
+
+/** Supplier ordering (D-110): the newest round's lines and units to order. */
+async function OrderingCounts({ orgKey }: { orgKey: string }) {
+  const round = await latestRound(orgKey);
+  if (!round) return <p className="mt-3 text-xs text-muted">None yet.</p>;
+  const t = totals(round.result.lines);
+  return (
+    <p className="mt-3 text-xs text-muted">
+      {round.roundDate}: {t.linesToOrder} of {t.lines} lines to order · {t.toOrder.toLocaleString("en-US")} units
     </p>
   );
 }
