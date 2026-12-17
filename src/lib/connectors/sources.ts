@@ -19,7 +19,8 @@ const reportsOf = (id: string) => connectorById(id)?.reports.map(({ id, label, s
 /** The demo store has only its built-in sources (D-32); real workspaces only their own connections. */
 export async function importSources(orgKey: string): Promise<ImportSource[]> {
   if (isDemoOrg(orgKey)) {
-    return DEMO_SOURCES.map((d) => ({
+    // Mailboxes (D-114) have no reports to import.
+    return DEMO_SOURCES.filter((d) => reportsOf(d.provider).length > 0).map((d) => ({
       connectionId: demoConnectionId(d.id),
       label: `${connectorById(d.provider)!.label}: ${d.accountLabel}`,
       provider: d.provider,
@@ -30,7 +31,7 @@ export async function importSources(orgKey: string): Promise<ImportSource[]> {
   }
   return (await activeConnections(orgKey)).flatMap((c) => {
     const connector = availableConnectors().find((x) => x.id === c.provider);
-    if (!connector) return [];
+    if (!connector || connector.reports.length === 0) return [];
     return [{ connectionId: c.id, label: `${connector.label}: ${c.accountLabel}`, provider: c.provider, status: c.status, reports: connector.reports.map(({ id, label, slots }) => ({ id, label, slots })), openPos: Boolean(connector.openPurchaseOrders) }];
   });
 }

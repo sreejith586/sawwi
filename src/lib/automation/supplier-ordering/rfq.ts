@@ -29,7 +29,8 @@ export type RfqSnapshot = {
   leftOut: { code: string; location: string; qty: number }[];
 };
 
-export type QuoteSource = "sheet" | "manual";
+/** sheet: a returned sheet (uploaded or attached to an email); manual: typed in; ai: read from an email body and checked by a person (D-114). */
+export type QuoteSource = "sheet" | "manual" | "ai";
 
 export type Quote = {
   lineNo: number;

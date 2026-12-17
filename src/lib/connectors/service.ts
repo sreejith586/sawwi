@@ -95,8 +95,9 @@ export async function openConnection(
   const sealed = connection && await store.getConnectionSecret(orgKey, connectionId);
   const connector = connection && connectorById(connection.provider);
   if (!connection || !sealed || !connector) throw new ConnectorError("That connection no longer exists.");
-  // Sandbox and production never mix (D-104): every read and write goes through here.
-  const wrongMode = modeMismatch(connection, await store.getWorkspaceMode(orgKey));
+  // Sandbox and production never mix (D-104): every read and write goes through here. A mailbox
+  // isn't an ERP, so it works in either mode (D-114).
+  const wrongMode = !connector.mailbox && modeMismatch(connection, await store.getWorkspaceMode(orgKey));
   if (wrongMode) throw new ModeMismatchError(wrongMode);
   return { connector, credentials: decryptSecret<Record<string, string>>(sealed, aad(orgKey, connector.id)), deps: savingDeps(deps, orgKey, connectionId, connector.id), accountLabel: connection.accountLabel, demo: false };
 }

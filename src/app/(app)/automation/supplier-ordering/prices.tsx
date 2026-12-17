@@ -159,7 +159,7 @@ export function PricesStep(props: { round: Round; view: PricingView; suppliers: 
                 </label>
               </>
             ))}
-          <span className="text-xs text-muted">{props.demo ? "The demo sends no email and takes no uploads." : "Sawwi tells whose sheet it is from its line refs."}</span>
+          <span className="text-xs text-muted">{props.demo ? "The demo takes no uploads: send the requests through the demo mailbox below, or load sample replies." : "Sawwi tells whose sheet it is from its line refs."}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="hidden font-mono text-[11px] text-muted sm:inline">{pricesName}</span>
@@ -412,7 +412,7 @@ function QuoteEditor(props: { rfq: RfqView; lines: RfqLine[]; currency: string; 
                   <td className="py-1 pr-2">
                     <input aria-label={`Remarks, line ${l.no}`} className={cell} disabled={!props.canEdit} value={r.remarks} onChange={(e) => set(l.no, { remarks: e.target.value })} />
                   </td>
-                  <td className="py-1 text-muted">{q ? (q.source === "sheet" ? "Sheet" : "Typed") : ""}</td>
+                  <td className="py-1 text-muted">{q ? (q.source === "sheet" ? "Sheet" : q.source === "ai" ? "Email" : "Typed") : ""}</td>
                 </tr>
               );
             })}

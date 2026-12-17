@@ -86,6 +86,43 @@ export type Connector<C extends Record<string, string> = Record<string, string>>
   openPurchaseOrders?: OpenPurchaseOrderReader<C>;
   /** Sales order lines not yet shipped (D-111): the demand for supplier ordering. */
   openSalesOrders?: OpenSalesOrderReader<C>;
+  /**
+   * A mailbox (D-114): reading supplier threads and sending approved messages. Mailbox connections
+   * aren't an ERP, so they're used whatever the workspace's Sandbox/Production mode (D-104).
+   */
+  mailbox?: Mailbox<C>;
+};
+
+// ─── Mailboxes (D-114) ───────────────────────────────────────────────────────
+
+export type MailAttachmentRef = { id: string; name: string; mime: string; size: number };
+
+/** One message as Sawwi keeps it: addresses lower-cased, text only (HTML reduced to text). */
+export type MailMessage = {
+  id: string;
+  threadId: string;
+  /** The RFC 5322 Message-ID header, for threading replies. */
+  rfcId: string;
+  from: string;
+  fromName: string;
+  to: string[];
+  cc: string[];
+  subject: string;
+  /** ISO time. */
+  date: string;
+  snippet: string;
+  text: string;
+  attachments: MailAttachmentRef[];
+  /** Sent from the connected mailbox itself. */
+  outgoing: boolean;
+};
+
+export type Mailbox<C> = {
+  /** Threads matching a provider search (e.g. Gmail's "from:a@x.com newer_than:30d"), newest first, with their messages. */
+  threads(credentials: C, query: string, max: number, deps: ConnectorDeps): Promise<MailMessage[][]>;
+  attachment(credentials: C, messageId: string, attachmentId: string, deps: ConnectorDeps): Promise<Uint8Array>;
+  /** Sends a whole RFC 5322 message (base64url), in a thread when one is given. */
+  send(credentials: C, raw: string, threadId: string | undefined, deps: ConnectorDeps): Promise<{ id: string; threadId: string }>;
 };
 
 // ─── Open purchase orders (D-103) ────────────────────────────────────────────
