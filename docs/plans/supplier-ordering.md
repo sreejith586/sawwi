@@ -1,6 +1,6 @@
 # Plan: supplier order placement (Automation)
 
-_Status: plan only, nothing built (D-109). Clickable prototype with invented data: <https://claude.ai/artifact/Mn5TzkMSoYUQLUEi5yZosi> (private to the owner until shared)._
+_Status: PR 1 (step 1, "What to order") built on `feature/supplier-ordering-phase-1` (D-110); steps 2–4 planned (D-109). Clickable prototype with invented data: <https://claude.ai/artifact/Mn5TzkMSoYUQLUEi5yZosi> (private to the owner until shared)._
 
 ## 1. The job today
 
@@ -188,7 +188,7 @@ All keyed by `org_key` (demo reset clears them). Netting reads `open_po_lines` a
 
 Each PR ships with tests, docs and a browser check, like the rest of Phase 9.
 
-1. **Round, demand and netting dashboard** (read only). Settings, suppliers, demand upload and mapping, netting from open POs + purchase invoices, dashboard tab, demo data. Uses "Pull open POs" as is. _This alone replaces steps 1–4 of today's sheet._
+1. **Round, demand and netting dashboard** (read only). Settings, demand upload, netting from open POs + purchase invoices, dashboard tab, demo data. _This alone replaces steps 1–4 of today's sheet._ **Built (D-110)**, with these differences from this plan: demand columns are found by name (as COD reports) rather than through the mapping step; open PO lines now carry their BC location code; one round a day, which a new file replaces; the netting is kept as JSON on the round (no `ordering_round_lines` / `ordering_demand_lines` tables yet); the supplier list moves to PR 2, where it's first used.
 2. **Price requests and returned sheets.** RFQ sheet download, Resend email with attachment, returned-sheet upload and mapping, quotes, manual entry.
 3. **Compare, allocate, confirm, export.** Allocation rules and flags, one-click moves, confirmations with hash, supplier order sheets, BC PO workbook, carry-over.
 4. **AI and email replies.** AI reading of PDF/odd-layout quotes (reusing the invoice reader), inbound email or mailbox connection.

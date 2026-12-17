@@ -44,7 +44,7 @@ const LINES: Record<string, string> = {
   salesCreditMemos: "salesCreditMemoLines",
 };
 
-const ENTITIES = new Set([...Object.keys(LINES), ...Object.keys(DEMO_STORE_DATA), "vendors", "accounts", "journals", "generalLedgerEntries", "customers", "customerPaymentJournals"]);
+const ENTITIES = new Set([...Object.keys(LINES), ...Object.keys(DEMO_STORE_DATA), "vendors", "locations", "accounts", "journals", "generalLedgerEntries", "customers", "customerPaymentJournals"]);
 /** Batches and their line collections: general journals (D-71) and customer payment journals (D-75). */
 const BATCHES: Record<string, string> = { journals: "journalLines", customerPaymentJournals: "customerPayments" };
 

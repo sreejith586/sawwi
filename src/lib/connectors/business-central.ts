@@ -606,9 +606,10 @@ export const bcPrepareOrderInvoice: NonNullable<PurchaseInvoiceWriter<BusinessCe
 /** Orders per page, each with its lines: small enough that a page is quick, whatever the order size. */
 export const BC_OPEN_PO_PAGE = 200;
 
-type BcOpenPoCursor = { url: string; lcy: string };
+/** `locations`: location id → code (D-110), read once when a pull starts and carried in the cursor. */
+type BcOpenPoCursor = { url: string; lcy: string; locations?: Record<string, string> };
 
-export function bcOpenPoLines(d: Doc, lcy: string): OpenPoLine[] {
+export function bcOpenPoLines(d: Doc, lcy: string, locations: Record<string, string> = {}): OpenPoLine[] {
   return lines(d, "purchaseOrderLines")
     .filter((l) => str(l.lineType) !== " " && str(l.lineType) !== "" && qty(l.quantity) - qty(l.invoicedQuantity) > 1e-9)
     .map((l) => ({
@@ -626,6 +627,7 @@ export function bcOpenPoLines(d: Doc, lcy: string): OpenPoLine[] {
       lineAmount: qty(l.netAmount ?? l.amountExcludingTax),
       currency: currency(d, lcy),
       status: str(d.status),
+      location: locations[str(l.locationId)] ?? "",
     }));
 }
 
@@ -641,13 +643,20 @@ export const bcOpenPurchaseOrders: OpenPurchaseOrderReader<BusinessCentralCreden
       }
     } else {
       const { root, lcy } = await companyContext(s);
-      state = { url: `${root}/purchaseOrders?$expand=purchaseOrderLines`, lcy };
+      // Location codes for the lines' locationId (D-110). A company without locations, or an app that can't read them, gives none.
+      const locations: Record<string, string> = {};
+      try {
+        for (const l of await collect(s, `${root}/locations`)) if (str(l.id)) locations[str(l.id)] = str(l.code);
+      } catch {
+        // Lines keep an empty location; supplier ordering then uses the default location.
+      }
+      state = { url: `${root}/purchaseOrders?$expand=purchaseOrderLines`, lcy, locations };
     }
     let next: string | undefined = state.url;
     while (next) {
       const page = await getJson(s, next, BC_OPEN_PO_PAGE);
       next = page["@odata.nextLink"];
-      yield { lines: (page.value ?? []).flatMap((d) => bcOpenPoLines(d, state.lcy)), next: next ? JSON.stringify({ url: next, lcy: state.lcy }) : undefined };
+      yield { lines: (page.value ?? []).flatMap((d) => bcOpenPoLines(d, state.lcy, state.locations)), next: next ? JSON.stringify({ url: next, lcy: state.lcy, locations: state.locations }) : undefined };
     }
   },
 };

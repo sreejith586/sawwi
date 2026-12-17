@@ -44,7 +44,7 @@ export type AnalyticsEvents = {
   connector_connect_failed: { provider: string };
   connector_disconnect: { provider: string };
   /** kind "open_pos": "Pull open POs" (D-103); `lines` is a count. */
-  connector_import: { outcome: Outcome; kind?: "report" | "open_pos"; location?: "run" | "three_way_match"; lines?: number };
+  connector_import: { outcome: Outcome; kind?: "report" | "open_pos"; location?: "run" | "three_way_match" | "supplier_ordering"; lines?: number };
 
   reconciliation_start: { template_kind: "catalogue" | "custom" | "generic"; template?: string };
   reconciliation_upload: { file_count: number; file_type: "pdf" | "csv" | "excel" | "mixed"; outcome: Outcome };
