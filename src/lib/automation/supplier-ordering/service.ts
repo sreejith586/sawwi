@@ -22,13 +22,14 @@ export class OrderingError extends Error {}
 
 export const MAX_DEMAND_BYTES = 4 * 1024 * 1024;
 
-const DEFAULTS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", locations: [], salesMinAgeDays: 0 };
+const DEFAULTS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", locations: [], salesMinAgeDays: 0, currency: "SAR" };
 // The demo's books are from October 2026, so its cut-off reaches back far enough to count them.
 const DEMO_DEFAULTS: NettingSettings = {
   cutoffDays: 120,
   countStock: true,
   defaultLocation: "",
   salesMinAgeDays: 0,
+  currency: "SAR",
   locations: [
     { code: "RUH", names: ["Riyadh", "Riyadh warehouse"] },
     { code: "JED", names: ["Jeddah", "Jeddah warehouse"] },
@@ -41,7 +42,7 @@ export async function getSettings(orgKey: string): Promise<NettingSettings> {
   return { ...(isDemoOrg(orgKey) ? DEMO_DEFAULTS : DEFAULTS), ...saved };
 }
 
-export type SettingsInput = { cutoffDays?: unknown; countStock?: unknown; defaultLocation?: unknown; locations?: unknown; salesMinAgeDays?: unknown };
+export type SettingsInput = { cutoffDays?: unknown; countStock?: unknown; defaultLocation?: unknown; locations?: unknown; salesMinAgeDays?: unknown; currency?: unknown };
 
 function cleanSettings(current: NettingSettings, input: SettingsInput): NettingSettings {
   const cutoff = Number(input.cutoffDays);
@@ -65,6 +66,7 @@ function cleanSettings(current: NettingSettings, input: SettingsInput): NettingS
     defaultLocation: typeof input.defaultLocation === "string" ? input.defaultLocation.trim().slice(0, 20) : current.defaultLocation,
     locations,
     salesMinAgeDays: Number.isInteger(minAge) && minAge >= 0 && minAge <= 90 ? minAge : current.salesMinAgeDays,
+    currency: typeof input.currency === "string" && /^[A-Za-z]{3}$/.test(input.currency.trim()) ? input.currency.trim().toUpperCase() : current.currency,
   };
 }
 

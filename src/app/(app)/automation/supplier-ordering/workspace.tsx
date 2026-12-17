@@ -6,24 +6,33 @@ import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import { LocalTime } from "@/components/local-time";
 import { PullOpenPos, type OpenPoSourceOption } from "@/components/connectors/pull-open-pos";
 import { buttonClass } from "@/components/ui";
-import { loadSampleDemandAction, pullSalesOrdersAction, recomputeRoundAction, updateOrderingSettingsAction } from "@/app/actions/supplier-ordering";
+import { askForPricesAction, loadSampleDemandAction, pullSalesOrdersAction, recomputeRoundAction, updateOrderingSettingsAction } from "@/app/actions/supplier-ordering";
 import { fileName } from "@/lib/automation/supplier-ordering/files";
 import { totals, type NeedLine, type NettingSettings } from "@/lib/automation/supplier-ordering/netting";
-import type { Round, RoundSummary } from "@/lib/automation/supplier-ordering/store";
+import type { PricingView } from "@/lib/automation/supplier-ordering/pricing";
+import type { Round, RoundSummary, Supplier } from "@/lib/automation/supplier-ordering/store";
+import { PricesStep, SuppliersPanel } from "./prices";
 
 // Supplier ordering, step 1 "What to order" (D-109, D-110): sources, settings and the item
-// dashboard. Main numbers bold, the breakdown in quieter text, every line's open POs and invoices
+// dashboard; step 2 "Ask for prices" (D-112) is in prices.tsx. Main numbers bold, the breakdown in quieter text, every line's open POs and invoices
 // one click away, and an Excel download of the result (D-109 "Excel at every step").
 
 type Pull = { id: string; connectionId: string; source: string; finishedAt: string; lines: number } | null;
 type Filter = "all" | "order" | "covered" | "unmatched";
 
-const STEPS = [
-  { label: "What to order", sub: "Needs after stock, invoices and open POs" },
-  { label: "Ask for prices", sub: "Coming next" },
-  { label: "Pick suppliers", sub: "Coming next" },
-  { label: "Send orders", sub: "Coming next" },
-];
+function steps(round: Round | null, pricing: PricingView | undefined) {
+  const replied = pricing?.rfqs.filter((r) => r.status === "replied").length ?? 0;
+  return [
+    { label: "What to order", sub: "Needs after stock, invoices and open POs", href: round ? `/automation/supplier-ordering?round=${round.id}` : null },
+    {
+      label: "Ask for prices",
+      sub: round?.rfq ? `${pricing?.rfqs.length ?? 0} suppliers · ${replied} replied` : "After step 1",
+      href: round?.rfq ? `/automation/supplier-ordering?round=${round.id}&step=prices` : null,
+    },
+    { label: "Pick suppliers", sub: "Coming next", href: null },
+    { label: "Send orders", sub: "Coming next", href: null },
+  ];
+}
 
 const qty = (n: number) => (Math.round(n * 1000) / 1000).toLocaleString("en-US");
 const today = () => {
@@ -64,6 +73,10 @@ export function OrderingWorkspace(props: {
   invoices: { invoices: number; lines: number };
   canEdit: boolean;
   demo: boolean;
+  step: "needs" | "prices";
+  suppliers: Supplier[];
+  vendors: { number: string; name: string; currency: string }[];
+  pricing?: PricingView;
 }) {
   const router = useRouter();
   const [busy, startTransition] = useTransition();
@@ -137,19 +150,44 @@ export function OrderingWorkspace(props: {
 
   const exportName = round ? fileName("Needs", { date: round.roundDate, seq: round.seq }) : "";
   const res = round?.result;
+  const current = props.step === "prices" ? 1 : 0;
+  const activeSuppliers = props.suppliers.filter((s) => s.active).length;
+
+  const askForPrices = () =>
+    startTransition(async () => {
+      if (!round) return;
+      setError(undefined);
+      const r = await askForPricesAction(round.id);
+      if (r.error) setError(r.error);
+      else router.push(`/automation/supplier-ordering?round=${round.id}&step=prices`);
+    });
 
   return (
     <div className="mt-6 space-y-5">
       <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map((s, i) => (
-          <li key={s.label} aria-current={i === 0 ? "step" : undefined} className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${i === 0 ? "border-brand bg-surface" : "border-border opacity-60"}`}>
-            <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${i === 0 ? "bg-brand text-on-brand" : "bg-surface-muted text-muted"}`}>{i + 1}</span>
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">{s.label}</span>
-              <span className="block truncate text-xs text-muted">{s.sub}</span>
-            </span>
-          </li>
-        ))}
+        {steps(round, props.pricing).map((s, i) => {
+          const body = (
+            <>
+              <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${i === current ? "bg-brand text-on-brand" : "bg-surface-muted text-muted"}`}>{i + 1}</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{s.label}</span>
+                <span className="block truncate text-xs text-muted">{s.sub}</span>
+              </span>
+            </>
+          );
+          const cls = `flex items-center gap-3 rounded-xl border px-3 py-2.5 ${i === current ? "border-brand bg-surface" : s.href ? "border-border bg-surface hover:border-foreground/30" : "border-border opacity-60"}`;
+          return (
+            <li key={s.label} aria-current={i === current ? "step" : undefined}>
+              {s.href && i !== current ? (
+                <Link href={s.href} className={cls}>
+                  {body}
+                </Link>
+              ) : (
+                <div className={cls}>{body}</div>
+              )}
+            </li>
+          );
+        })}
       </ol>
 
       {error && (
@@ -158,6 +196,10 @@ export function OrderingWorkspace(props: {
         </p>
       )}
 
+      {props.step === "prices" && round?.rfq && props.pricing ? (
+        <PricesStep round={round} view={props.pricing} suppliers={props.suppliers} vendors={props.vendors} currency={props.settings.currency} canEdit={props.canEdit} demo={props.demo} onError={setError} />
+      ) : (
+      <>
       <section className="grid gap-3 lg:grid-cols-3" aria-label="Sources">
         <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
           <p className="text-xs font-medium text-muted">Sleeping orders</p>
@@ -411,16 +453,35 @@ export function OrderingWorkspace(props: {
             POs and invoices older than {res.sources.settings.cutoffDays} days aren&apos;t counted. Click an item to see the orders and invoices behind it.
           </p>
 
+          {round.status === "draft" && <SuppliersPanel suppliers={props.suppliers} vendors={props.vendors} canEdit={props.canEdit} onError={setError} defaultOpen={props.suppliers.length === 0} />}
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <RoundList rounds={props.rounds} current={round.id} />
-            <span className="flex items-center gap-3">
-              <span className="text-xs text-muted">Price requests come in the next release.</span>
-              <button type="button" className={buttonClass("primary")} disabled title="Comes in the next release">
-                Ask suppliers for prices
-              </button>
-            </span>
+            {round.rfq ? (
+              <span className="flex items-center gap-3">
+                <span className="text-xs text-muted">Prices asked for {round.rfq.lines.length} lines. A new file or pull today starts round {round.seq + 1}.</span>
+                <Link href={`/automation/supplier-ordering?round=${round.id}&step=prices`} className={buttonClass("primary")}>
+                  Go to prices
+                </Link>
+              </span>
+            ) : (
+              props.canEdit && (
+                <span className="flex items-center gap-3">
+                  <span className="text-xs text-muted">
+                    {activeSuppliers
+                      ? `${lines.filter((l) => l.toOrder > 0 && l.matchedBy !== "none").length} lines go to ${activeSuppliers} supplier${activeSuppliers === 1 ? "" : "s"}; the lines are fixed from then on.`
+                      : "Add suppliers above first."}
+                  </span>
+                  <button type="button" className={buttonClass("primary")} disabled={busy || activeSuppliers === 0} onClick={askForPrices}>
+                    Ask suppliers for prices
+                  </button>
+                </span>
+              )
+            )}
           </div>
         </section>
+      )}
+      </>
       )}
     </div>
   );

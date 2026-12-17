@@ -1,6 +1,6 @@
 # Plan: supplier order placement (Automation)
 
-_Status: PR 1 (step 1, "What to order") built on `feature/supplier-ordering-phase-1` (D-110); steps 2–4 planned (D-109). Clickable prototype with invented data: <https://claude.ai/artifact/Mn5TzkMSoYUQLUEi5yZosi> (private to the owner until shared)._
+_Status: PR 1 (step 1, "What to order") built (D-110, D-111); PR 2 (step 2, "Ask for prices") built on `feature/supplier-ordering-phase-2-price-requests` (D-112); steps 3–4 planned (D-109). Clickable prototype with invented data: <https://claude.ai/artifact/Mn5TzkMSoYUQLUEi5yZosi> (private to the owner until shared)._
 
 ## 1. The job today
 
@@ -190,7 +190,7 @@ All keyed by `org_key` (demo reset clears them). Netting reads `open_po_lines` a
 Each PR ships with tests, docs and a browser check, like the rest of Phase 9.
 
 1. **Round, demand and netting dashboard** (read only). Settings, demand upload, netting from open POs + purchase invoices, dashboard tab, demo data. _This alone replaces steps 1–4 of today's sheet._ **Built (D-110)**, with these differences from this plan: demand columns are found by name (as COD reports) rather than through the mapping step; open PO lines now carry their BC location code; one round a day, which a new file replaces; the netting is kept as JSON on the round (no `ordering_round_lines` / `ordering_demand_lines` tables yet); the supplier list moves to PR 2, where it's first used.
-2. **Price requests and returned sheets.** RFQ sheet download, Resend email with attachment, returned-sheet upload and mapping, quotes, manual entry.
+2. **Price requests and returned sheets.** RFQ sheet download, Resend email with attachment, returned-sheet upload and mapping, quotes, manual entry. **Built (D-112)**, with these differences: the line ref is a visible first column (a supplier's own copy loses hidden ones); no unit-of-measure or supplier's-own-code column yet (PR 3 checks BC's units of measure); the prices Excel has no SAR column, since conversion comes with comparing in PR 3; the frozen lines are JSON on the round, not `ordering_round_lines`; emails go straight out, not through the job queue (they carry a file). Defaults chosen for Q4, Q7 and Q10 are in D-112.
 3. **Compare, allocate, confirm, export.** Allocation rules and flags, one-click moves, confirmations with hash, supplier order sheets, BC PO workbook, carry-over.
 4. **AI and email replies.** AI reading of PDF/odd-layout quotes (reusing the invoice reader), inbound email or mailbox connection.
 5. **Create POs in Business Central.** `purchaseOrders` writer, sandbox first, then production with write permission.

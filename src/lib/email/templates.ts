@@ -219,6 +219,26 @@ export function resetEmail(d: ResetData): RenderedEmail {
   });
 }
 
+// ─── To a supplier (D-112) ─────────────────────────────────────────────────
+
+export type RfqEmailData = { supplier: string; workspace: string; sender: string; roundDate: string; lines: number; units: number; fileName: string; code: string };
+
+/** A price request to a supplier, with the sheet attached. Sent straight away, not queued: it carries a file. */
+export function rfqEmail(d: RfqEmailData): RenderedEmail {
+  return layout({
+    subject: `Price request ${d.code} from ${d.workspace} (${d.roundDate})`,
+    preheader: `${d.lines} lines to price, sheet attached.`,
+    heading: "Price request",
+    blocks: [
+      { kind: "p", text: `Dear ${d.supplier},` },
+      { kind: "p", text: `${d.workspace} would like your prices for the ${d.lines} lines (${d.units.toLocaleString("en-US")} units) in the attached sheet, ${d.fileName}.` },
+      { kind: "p", text: "Please fill in the yellow columns (unit price, currency, the quantity you can supply, your minimum order and until when the price holds) and reply to this email with the sheet attached. Leave the Line ref column as it is." },
+      { kind: "note", text: `Sent by ${d.sender} through Sawwi. Replies go to ${d.sender}.` },
+    ],
+    footer: { text: `You get this email because ${d.workspace} asks you for prices.` },
+  });
+}
+
 // ─── By name, for the send_email job ───────────────────────────────────────
 
 const RENDERERS = {
