@@ -1,4 +1,5 @@
 import { ConnectorError, type ConnectorDeps } from "../types";
+import { DEMO_GMAIL_ADDRESS, DEMO_GMAIL_CREDENTIALS, demoGmailFetch, isGmailMockUrl, resetDemoGmail } from "./gmail";
 import { DEMO_BC_CREDENTIALS, DEMO_BC_STORE_CREDENTIALS, isBusinessCentralUrl, mockBusinessCentral } from "./business-central";
 import { DEMO_MAGENTO_CREDENTIALS, isMagentoMockUrl, mockMagento } from "./magento";
 import { DEMO_NS_CREDENTIALS, isNetSuiteMockUrl, mockNetSuite } from "./netsuite";
@@ -32,6 +33,8 @@ export const DEMO_SOURCES: DemoSource[] = [
   { id: "quickbooks", provider: "quickbooks", accountLabel: "Sawwi Demo Distribution LLC (Sandbox)", credentials: DEMO_QBO_CREDENTIALS },
   { id: "xero", provider: "xero", accountLabel: "Sawwi Demo Distribution LLC", credentials: DEMO_XERO_CREDENTIALS },
   { id: "netsuite", provider: "netsuite", accountLabel: "NetSuite 9990001_SB1 (Sandbox)", credentials: DEMO_NS_CREDENTIALS },
+  // A mailbox for supplier ordering (D-114): its suppliers answer what the demo sends them.
+  { id: "gmail", provider: "gmail", accountLabel: `${DEMO_GMAIL_ADDRESS} (demo mailbox)`, credentials: DEMO_GMAIL_CREDENTIALS },
 ];
 
 /** The reports a demo source offers: the store company only its own, the trading company the rest. */
@@ -48,7 +51,10 @@ export const demoSourceFor = (connectionId: string): DemoSource | undefined =>
 /** Draft purchase invoices the demo pushed to the mock (D-64), cleared at the nightly reset. */
 const bcWrites = new Map<string, Record<string, unknown>[]>();
 const bc = mockBusinessCentral({ pageSize: 50, writes: bcWrites });
-export const resetDemoErpWrites = () => bcWrites.clear();
+export const resetDemoErpWrites = () => {
+  bcWrites.clear();
+  resetDemoGmail();
+};
 const magento = mockMagento();
 const quickbooks = mockQuickBooks();
 const xero = mockXero();
@@ -62,6 +68,7 @@ export const demoDeps: ConnectorDeps = {
     if (isQuickBooksMockUrl(url)) return quickbooks(url, init);
     if (isXeroMockUrl(url)) return xero(url, init);
     if (isNetSuiteMockUrl(url)) return netsuite(url, init);
+    if (isGmailMockUrl(url)) return demoGmailFetch(url, init);
     throw new ConnectorError("The demo store only reads its own invented data.");
   },
   sleep: async () => {},

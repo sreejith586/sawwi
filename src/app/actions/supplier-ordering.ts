@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { ConnectorError } from "@/lib/connectors/types";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { canRun, getCurrentSession, runBlocker } from "@/lib/saas/session";
+import * as mail from "@/lib/automation/supplier-ordering/mail";
 import * as orders from "@/lib/automation/supplier-ordering/orders";
 import * as pricing from "@/lib/automation/supplier-ordering/pricing";
 import * as service from "@/lib/automation/supplier-ordering/service";
@@ -189,4 +190,72 @@ export async function emailOrdersAction(roundId: string, ids?: string[]): Promis
     if (!(error instanceof service.OrderingError)) console.error("Emailing orders failed", error);
     return { error: message(error) };
   }
+}
+
+// ─── Supplier mail (D-114): nothing is sent without a person approving that draft ─
+
+const drafter = (session: NonNullable<Awaited<ReturnType<typeof editor>>>) => ({ name: session.user.name, workspace: session.org.name, userId: session.user.id });
+
+export async function syncMailAction(roundId: string): Promise<{ result?: mail.SyncResult } & Partial<Fail>> {
+  const session = await editor();
+  if (!session) return { error: "Viewers can't change this." };
+  try {
+    const result = await mail.syncMail(session.org.key, roundId);
+    refresh();
+    return { result };
+  } catch (error) {
+    if (!(error instanceof service.OrderingError || error instanceof ConnectorError)) console.error("Checking supplier mail failed", error);
+    return { error: message(error) };
+  }
+}
+
+export async function draftMailAction(roundId: string, kind: "rfq" | "follow_up" | "order"): Promise<{ drafted?: number; noEmail?: string[] } & Partial<Fail>> {
+  const session = await editor();
+  if (!session) return { error: "Viewers can't change this." };
+  try {
+    const who = drafter(session);
+    const r = kind === "rfq" ? await mail.draftPriceRequests(session.org.key, roundId, who) : kind === "order" ? await mail.draftOrders(session.org.key, roundId, who) : await mail.draftFollowUps(session.org.key, roundId, who);
+    refresh();
+    return { drafted: r.drafted, noEmail: "noEmail" in r ? (r.noEmail as string[]) : [] };
+  } catch (error) {
+    return { error: message(error) };
+  }
+}
+
+export async function draftReplyAction(messageId: string): Promise<Partial<Fail>> {
+  const session = await editor();
+  if (!session) return { error: "Viewers can't change this." };
+  return run((orgKey) => mail.draftReply(orgKey, messageId, drafter(session)));
+}
+
+export async function editDraftAction(id: string, input: { to: string; subject: string; body: string }): Promise<Partial<Fail>> {
+  return run((orgKey) => mail.editDraft(orgKey, id, input));
+}
+
+export async function discardDraftAction(id: string): Promise<Partial<Fail>> {
+  return run((orgKey) => mail.discardDraft(orgKey, id));
+}
+
+/** The approval: this click, by this person, is what sends the draft. */
+export async function approveDraftAction(id: string): Promise<Partial<Fail>> {
+  const blocked = await runBlocker("work");
+  if (blocked) return { error: blocked.message };
+  const session = await editor();
+  if (!session) return { error: "Viewers can't change this." };
+  try {
+    const d = await store.getDraft(session.org.key, id);
+    await mail.approveAndSend(session.org.key, id, session.user.id);
+    // Replies often come straight back (the demo's always do): look for them now.
+    if (d) await mail.syncMail(session.org.key, d.roundId).catch(() => undefined);
+    refresh();
+    return {};
+  } catch (error) {
+    if (!(error instanceof service.OrderingError || error instanceof ConnectorError)) console.error("Sending a draft failed", error);
+    return { error: message(error) };
+  }
+}
+
+export async function applyEmailPricesAction(messageId: string): Promise<Partial<Fail>> {
+  const session = await editor();
+  return run((orgKey) => mail.useEmailPrices(orgKey, messageId, session?.user.id ?? null));
 }

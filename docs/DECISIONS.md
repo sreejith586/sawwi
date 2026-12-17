@@ -1410,3 +1410,60 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - `net()` takes `orderedToday`.
   - New: `poEmail` template, export steps `allocation`, `po`, `orders` and `bc`, and steps 3 and 4 of the page (`?step=pick`, `?step=orders`).
   - "GmbH", "AG" and other suffixes are dropped from short names.
+
+### D-114: Supplier ordering mail through a Gmail connection: threads per supplier, replies read in, drafts sent only after a person approves each one
+- **Context:** Phase 4 of the plan (D-109 §8, PR 4: AI and email replies). The user asked for a Gmail connector on the Integrations page, used to:
+  - read supplier email and show the message threads;
+  - draft replies and emails to suppliers, kept ready to approve and send.
+- **Decision:**
+  - **Connector:** `gmail`, a mailbox on Settings → Connections, with "Connect with Gmail" (Google OAuth, D-81's flow).
+    - App keys: `SAWWI_GOOGLE_CLIENT_ID` / `_SECRET`.
+    - Offline access, so Google gives a refresh token. Google doesn't resend it on refresh, so the stored one is kept. Tokens are encrypted like every connection's.
+    - **Scopes:** `gmail.readonly` and `gmail.send`, the narrowest pair that reads and sends. Not `gmail.compose` or `gmail.modify`: drafts live in Sawwi, not in the mailbox, and Sawwi never deletes, labels or changes mail.
+    - The connector has no reports, so it doesn't appear among import sources.
+    - A mailbox isn't an ERP, so it works in either Sandbox or Production mode (D-104).
+    - The demo has a mock mailbox (`purchasing@sawwi-demo.example`) whose invented suppliers answer what the demo sends.
+  - **One mailbox per workspace:** the first Gmail connection. Mail is sent from that address.
+  - **Check mail** (on step 2 and step 4, and after each approval; no background polling):
+    - Reads the threads of the last 30 days (up to 60) with the round's suppliers' addresses into `ordering_mail`, linked to the supplier.
+    - A thread belongs to the round when it is the thread its price request or order was sent in, or its subject names the round's RFQ code or a PO ref.
+    - **New replies in the round:**
+      - Spreadsheet attachments (xlsx/csv) go through the Phase 2 reader on that supplier's row (D-112), with no AI and no upload.
+      - Prices written in the body, with no sheet, are read by AI. The prices it reads wait under the message until a person checks them and clicks **Use these N prices**. They are then the supplier's quotes, marked "Email (AI-read, checked)".
+  - **AI, light** (product vision: cache-heavy, LLM-light):
+    - Only for a reply in the round, with no sheet, whose own text (the quoted earlier message cut off) names an item no. or line ref we asked about.
+    - Once per message: the reading is kept with it.
+    - Claude Sonnet 5.5 at medium effort, with cached instructions and the request's lines in the prompt, so it returns line refs and the Phase 2 matching applies.
+    - Within the plan's AI allowance (D-99) and at most 100 emails a day per workspace. Without an API key it's refused with a reason on the message.
+    - No AI for drafting: drafts are templates that a person edits.
+    - PDF and odd-layout quote attachments aren't read by AI yet (plan PR 4's other half); they're listed on the message for typing in.
+  - **Drafts** (`ordering_drafts`), each in "Approve and send":
+    - **Price requests:** with the RFQ sheet, a new thread.
+    - **Follow-ups on missing prices:** listing the lines, in the price request's thread.
+    - **Order emails:** with the PO sheet, in the price request's thread, and holding the confirmation's hash.
+    - **Replies:** to any message in the round, in its thread.
+    - Every draft can be read and edited (to, subject, text) or discarded. File names carry the supplier as before.
+  - **Approval is the only way out:**
+    - Approve and send makes the attachment at that moment, so it matches the round then. An order whose lines changed since it was drafted is refused.
+    - It claims the draft (one approval sends it once), then sends a raw message with In-Reply-To/References through `messages.send` in the supplier's thread.
+    - It then marks the price request or order as emailed and records the thread on the price request.
+    - Resend ("Email N suppliers") and "Sent it myself" stay as the ways out without a mailbox.
+  - **Defaults, to confirm:**
+    - Gmail only for now; Microsoft 365 / Outlook later through the same `Mailbox` interface.
+    - Mail is sent from the connected Gmail address (this answers Q10 for workspaces with Gmail).
+    - Check mail is a button, not background polling.
+    - Last 30 days, 60 threads.
+    - Body prices are read with Sonnet 5.5 and wait for a person.
+    - Up to 100 AI email readings a day.
+- **Rejected alternatives:**
+  - Gmail drafts (`gmail.compose`): a wider scope, and a draft in their mailbox could be sent from Gmail without passing Sawwi's approval and checks.
+  - Reading every message with AI: costly, and a returned sheet needs none.
+  - AI-written drafts: templates say the same thing every time at no cost, and a person edits them anyway.
+  - Push notifications (Gmail watch with Pub/Sub): needs a Google Cloud topic per deployment; Check mail is enough for a daily round.
+  - Applying AI-read prices without a person: the plan says every AI-read line is checked before it counts.
+- **Consequences:**
+  - Migration 17: `ordering_mail`, `ordering_drafts`, and `ordering_rfqs.thread_id`.
+  - `Connector.mailbox` (`threads`, `attachment`, `send`), with the `MailMessage` type and `lib/email/mime.ts` (raw messages).
+  - Mock Gmail in `connectors/mock/gmail.ts`. Quote source `ai`.
+  - The step 2 and step 4 mail panel (`mail.tsx`).
+  - Google Cloud setup for a live sign-in (see DEPLOY.md): the Gmail API enabled, an OAuth consent screen with the two restricted scopes, and a Web client with the callback URI. `gmail.readonly` is a restricted scope, so a public app needs Google's verification and a security assessment; until then only test users (or an Internal app in a Google Workspace organisation) can connect.

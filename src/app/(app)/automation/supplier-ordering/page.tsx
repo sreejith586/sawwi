@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { getRound, latestRound, listRounds } from "@/lib/automation/supplier-ordering/store";
 import { CUTOFF_CHOICES, getSettings, invoiceSupply, latestPull } from "@/lib/automation/supplier-ordering/service";
 import { salesOrderSources } from "@/lib/automation/supplier-ordering/sales-orders";
+import { mailView } from "@/lib/automation/supplier-ordering/mail";
 import { allocationView } from "@/lib/automation/supplier-ordering/orders";
 import { listSuppliers, pricingView, vendorOptions } from "@/lib/automation/supplier-ordering/pricing";
 import { currentTarget } from "@/lib/automation/purchase-invoices/service";
@@ -40,6 +41,7 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
   const shown = round?.rfq && (step === "prices" || step === "pick" || step === "orders") ? step : "needs";
   const view = round?.rfq ? await pricingView(orgKey, round) : undefined;
   const allocation = round?.rfq && (shown === "pick" || shown === "orders") ? await allocationView(orgKey, round) : undefined;
+  const mail = round?.rfq && (shown === "prices" || shown === "orders") ? await mailView(orgKey, round) : undefined;
   return (
     <OrderingWorkspace
       round={round ?? null}
@@ -55,6 +57,7 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
       demo={isDemoOrg(orgKey)}
       step={shown}
       allocation={allocation}
+      mail={mail}
       suppliers={suppliers}
       vendors={vendors}
       pricing={view}

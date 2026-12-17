@@ -142,7 +142,7 @@ export async function pricesWorkbook(rows: PriceRow[]): Promise<ArrayBuffer> {
         moq: r.quote?.moq ?? "",
         validUntil: r.quote?.validUntil ?? "",
         remarks: r.quote?.remarks ?? "",
-        source: r.quote ? (r.quote.source === "sheet" ? "Returned sheet" : "Typed in") : "Not priced",
+        source: r.quote ? (r.quote.source === "sheet" ? "Returned sheet" : r.quote.source === "ai" ? "Email (AI-read, checked)" : "Typed in") : "Not priced",
         file: r.quote?.file ?? "",
       })),
     },
