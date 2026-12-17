@@ -1,5 +1,6 @@
 import { businessCentral } from "./business-central";
 import { demoData } from "./demo";
+import { gmail } from "./gmail";
 import { magento } from "./magento";
 import { netsuite } from "./netsuite";
 import { quickbooks } from "./quickbooks";
@@ -13,6 +14,7 @@ export const CONNECTORS: Connector[] = [
   quickbooks as unknown as Connector,
   xero as unknown as Connector,
   netsuite as unknown as Connector,
+  gmail as unknown as Connector,
   demoData as unknown as Connector,
 ];
 

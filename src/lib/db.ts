@@ -594,6 +594,61 @@ CREATE TABLE IF NOT EXISTS ordering_confirmations (
 );
 CREATE INDEX IF NOT EXISTS ordering_confirmations_round ON ordering_confirmations (org_key, round_id);`,
   },
+  {
+    id: 17,
+    name: "supplier ordering: supplier mail from a connected mailbox and drafts awaiting approval (D-114)",
+    sql: `
+ALTER TABLE ordering_rfqs ADD COLUMN IF NOT EXISTS thread_id TEXT;
+CREATE TABLE IF NOT EXISTS ordering_mail (
+  org_key TEXT NOT NULL,
+  message_id TEXT NOT NULL,
+  connection_id TEXT NOT NULL,
+  thread_id TEXT NOT NULL,
+  rfc_id TEXT NOT NULL DEFAULT '',
+  from_addr TEXT NOT NULL,
+  from_name TEXT NOT NULL DEFAULT '',
+  to_addrs TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  sent_at TEXT NOT NULL,
+  snippet TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  attachments_json TEXT NOT NULL,
+  outgoing BOOLEAN NOT NULL,
+  supplier_id TEXT,
+  round_id TEXT,
+  rfq_id TEXT,
+  result_json TEXT,
+  ai_json TEXT,
+  ai_at TEXT,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (org_key, message_id)
+);
+CREATE INDEX IF NOT EXISTS ordering_mail_supplier ON ordering_mail (org_key, supplier_id, sent_at);
+CREATE TABLE IF NOT EXISTS ordering_drafts (
+  id TEXT PRIMARY KEY,
+  org_key TEXT NOT NULL,
+  round_id TEXT NOT NULL,
+  supplier_id TEXT NOT NULL,
+  rfq_id TEXT,
+  confirmation_id TEXT,
+  kind TEXT NOT NULL,
+  to_addrs TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  attachment_json TEXT,
+  thread_id TEXT,
+  in_reply_to TEXT,
+  status TEXT NOT NULL,
+  error TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  approved_by TEXT,
+  sent_at TEXT,
+  sent_message_id TEXT,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ordering_drafts_round ON ordering_drafts (org_key, round_id, status);`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];

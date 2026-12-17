@@ -71,7 +71,9 @@ pnpm build
     consumer key/secret, token ID/secret), or QuickBooks Online and Xero with **Connect with …** (sign-in
     at the provider; needs Sawwi's app keys in `SAWWI_QUICKBOOKS_CLIENT_ID` / `SAWWI_QUICKBOOKS_CLIENT_SECRET`
     and `SAWWI_XERO_CLIENT_ID` / `SAWWI_XERO_CLIENT_SECRET`, with `APP_URL/api/connections/oauth/<provider>/callback`
-    registered as the redirect URI; `SAWWI_QUICKBOOKS_ENVIRONMENT=sandbox` for Intuit's sandbox), then use "Import from a connection" on a run's file slot to pull that period's data
+    registered as the redirect URI; `SAWWI_QUICKBOOKS_ENVIRONMENT=sandbox` for Intuit's sandbox). **Connect with Gmail**
+    (supplier ordering's mailbox, D-114) needs `SAWWI_GOOGLE_CLIENT_ID` / `SAWWI_GOOGLE_CLIENT_SECRET` from a Google Cloud
+    OAuth client with the same callback pattern (`…/oauth/gmail/callback`) and the Gmail API enabled. Then use "Import from a connection" on a run's file slot to pull that period's data
     instead of uploading a file. Secrets are encrypted at rest under a key ring, `SAWWI_CONNECTOR_KEYS`
     (in `.env.local`: `SAWWI_CONNECTOR_KEYS=k1:` followed by the output of `openssl rand -base64 32`), rotated from
     Admin → Connection secrets (D-40); without it, connections are switched off.

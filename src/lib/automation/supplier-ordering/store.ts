@@ -197,6 +197,8 @@ export type Rfq = {
   repliedAt: string | null;
   replyFile: string | null;
   replySource: "sheet" | "manual" | null;
+  /** The mailbox thread its price request went out in (D-114), so replies and orders stay in it. */
+  threadId: string | null;
   updatedAt: string;
 };
 
@@ -216,6 +218,7 @@ const toRfq = (r: AnyRow): Rfq => ({
   repliedAt: r.replied_at === null ? null : String(r.replied_at),
   replyFile: r.reply_file === null ? null : String(r.reply_file),
   replySource: r.reply_source === null ? null : (String(r.reply_source) as Rfq["replySource"]),
+  threadId: r.thread_id ? String(r.thread_id) : null,
   updatedAt: String(r.updated_at),
 });
 
@@ -481,4 +484,231 @@ export async function confirmedOn(orgKey: string, roundDate: string, exceptRound
     exceptRoundId ?? "",
   );
   return rows.map((r) => ({ roundId: String(r.round_id), location: String(r.location), lines: JSON.parse(String(r.lines_json)) as OrderLine[], bcExportedAt: r.bc_exported_at ? String(r.bc_exported_at) : null }));
+}
+
+// ─── Supplier mail and drafts (D-114, migration 17) ─────────────────────────
+
+export async function setRfqThread(orgKey: string, rfqId: string, threadId: string) {
+  await getDb().run("UPDATE ordering_rfqs SET thread_id = ? WHERE org_key = ? AND id = ?", threadId, orgKey, rfqId);
+}
+
+/** What reading a message's attachments did (a returned sheet each). */
+export type SheetResult = { file: string; priced?: number; lines?: number; unmatched?: number; error?: string };
+/** The AI's reading of prices written in an email body, kept with the message so it's read once (D-114). */
+export type AiMailReading = { status: "read" | "not_prices" | "refused" | "failed"; quotes: Quote[]; notes: string; model: string; appliedAt?: string; appliedBy?: string | null };
+
+export type StoredMail = {
+  messageId: string;
+  connectionId: string;
+  threadId: string;
+  rfcId: string;
+  from: string;
+  fromName: string;
+  to: string[];
+  subject: string;
+  sentAt: string;
+  snippet: string;
+  body: string;
+  attachments: { id: string; name: string; mime: string; size: number }[];
+  outgoing: boolean;
+  supplierId: string | null;
+  roundId: string | null;
+  rfqId: string | null;
+  results: SheetResult[] | null;
+  ai: AiMailReading | null;
+  aiAt: string | null;
+};
+
+const toMail = (r: AnyRow): StoredMail => ({
+  messageId: String(r.message_id),
+  connectionId: String(r.connection_id),
+  threadId: String(r.thread_id),
+  rfcId: String(r.rfc_id ?? ""),
+  from: String(r.from_addr),
+  fromName: String(r.from_name ?? ""),
+  to: emailsOf(r.to_addrs),
+  subject: String(r.subject),
+  sentAt: String(r.sent_at),
+  snippet: String(r.snippet ?? ""),
+  body: String(r.body ?? ""),
+  attachments: JSON.parse(String(r.attachments_json)) as StoredMail["attachments"],
+  outgoing: r.outgoing === true || r.outgoing === 1 || r.outgoing === "t" || r.outgoing === "true",
+  supplierId: r.supplier_id ? String(r.supplier_id) : null,
+  roundId: r.round_id ? String(r.round_id) : null,
+  rfqId: r.rfq_id ? String(r.rfq_id) : null,
+  results: r.result_json ? (JSON.parse(String(r.result_json)) as SheetResult[]) : null,
+  ai: r.ai_json ? (JSON.parse(String(r.ai_json)) as AiMailReading) : null,
+  aiAt: r.ai_at ? String(r.ai_at) : null,
+});
+
+/** Saves a message the first time it's seen; true when it's new. Links (supplier, round) are refreshed either way. */
+export async function saveMail(orgKey: string, m: Omit<StoredMail, "results" | "ai" | "aiAt">): Promise<boolean> {
+  const r = await getDb().run(
+    `INSERT INTO ordering_mail (org_key, message_id, connection_id, thread_id, rfc_id, from_addr, from_name, to_addrs, subject, sent_at, snippet, body, attachments_json, outgoing, supplier_id, round_id, rfq_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (org_key, message_id) DO NOTHING`,
+    orgKey,
+    m.messageId,
+    m.connectionId,
+    m.threadId,
+    m.rfcId,
+    m.from,
+    m.fromName,
+    m.to.join(", "),
+    m.subject.slice(0, 500),
+    m.sentAt,
+    m.snippet.slice(0, 300),
+    m.body,
+    JSON.stringify(m.attachments),
+    m.outgoing,
+    m.supplierId,
+    m.roundId,
+    m.rfqId,
+    now(),
+  );
+  if (r.changes === 0)
+    await getDb().run(
+      "UPDATE ordering_mail SET supplier_id = COALESCE(?, supplier_id), round_id = COALESCE(?, round_id), rfq_id = COALESCE(?, rfq_id) WHERE org_key = ? AND message_id = ?",
+      m.supplierId,
+      m.roundId,
+      m.rfqId,
+      orgKey,
+      m.messageId,
+    );
+  return r.changes > 0;
+}
+
+export async function getMail(orgKey: string, messageId: string): Promise<StoredMail | undefined> {
+  const r = await getDb().get<AnyRow>("SELECT * FROM ordering_mail WHERE org_key = ? AND message_id = ?", orgKey, messageId);
+  return r ? toMail(r) : undefined;
+}
+
+/** The mail with these suppliers, newest first. */
+export async function mailFor(orgKey: string, supplierIds: string[], limit = 300): Promise<StoredMail[]> {
+  if (supplierIds.length === 0) return [];
+  const rows = await getDb().all<AnyRow>(
+    `SELECT * FROM ordering_mail WHERE org_key = ? AND supplier_id IN (${supplierIds.map(() => "?").join(", ")}) ORDER BY sent_at DESC LIMIT ?`,
+    orgKey,
+    ...supplierIds,
+    limit,
+  );
+  return rows.map(toMail);
+}
+
+export async function setMailResults(orgKey: string, messageId: string, results: SheetResult[]) {
+  await getDb().run("UPDATE ordering_mail SET result_json = ? WHERE org_key = ? AND message_id = ?", JSON.stringify(results), orgKey, messageId);
+}
+
+export async function setMailAi(orgKey: string, messageId: string, ai: AiMailReading) {
+  await getDb().run("UPDATE ordering_mail SET ai_json = ?, ai_at = COALESCE(ai_at, ?) WHERE org_key = ? AND message_id = ?", JSON.stringify(ai), now(), orgKey, messageId);
+}
+
+/** AI readings of email bodies in the last 24 hours, for the daily cap. */
+export async function aiMailReadsSince(orgKey: string, since: string): Promise<number> {
+  const r = await getDb().get<AnyRow>("SELECT COUNT(*) AS n FROM ordering_mail WHERE org_key = ? AND ai_at >= ? AND ai_json NOT LIKE '%\"model\":\"demo\"%'", orgKey, since);
+  return Number(r?.n ?? 0);
+}
+
+export type DraftKind = "rfq" | "follow_up" | "order" | "reply";
+export type DraftStatus = "draft" | "sending" | "sent" | "discarded" | "failed";
+/** The file a draft carries, made fresh when it's sent so it matches the round then. */
+export type DraftAttachment = { kind: "rfq"; rfqId: string; name: string } | { kind: "po"; confirmationId: string; hash: string; name: string };
+
+export type Draft = {
+  id: string;
+  roundId: string;
+  supplierId: string;
+  rfqId: string | null;
+  confirmationId: string | null;
+  kind: DraftKind;
+  to: string[];
+  subject: string;
+  body: string;
+  attachment: DraftAttachment | null;
+  threadId: string | null;
+  inReplyTo: string | null;
+  status: DraftStatus;
+  error: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  approvedBy: string | null;
+  sentAt: string | null;
+  sentMessageId: string | null;
+  updatedAt: string;
+};
+
+const toDraft = (r: AnyRow): Draft => ({
+  id: String(r.id),
+  roundId: String(r.round_id),
+  supplierId: String(r.supplier_id),
+  rfqId: r.rfq_id ? String(r.rfq_id) : null,
+  confirmationId: r.confirmation_id ? String(r.confirmation_id) : null,
+  kind: String(r.kind) as DraftKind,
+  to: emailsOf(r.to_addrs),
+  subject: String(r.subject),
+  body: String(r.body),
+  attachment: r.attachment_json ? (JSON.parse(String(r.attachment_json)) as DraftAttachment) : null,
+  threadId: r.thread_id ? String(r.thread_id) : null,
+  inReplyTo: r.in_reply_to ? String(r.in_reply_to) : null,
+  status: String(r.status) as DraftStatus,
+  error: r.error ? String(r.error) : null,
+  createdBy: r.created_by ? String(r.created_by) : null,
+  createdAt: String(r.created_at),
+  approvedBy: r.approved_by ? String(r.approved_by) : null,
+  sentAt: r.sent_at ? String(r.sent_at) : null,
+  sentMessageId: r.sent_message_id ? String(r.sent_message_id) : null,
+  updatedAt: String(r.updated_at),
+});
+
+export async function insertDraft(orgKey: string, d: Pick<Draft, "roundId" | "supplierId" | "rfqId" | "confirmationId" | "kind" | "to" | "subject" | "body" | "attachment" | "threadId" | "inReplyTo" | "createdBy">): Promise<Draft> {
+  const id = randomUUID();
+  const t = now();
+  await getDb().run(
+    `INSERT INTO ordering_drafts (id, org_key, round_id, supplier_id, rfq_id, confirmation_id, kind, to_addrs, subject, body, attachment_json, thread_id, in_reply_to, status, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)`,
+    id,
+    orgKey,
+    d.roundId,
+    d.supplierId,
+    d.rfqId,
+    d.confirmationId,
+    d.kind,
+    d.to.join(", "),
+    d.subject,
+    d.body,
+    d.attachment ? JSON.stringify(d.attachment) : null,
+    d.threadId,
+    d.inReplyTo,
+    d.createdBy,
+    t,
+    t,
+  );
+  return (await getDraft(orgKey, id))!;
+}
+
+export async function getDraft(orgKey: string, id: string): Promise<Draft | undefined> {
+  const r = await getDb().get<AnyRow>("SELECT * FROM ordering_drafts WHERE org_key = ? AND id = ?", orgKey, id);
+  return r ? toDraft(r) : undefined;
+}
+
+export async function listDrafts(orgKey: string, roundId: string): Promise<Draft[]> {
+  const rows = await getDb().all<AnyRow>("SELECT * FROM ordering_drafts WHERE org_key = ? AND round_id = ? ORDER BY created_at, id", orgKey, roundId);
+  return rows.map(toDraft);
+}
+
+export async function editDraft(orgKey: string, id: string, e: { to: string[]; subject: string; body: string }) {
+  await getDb().run("UPDATE ordering_drafts SET to_addrs = ?, subject = ?, body = ?, updated_at = ? WHERE org_key = ? AND id = ? AND status = 'draft'", e.to.join(", "), e.subject, e.body, now(), orgKey, id);
+}
+
+/** Claims a draft for sending: only one approval can send it. */
+export async function claimDraft(orgKey: string, id: string, by: string | null): Promise<boolean> {
+  const r = await getDb().run("UPDATE ordering_drafts SET status = 'sending', approved_by = ?, updated_at = ? WHERE org_key = ? AND id = ? AND status IN ('draft', 'failed')", by, now(), orgKey, id);
+  return r.changes > 0;
+}
+
+export async function finishDraft(orgKey: string, id: string, result: { status: "sent"; messageId: string; threadId: string } | { status: "failed"; error: string } | { status: "discarded" }) {
+  const t = now();
+  if (result.status === "sent")
+    await getDb().run("UPDATE ordering_drafts SET status = 'sent', sent_at = ?, sent_message_id = ?, thread_id = ?, error = NULL, updated_at = ? WHERE org_key = ? AND id = ?", t, result.messageId, result.threadId, t, orgKey, id);
+  else if (result.status === "failed") await getDb().run("UPDATE ordering_drafts SET status = 'failed', error = ?, updated_at = ? WHERE org_key = ? AND id = ?", result.error, t, orgKey, id);
+  else await getDb().run("UPDATE ordering_drafts SET status = 'discarded', updated_at = ? WHERE org_key = ? AND id = ? AND status IN ('draft', 'failed')", t, orgKey, id);
 }
