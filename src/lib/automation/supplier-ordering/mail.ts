@@ -1,9 +1,10 @@
-import { listConnections } from "@/lib/connectors/store";
+import { personalConnection } from "@/lib/connectors/store";
 import { demoConnectionId } from "@/lib/connectors/mock";
 import { DEMO_GMAIL_ADDRESS } from "@/lib/connectors/mock/gmail";
 import { liveDeps, openConnection } from "@/lib/connectors/service";
 import { ConnectorError, type ConnectorDeps, type MailMessage } from "@/lib/connectors/types";
 import { isDemoOrg } from "@/lib/demo/demo";
+import { getUser } from "@/lib/saas/store";
 import { buildRaw, toBase64Url } from "@/lib/email/mime";
 import { logUsage } from "@/lib/runs/store";
 import { planBlock } from "@/lib/saas/limits";
@@ -16,7 +17,8 @@ import { getSettings, OrderingError } from "./service";
 import * as store from "./store";
 import type { Draft, Rfq, Round, StoredMail } from "./store";
 
-// Supplier ordering's mailbox (D-114). With a Gmail connection (or the demo's mock mailbox):
+// Supplier ordering's mailbox (D-114). Each user reads and sends through their own Gmail (D-115);
+// the demo's visitor uses the mock mailbox. With a mailbox:
 //
 // - Check mail: the threads with the round's suppliers (by address, last 30 days) are read into
 //   ordering_mail and linked to the supplier and, when they belong to it, the round (its price
@@ -36,17 +38,19 @@ export const AI_MAIL_DAILY_LIMIT = 100;
 
 export type MailSource = { connectionId: string; address: string; demo: boolean };
 
-/** The workspace's mailbox: the demo's mock, or its first Gmail connection. */
-export async function mailSource(orgKey: string): Promise<MailSource | null> {
+/** This user's mailbox (D-115): the demo's mock for the demo's visitor, else the Gmail they connected themselves. */
+export async function mailSource(orgKey: string, userId: string | null): Promise<MailSource | null> {
   if (isDemoOrg(orgKey)) return { connectionId: demoConnectionId("gmail"), address: DEMO_GMAIL_ADDRESS, demo: true };
-  const c = (await listConnections(orgKey)).find((x) => x.provider === "gmail");
+  const c = userId ? await personalConnection(orgKey, userId, "gmail") : undefined;
   return c ? { connectionId: c.id, address: c.accountLabel, demo: false } : null;
 }
 
-async function mailbox(orgKey: string, deps?: ConnectorDeps) {
-  const source = await mailSource(orgKey);
-  if (!source) throw new OrderingError("Connect Gmail in Settings → Connections first.");
-  const c = await openConnection(orgKey, source.connectionId, deps ?? liveDeps);
+export const NO_MAILBOX = "You haven't connected your Gmail. Connect it in Settings → Connections, or send this another way: Email N suppliers (from Sawwi) or Sent it myself.";
+
+async function mailbox(orgKey: string, userId: string | null, deps?: ConnectorDeps) {
+  const source = await mailSource(orgKey, userId);
+  if (!source) throw new OrderingError(NO_MAILBOX);
+  const c = await openConnection(orgKey, source.connectionId, deps ?? liveDeps, userId);
   if (!c.connector.mailbox) throw new OrderingError("That connection isn't a mailbox.");
   return { source, box: c.connector.mailbox, credentials: c.credentials, deps: c.deps };
 }
@@ -68,13 +72,14 @@ export function ownText(body: string): string {
 
 export type SyncResult = { threads: number; newMessages: number; sheets: number; aiRead: number; notes: string[] };
 
-export async function syncMail(orgKey: string, roundId: string, opts: { deps?: ConnectorDeps; reader?: MailReader } = {}): Promise<SyncResult> {
+/** Reads this user's mailbox for the round's suppliers (D-115: their own threads). */
+export async function syncMail(orgKey: string, roundId: string, userId: string | null, opts: { deps?: ConnectorDeps; reader?: MailReader } = {}): Promise<SyncResult> {
   const round = await roundOrFail(orgKey, roundId);
   const rfqs = await store.listRfqs(orgKey, roundId);
   const byEmail = new Map<string, Rfq>();
   for (const r of rfqs) for (const e of r.emails) byEmail.set(e.toLowerCase(), r);
   if (byEmail.size === 0) return { threads: 0, newMessages: 0, sheets: 0, aiRead: 0, notes: ["None of this round's suppliers has an email address."] };
-  const { source, box, credentials, deps } = await mailbox(orgKey, opts.deps);
+  const { source, box, credentials, deps } = await mailbox(orgKey, userId, opts.deps);
   const emails = [...byEmail.keys()];
   const query = `{${emails.map((e) => `from:${e} to:${e}`).join(" ")}} newer_than:30d`;
   const threads = await box.threads(credentials, query, MAX_THREADS, deps);
@@ -123,7 +128,7 @@ async function readReply(
   round: Round,
   rfq: Rfq,
   m: MailMessage,
-  ctx: { box: NonNullable<Awaited<ReturnType<typeof mailbox>>["box"]>; credentials: Record<string, string>; deps: ConnectorDeps; reader: MailReader },
+  ctx: { box: Awaited<ReturnType<typeof mailbox>>["box"]; credentials: Record<string, string>; deps: ConnectorDeps; reader: MailReader },
 ): Promise<{ sheets: number; ai: boolean; note?: string }> {
   // 1. Returned sheets: the Phase 2 reader, as if uploaded on the supplier's row (D-112).
   const sheets = m.attachments.filter((a) => SHEET.test(a.name));
@@ -345,7 +350,10 @@ export async function discardDraft(orgKey: string, id: string) {
 /**
  * The one way a draft leaves Sawwi: a person approves it. Its file is made now, so it matches the
  * round as it stands (an order whose lines changed since it was drafted is refused), and it goes
- * through the mailbox in the supplier's thread. Then the price request or order counts as sent.
+ * from the approver's own mailbox (D-115), in the supplier's thread when that thread is in their
+ * mailbox; otherwise as a new thread that still answers the supplier's message (In-Reply-To), so
+ * the supplier's mail client keeps it together. Then the price request or order counts as sent,
+ * and the draft records who sent it, from which address.
  */
 export async function approveAndSend(orgKey: string, id: string, by: string | null, opts: { deps?: ConnectorDeps; reader?: MailReader } = {}): Promise<{ threadId: string }> {
   const d = await store.getDraft(orgKey, id);
@@ -363,19 +371,20 @@ export async function approveAndSend(orgKey: string, id: string, by: string | nu
     if (!out) throw new OrderingError("This order changed since it was drafted. Confirm it again on Send orders, then draft its email again.");
     attachment = { filename: out.name, contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data: new Uint8Array(out.data) };
   }
-  const { box, credentials, deps } = await mailbox(orgKey, opts.deps);
+  const { source, box, credentials, deps } = await mailbox(orgKey, by, opts.deps);
+  const threadId = d.threadId && (await store.threadInMailbox(orgKey, source.connectionId, d.threadId)) ? d.threadId : undefined;
   if (!(await store.claimDraft(orgKey, id, by))) throw new OrderingError("That draft is being sent already.");
   let sent: { id: string; threadId: string };
   try {
     const raw = buildRaw({ to: d.to, subject: d.subject, text: d.body, inReplyTo: d.inReplyTo ?? undefined, attachments: attachment ? [attachment] : [] });
-    sent = await box.send(credentials, toBase64Url(raw), d.threadId ?? undefined, deps);
+    sent = await box.send(credentials, toBase64Url(raw), threadId, deps);
   } catch (error) {
     const message = error instanceof ConnectorError ? error.message : "The mailbox didn't take it. Try again.";
     if (!(error instanceof ConnectorError)) console.error("Sending a draft failed", error);
     await store.finishDraft(orgKey, id, { status: "failed", error: message });
     throw new OrderingError(message);
   }
-  await store.finishDraft(orgKey, id, { status: "sent", messageId: sent.id, threadId: sent.threadId });
+  await store.finishDraft(orgKey, id, { status: "sent", messageId: sent.id, threadId: sent.threadId, connectionId: source.connectionId, from: source.address });
   if (d.rfqId) {
     const rfq = await store.getRfq(orgKey, d.rfqId);
     if (rfq && !rfq.threadId) await store.setRfqThread(orgKey, rfq.id, sent.threadId);
@@ -389,13 +398,14 @@ export async function approveAndSend(orgKey: string, id: string, by: string | nu
 
 export type ThreadView = { threadId: string; subject: string; inRound: boolean; latest: string; messages: (Omit<StoredMail, "body"> & { body: string })[] };
 export type SupplierMail = { supplierId: string; rfqId: string; name: string; vendorNo: string; emails: string[]; threads: ThreadView[] };
-export type MailView = { source: MailSource | null; drafts: (Draft & { supplier: string })[]; suppliers: SupplierMail[]; lines: RfqLine[]; codes: Record<string, string> };
+export type MailView = { source: MailSource | null; drafts: (Draft & { supplier: string; sentBy: string })[]; suppliers: SupplierMail[]; lines: RfqLine[]; codes: Record<string, string> };
 
-export async function mailView(orgKey: string, round: Round): Promise<MailView> {
-  const source = await mailSource(orgKey);
+/** The round's drafts (shared by the team) and this user's own threads with its suppliers (D-115). */
+export async function mailView(orgKey: string, round: Round, userId: string | null): Promise<MailView> {
+  const source = await mailSource(orgKey, userId);
   if (!round.rfq) return { source, drafts: [], suppliers: [], lines: [], codes: {} };
   const [rfqs, drafts] = await Promise.all([store.listRfqs(orgKey, round.id), store.listDrafts(orgKey, round.id)]);
-  const mail = await store.mailFor(orgKey, rfqs.map((r) => r.supplierId));
+  const mail = source ? await store.mailFor(orgKey, rfqs.map((r) => r.supplierId), 300, source.connectionId) : [];
   const suppliers = rfqs.map((r) => {
     const mine = mail.filter((m) => m.supplierId === r.supplierId);
     const byThread = new Map<string, StoredMail[]>();
@@ -410,9 +420,13 @@ export async function mailView(orgKey: string, round: Round): Promise<MailView> 
     return { supplierId: r.supplierId, rfqId: r.id, name: r.name, vendorNo: r.vendorNo, emails: r.emails, threads };
   });
   const name = new Map(rfqs.map((r) => [r.supplierId, r.name]));
+  const senders = new Map<string, string>();
+  for (const uid of new Set(drafts.map((d) => d.approvedBy).filter((x): x is string => Boolean(x)))) senders.set(uid, (await getUser(uid))?.name || "a teammate");
   return {
     source,
-    drafts: drafts.filter((d) => d.status !== "discarded").map((d) => ({ ...d, supplier: name.get(d.supplierId) ?? "" })),
+    drafts: drafts
+      .filter((d) => d.status !== "discarded")
+      .map((d) => ({ ...d, supplier: name.get(d.supplierId) ?? "", sentBy: d.approvedBy ? (d.approvedBy === userId ? "you" : (senders.get(d.approvedBy) ?? "a teammate")) : "" })),
     suppliers,
     lines: round.rfq.lines,
     codes: Object.fromEntries(rfqs.map((r) => [r.id, r.code])),
