@@ -23,7 +23,7 @@ async function post(url: string, body?: unknown): Promise<{ pull?: Pull; error?:
 export function PullOpenPos(props: {
   sources: OpenPoSourceOption[];
   defaultConnectionId?: string;
-  location: "run" | "three_way_match";
+  location: "run" | "three_way_match" | "supplier_ordering";
   /** Called once the pull has finished; may do more work (e.g. fill a slot) before the button frees up. */
   onDone: (done: PullDone) => Promise<void> | void;
   onError: (message: string | undefined) => void;

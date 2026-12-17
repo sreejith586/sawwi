@@ -381,7 +381,7 @@ Any of these also enables the emailed reminders that D-26 deferred.
 
 **Sandbox and production (D-104).** `connections.environment` is `sandbox` or `production`, detected on connect (`environment.ts`) and editable; `workspace_modes.mode` is the workspace's mode (migration 13). `store.activeConnections()` is what every picker lists (import sources, open-PO sources, push targets); `openConnection` and `pullIntoRun` refuse the other mode with `ModeMismatchError`. The layout shows `EnvironmentBadge` in the top bar and `EnvironmentBanner` in Sandbox mode; the switch is `ModeSwitch` in Settings → Connections.
 
-## 10. Automation (Phase 9, D-60–D-101)
+## 10. Automation (Phase 9, D-60–D-110)
 
 Reconciliation checks work after it's done; Automation does the work: a document in, a reviewed ERP entry out. The section sits beside Reconciliation in the sidebar (Reconcile / Automate groups). `/automation` lists the use cases from `src/lib/automation/use-cases.ts`: the live one, then the backlog ranked by value and marked "Coming soon" (D-60).
 
@@ -456,6 +456,20 @@ Reconciliation checks work after it's done; Automation does the work: a document
 5. **Tables** (migration 8): `cod_remittances` (unique per workspace, courier and batch) and `cod_settings`. The ERP cache key is `<connection>#cod`.
 6. **Demo:** the store company's November COD invoices, customers, CODRCPT batch and bank, clearing and fee accounts. Samples are in `samples.ts`.
 
+**Supplier ordering** (`src/lib/automation/supplier-ordering/`, `/automation/supplier-ordering`, D-109, D-110; Phase 1 = step 1 of 4):
+
+1. **Demand** (`demand.ts`, pure): the day's sleeping-orders export (Excel or CSV, `POST /api/automation/supplier-ordering/demand`, ≤ 4 MB). Columns found by name; raw lines merged per item × location; stock on hand kept once per line, not summed. The demo loads `samples.ts` instead (`loadSampleDemandAction`).
+2. **Supply** (`service.ts`):
+   - the newest finished "Pull open POs" from a connection still present (D-103), whose lines now carry a location code (BC reads `locations` once per pull);
+   - the purchase invoices Sawwi has read: item lines with no GRN and no PO link, not failed (`invoiceSupply`);
+   - the purchase invoice target's item list for matching codes (`masterData`, D-62).
+3. **Netting** (`netting.ts`, pure, browser-safe): codes → item no. or GTIN; location text → code via Settings names; unreceived invoices set against the same vendor's open PO lines for the item first; cut-off by order and invoice date; default location for supply without one; `to order = needed − in stock − invoiced − open PO − ordered today`. Each line keeps the PO and invoice lines behind it.
+4. **Rounds** (`store.ts`, migration 14): `ordering_rounds` holds the merged demand and the netting result as JSON, one per workspace per day in Phase 1 (a new file replaces it). `ordering_settings` holds the cut-off, stock on/off, default location and location names; saving them re-nets the open round.
+5. **Out:** `GET /api/automation/supplier-ordering/export?round=…&step=needs` → `Needs_<date>[_R<n>].xlsx` (`excel.ts`, `workbook()`); names from `files.ts`, which also builds the supplier-coded names of later steps.
+6. **Page** (`workspace.tsx`): four-step header (2–4 "Coming next"), sources (file, open POs with the shared `PullOpenPos`, invoices), settings, tiles, filters, search, the item table with a coverage bar and a per-line breakdown, the Excel button. Viewers see and download; edits need edit rights; starting a round goes through `runBlocker()`.
+
+**Tests:** `supplier-ordering.test.ts`: the file reader, the netting rule (invoice counted once, cut-off, locations, stock switch, item and location matching), file names, BC lines with locations, and the demo flow end to end (pull, sample, numbers, settings re-net, Excel sheets, replace, workspace scoping, wipe).
+
 ## 11. Chat agent (D-96)
 
 "Ask Sawwi" outside a reconciliation is an agent over the workspace's purchase invoices, where AI is on (otherwise the fixed questions of D-35).
@@ -498,7 +512,7 @@ Every event also carries GA4's page fields (route only). Counts are numbers of i
 | `connector_connect` | `provider` (connector id, e.g. shopify; `oauth` for a "Connect with …" sign-in) | A connection is tested and saved, or a sign-in comes back connected |
 | `connector_connect_failed` | `provider` | Adding a connection fails |
 | `connector_disconnect` | `provider` | A connection is removed |
-| `connector_import` | `outcome`: ok, failed; `kind`: report, open_pos; `location`: run, three_way_match; `lines` (count) | "Import from a connection" on a run, or "Pull open POs" (D-103) |
+| `connector_import` | `outcome`: ok, failed; `kind`: report, open_pos; `location`: run, three_way_match, supplier_ordering; `lines` (count) | "Import from a connection" on a run, or "Pull open POs" (D-103, D-110) |
 | `reconciliation_start` | `template_kind`: catalogue, custom, generic; `template` (catalogue id only) | A run is started (server, flash) |
 | `reconciliation_upload` | `file_count`; `file_type`: pdf, csv, excel, mixed; `outcome` | Files uploaded to a run slot |
 | `reconciliation_run` | `outcome`: ok, failed; `rerun` (bool) | "Run reconciliation" / "Run again" |

@@ -91,7 +91,7 @@ export async function release(orgKey: string, id: string) {
 }
 
 // org_key on every line too, so a workspace wipe (and the demo's nightly reset) removes them.
-const COLUMNS = "pull_id, org_key, seq, order_number, order_date, vendor_number, vendor_name, expected_date, item_number, description, quantity, received, invoiced, unit_price, line_amount, currency, status";
+const COLUMNS = "pull_id, org_key, seq, order_number, order_date, vendor_number, vendor_name, expected_date, item_number, description, quantity, received, invoiced, unit_price, line_amount, currency, status, location";
 const INSERT_BATCH = 500;
 
 /** Saves one page and the cursor to the next, together. Without a next page the pull is finished. */
@@ -101,9 +101,9 @@ export async function savePage(orgKey: string, pull: OpenPoPull, lines: OpenPoLi
       const batch = lines.slice(i, i + INSERT_BATCH);
       const params: Params = [];
       batch.forEach((l, j) => {
-        params.push(pull.id, orgKey, pull.lines + i + j, l.orderNumber, l.orderDate, l.vendorNumber, l.vendorName, l.expectedDate, l.itemNumber, l.description, l.quantity, l.received, l.invoiced, l.unitPrice, l.lineAmount, l.currency, l.status);
+        params.push(pull.id, orgKey, pull.lines + i + j, l.orderNumber, l.orderDate, l.vendorNumber, l.vendorName, l.expectedDate, l.itemNumber, l.description, l.quantity, l.received, l.invoiced, l.unitPrice, l.lineAmount, l.currency, l.status, l.location ?? "");
       });
-      const row = `(${Array(17).fill("?").join(", ")})`;
+      const row = `(${Array(18).fill("?").join(", ")})`;
       await db.run(`INSERT INTO open_po_lines (${COLUMNS}) VALUES ${batch.map(() => row).join(", ")}`, ...params);
     }
     const t = now();
@@ -169,6 +169,7 @@ const toLine = (r: Row): OpenPoLine => ({
   lineAmount: Number(r.line_amount),
   currency: String(r.currency),
   status: String(r.status),
+  location: r.location === null || r.location === undefined ? "" : String(r.location),
 });
 
 /** One page of a pull's lines, oldest order first, with how many match in all. */
