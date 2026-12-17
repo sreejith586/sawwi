@@ -122,12 +122,12 @@ Typing a price by hand is always possible. Each quote keeps its source file.
 
 ## 4. The screens
 
-Four steps, named in plain words, with one main button at the bottom of each (the prototype shows them):
+Four steps, named in plain words, each with a one-line status under its name and one main button at the bottom. The main numbers are bold; supporting detail stays on screen in smaller, grey text (the prototype shows them):
 
-1. **What to order:** three tiles (needed, already covered, to order today) and one row per item × location: **Needed · Already covered · To order · Priced · Ordered**, plus a status (covered, ordering, part, no price). Clicking "Already covered" opens the breakdown for that line: a bar and the numbers for in the warehouse, invoiced by suppliers (on the way) and on earlier orders not invoiced yet. The breakdown stays hidden until asked for. Main button: **Ask suppliers for prices**.
-2. **Ask for prices:** what was sent and when, one row per supplier (replied at, items priced, status), and a drop zone for replies. Main button: **Compare prices**.
-3. **Pick suppliers:** one row per line to order, one column per supplier with its price; the cheapest is picked, a click switches, and a short note explains splits, ties, minimum quantities, expired prices and lines nobody priced. Main button: **Confirm N units**.
-4. **Send orders:** one card per supplier × location (lines, value, its order sheet), what is carried to tomorrow, and a preview of the Business Central file. Main button: **Download for Business Central (.xlsx)**.
+1. **What to order:** five tiles (needed, already coming, to order today, ordered today, still short) and one row per item × location: **Needed** · in stock · invoiced, on the way · open PO · **To order** · priced · **Ordered today**, with a slim coverage bar (full width = needed) and a status. Under the item name: location, item no. and barcode. Filters: all, ordering today, covered, no price. The netting rule is spelled out under the table. Main button: **Ask suppliers for prices**.
+2. **Ask for prices:** what was sent (lines, units, suppliers, time), one row per supplier with its vendor no., email and **price-request file name**, sent, reply (sheet, email or PDF), lines priced, how it was read (sheet columns or AI), status; a drop zone for replies and a short "worth knowing" list (part quantities, foreign currency, minimums, expired prices). Main button: **Compare prices**.
+3. **Pick suppliers:** one row per line to order, one column per supplier with its price; the winner is marked ✓ with the quantity ordered, the cheapest valid price is labelled "lowest", and quantity available, minimums, expiry and currency show under each price. Each row says who it's ordered from and flags tie, split, short, MOQ or expired. Totals per supplier and for the day underneath. Main button: **Confirm N units**.
+4. **Send orders:** one card per supplier × location (vendor no., Sawwi PO ref, lines with prices, value, units, and its **order-sheet file name**), the day's totals and what's carried to tomorrow, and a preview of the Business Central file with its BC columns. Main button: **Download for Business Central (.xlsx)**.
 
 Search, location filter and table download come with the real build; the prototype leaves them out.
 
