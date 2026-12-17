@@ -1,5 +1,5 @@
 // Supplier ordering, step 1 (D-110): the day's demand file → one line per item and location.
-// The file is the "sleeping orders" export (Remex, Infor or any ERP): raw lines, the same item
+// The file is the "sleeping orders" export (Aramex, Infor or any ERP): raw lines, the same item
 // several times. Columns are found by name, like COD reports (D-74), so it reads without set-up.
 // Pure functions; browser-safe.
 

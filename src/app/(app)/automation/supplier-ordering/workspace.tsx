@@ -223,7 +223,7 @@ export function OrderingWorkspace(props: {
                 </>
               )}
               <span className="text-xs text-muted">
-                {props.salesSources.length ? "Sales orders not yet shipped, or an Excel/CSV export (Remex, Infor). " : "Excel or CSV. "}A new pull or file today replaces this one.
+                {props.salesSources.length ? "Sales orders not yet shipped, or an Excel/CSV export (Aramex, Infor). " : "Excel or CSV. "}A new pull or file today replaces this one.
               </span>
             </div>
           )}
