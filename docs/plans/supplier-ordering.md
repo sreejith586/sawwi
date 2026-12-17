@@ -140,7 +140,7 @@ Four steps, named in plain words, each with a one-line status under its name and
 | 4 Send orders | all confirmations in one workbook, and each supplier's order sheet | `Orders_<date>.xlsx`, `PO_<date>_<vendor>-<short>_<location>.xlsx` |
 | 4 Send orders | the Business Central PO workbook | `BC-PO_<date>.xlsx` |
 
-A second round the same day adds `_R2` after the date, as in File names. Downloads are logged like the other Automation exports.
+A second round the same day adds `_R2` after the date, as in File names. Downloads send the same analytics event as the other Automation exports (D-97).
 
 Search and location filter come with the real build; the prototype leaves them out.
 
