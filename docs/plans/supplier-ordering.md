@@ -8,7 +8,7 @@ Sources: the user's description and the 17 Dec 2026 call with Maha (Granola, "Or
 
 Every day the purchasing team:
 
-1. pulls "sleeping" (unfulfilled) customer orders from Infor and Remex, split by warehouse: **Riyadh** and **Jeddah**;
+1. pulls "sleeping" (unfulfilled) customer orders from Infor and Aramex, split by warehouse: **Riyadh** and **Jeddah**. (The meeting transcript heard "Remex"/"RMX"; the user corrected it to **Aramex**.)
 2. fills in missing item names, classifications and prices from the ERP (a QuickSight sync);
 3. merges the raw lines into a summary: one line per item per location;
 4. checks stock in the warehouse and, **by hand**, what is already on the way from earlier days' POs;
@@ -47,9 +47,10 @@ One **round** per workspace per day (a second round the same day is allowed: "to
 
 ### 3.1 Demand in
 
-- **Phase 1:** upload the sleeping-orders export (Remex/Infor raw Excel), as many files as they have. Columns are mapped once with the existing mapping step (cache → heuristics → chips) and remembered. Lines are merged per item × location; the item is resolved to a BC item number (item no. → GTIN → item references; never fuzzy, as D-62).
+- **Phase 1:** upload the sleeping-orders export (Aramex/Infor raw Excel), as many files as they have. Columns are mapped once with the existing mapping step (cache → heuristics → chips) and remembered. Lines are merged per item × location; the item is resolved to a BC item number (item no. → GTIN → item references; never fuzzy, as D-62).
 - Unresolved items are listed at the top ("12 lines not matched to a BC item") with a picker, like invoice lines (D-105).
-- **Later:** read demand straight from BC (sales order lines not shipped, or a custom API page) or Infor, if Azad can expose it.
+- **Built (D-111):** "Pull open sales orders" reads Business Central's sales order lines not yet shipped (outstanding = quantity − shipped) per item and the line's location, read-only, in the workspace's mode. It gives the same item × location demand as a file, and the upload stays as the fallback for Aramex/Infor. Still open: which orders count as sleeping (status, minimum age, reserved or picked lines); whether BC stock should come off; how BC locations map to Riyadh and Jeddah.
+- **Later:** Infor, if Azad can expose it.
 
 ### 3.2 Net need (the netting rule)
 
@@ -198,7 +199,7 @@ Later: demand straight from BC/Infor, supplier portal page, price history and "p
 
 ## 9. Open questions
 
-1. **Demand source:** is the Remex/Infor sleeping-orders export the right input for Phase 1, or can BC give us the same lines (sales order lines not shipped)?
+1. **Demand source:** is the Aramex/Infor sleeping-orders export the right input for Phase 1, or can BC give us the same lines (sales order lines not shipped)?
 2. **Stock:** subtract BC stock on hand from the need, or are sleeping orders already net of stock? Per location?
 3. **Open-PO cutoff:** 10 or 30 days (warehouse team)?
 4. **Item code sent to suppliers:** main SKU, international barcode or both (Khalid)? Do the client's items keep barcodes in GTIN or Item References?
@@ -210,3 +211,4 @@ Later: demand straight from BC/Infor, supplier portal page, price history and "p
 10. **Emails:** send from Sawwi (sawwi@sawwiapp.ai with their reply-to), or keep sending from their own mailbox and only upload replies?
 11. **Backorders:** when a supplier delivers less than confirmed, should the gap come back automatically (it will, via netting, once the invoice and GRN are in), or does the team want a separate BO list like today's?
 12. **Where it runs:** the call proposed building it in Maha's own GitHub/Vercel setup. Is this a Sawwi feature (this plan) or prompts for an in-house build, or both?
+13. **Aramex's role:** if Aramex is the courier or 3PL running the Riyadh and Jeddah warehouses, the sleeping-orders export may be Aramex fulfilment's unfulfilled-orders report (perhaps from the Infor WMS Aramex runs) rather than an ERP export. Which report is it, which columns does it have (our SKU or Aramex's, a warehouse or site code), and can Sawwi read it from Aramex directly later? This doesn't change Phase 1: the upload reads columns by name, so either export works once its item and location columns are known.

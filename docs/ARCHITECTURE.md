@@ -459,6 +459,7 @@ Reconciliation checks work after it's done; Automation does the work: a document
 **Supplier ordering** (`src/lib/automation/supplier-ordering/`, `/automation/supplier-ordering`, D-109, D-110; Phase 1 = step 1 of 4):
 
 1. **Demand** (`demand.ts`, pure): the day's sleeping-orders export (Excel or CSV, `POST /api/automation/supplier-ordering/demand`, ≤ 4 MB). Columns found by name; raw lines merged per item × location; stock on hand kept once per line, not summed. The demo loads `samples.ts` instead (`loadSampleDemandAction`).
+   **Or from Business Central** (D-111, `sales-orders.ts`): "Pull open sales orders" (`pullSalesOrdersAction` → `service.pullSalesOrders`) reads `Connector.openSalesOrders` (BC: `salesOrders?$expand=salesOrderLines`, location codes from `locations`) in one request, in the workspace's mode. `demandFromSalesOrders` turns lines with quantity − shipped > 0 into the same `ParsedDemand`, marked `source: erp`, leaving out orders younger than `salesMinAgeDays`.
 2. **Supply** (`service.ts`):
    - the newest finished "Pull open POs" from a connection still present (D-103), whose lines now carry a location code (BC reads `locations` once per pull);
    - the purchase invoices Sawwi has read: item lines with no GRN and no PO link, not failed (`invoiceSupply`);

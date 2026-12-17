@@ -84,6 +84,8 @@ export type Connector<C extends Record<string, string> = Record<string, string>>
   customerPayments?: CustomerPaymentWriter<C>;
   /** Reading every open purchase order line, page by page, for "Pull open POs" (D-103). */
   openPurchaseOrders?: OpenPurchaseOrderReader<C>;
+  /** Sales order lines not yet shipped (D-111): the demand for supplier ordering. */
+  openSalesOrders?: OpenSalesOrderReader<C>;
 };
 
 // ─── Open purchase orders (D-103) ────────────────────────────────────────────
@@ -115,6 +117,27 @@ export type OpenPoLine = {
  */
 export type OpenPurchaseOrderReader<C> = {
   pages(credentials: C, cursor: string | undefined, deps: ConnectorDeps): AsyncGenerator<{ lines: OpenPoLine[]; next?: string }>;
+};
+
+/** A sales order line with something still to ship (D-111). */
+export type OpenSoLine = {
+  orderNumber: string;
+  orderDate: string;
+  customerName: string;
+  /** The order's status as the ERP gives it (Business Central API: Draft, In Review, Open). */
+  status: string;
+  itemNumber: string;
+  description: string;
+  quantity: number;
+  shipped: number;
+  /** Warehouse location code, "" when the line has none. */
+  location: string;
+  shipmentDate: string;
+};
+
+/** Reads open sales order lines in pages, like open purchase orders (D-103). */
+export type OpenSalesOrderReader<C> = {
+  pages(credentials: C, cursor: string | undefined, deps: ConnectorDeps): AsyncGenerator<{ lines: OpenSoLine[]; next?: string }>;
 };
 
 // ─── Writes (D-64) ───────────────────────────────────────────────────────────

@@ -2,16 +2,19 @@ import { randomBytes } from "node:crypto";
 import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/lib/db";
-import { bcOpenPurchaseOrders, businessCentral } from "@/lib/connectors/business-central";
+import { bcOpenPurchaseOrders, bcOpenSalesOrders, businessCentral } from "@/lib/connectors/business-central";
 import { demoConnectionId } from "@/lib/connectors/mock";
 import { DEMO_BC_CREDENTIALS, mockBusinessCentral } from "@/lib/connectors/mock/business-central";
 import { startPull, stepPull } from "@/lib/connectors/open-pos";
-import type { OpenPoLine } from "@/lib/connectors/types";
+import { addConnection } from "@/lib/connectors/service";
+import * as connStore from "@/lib/connectors/store";
+import type { OpenPoLine, OpenSoLine } from "@/lib/connectors/types";
 import { DEMO_ORG_KEY } from "@/lib/demo/demo";
 import { wipeOrgData } from "@/lib/demo/store";
 import { DemandParseError, parseDemand } from "./demand";
 import { fileName, shortName } from "./files";
 import { locationCode, net, resolveItem, totals, type NettingSettings, type SupplyInvoice, type SupplyPo } from "./netting";
+import { demandFromSalesOrders, salesOrderSources } from "./sales-orders";
 import * as service from "./service";
 import * as store from "./store";
 
@@ -22,7 +25,7 @@ beforeAll(() => {
   process.env.SAWWI_CONNECTOR_KEY = randomBytes(32).toString("base64");
 });
 
-const SETTINGS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", locations: [{ code: "RUH", names: ["Riyadh"] }, { code: "JED", names: ["Jeddah"] }] };
+const SETTINGS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", salesMinAgeDays: 0, locations: [{ code: "RUH", names: ["Riyadh"] }, { code: "JED", names: ["Jeddah"] }] };
 const po = (p: Partial<SupplyPo>): SupplyPo => ({ orderNumber: "PO-1", orderDate: "2026-12-10", vendorNumber: "V1", vendorName: "Vendor One", itemNumber: "A", description: "", quantity: 10, received: 0, invoiced: 0, location: "RUH", ...p });
 const inv = (i: Partial<SupplyInvoice>): SupplyInvoice => ({ invoiceId: "c1", invoiceNumber: "INV-1", supplierName: "Vendor One", vendorNo: "V1", invoiceDate: "2026-12-15", itemNo: "A", description: "", qty: 4, ...i });
 const demand = (code: string, location: string, qty: number, onHand: number | null = null) => ({ code, description: "", location, qty, onHand, rows: 1 });
@@ -197,5 +200,55 @@ describe("the demo flow", () => {
     expect(service.roundDate("2026-12-18", now)).toBe("2026-12-18");
     expect(service.roundDate("2026-12-25", now)).toBe("2026-12-17");
     expect(service.roundDate("nonsense", now)).toBe("2026-12-17");
+  });
+});
+
+describe("demand from Business Central's open sales orders (D-111)", () => {
+  const bcDeps = () => ({ fetch: mockBusinessCentral({ pageSize: 1 }), sleep: async () => {} });
+
+  it("reads item lines with something left to ship, with their location", async () => {
+    const creds = businessCentral.parseCredentials({ ...DEMO_BC_CREDENTIALS });
+    const lines: OpenSoLine[] = [];
+    for await (const p of bcOpenSalesOrders.pages(creds, undefined, bcDeps())) lines.push(...p.lines);
+    expect(lines.map((l) => [l.orderNumber, l.itemNumber, l.quantity - l.shipped, l.location])).toEqual([
+      ["SO-1041", "LED-40", 20, "RUH"],
+      ["SO-1043", "CBL-25", 30, "JED"],
+    ]);
+  });
+
+  it("outstanding = quantity − shipped, merged per item and location; orders newer than the minimum age wait", () => {
+    const so = (o: Partial<OpenSoLine>): OpenSoLine => ({ orderNumber: "SO-1", orderDate: "2026-12-10", customerName: "C", status: "Open", itemNumber: "A", description: "Widget", quantity: 10, shipped: 4, location: "RUH", shipmentDate: "", ...o });
+    const d = demandFromSalesOrders(
+      [so({}), so({ orderNumber: "SO-2", quantity: 5, shipped: 0 }), so({ orderNumber: "SO-3", location: "JED", quantity: 3, shipped: 3 }), so({ orderNumber: "SO-4", orderDate: "2026-12-17", quantity: 9, shipped: 0 })],
+      { asOf: "2026-12-17", minAgeDays: 2 },
+      { connectionId: "c", label: "Business Central: Test" },
+    );
+    expect(d.lines).toEqual([{ code: "A", description: "Widget", location: "RUH", qty: 11, onHand: null, rows: 2 }]);
+    expect(d.source).toMatchObject({ kind: "erp", orders: 2, lines: 4, tooNew: 1, minAgeDays: 2 });
+  });
+
+  it("the demo: pulled from the mock Business Central into the day's round, which it replaces like a file", async () => {
+    await wipeOrgData(DEMO_ORG_KEY);
+    expect((await salesOrderSources(DEMO_ORG_KEY)).map((s) => s.connectionId)).toEqual([demoConnectionId("business-central")]);
+    const fromFile = await service.captureSample(DEMO_ORG_KEY, null, "2026-12-17");
+    const round = await service.pullSalesOrders(DEMO_ORG_KEY, null, demoConnectionId("business-central"), "2026-12-17");
+    expect(round.id).toBe(fromFile.id);
+    expect(round.demand.source).toMatchObject({ orders: 2, lines: 2 });
+    expect(round.result.lines.map((l) => [l.itemNo, l.location, l.needed, l.toOrder, l.matchedBy])).toEqual([
+      ["CBL-25", "JED", 30, 30, "item"],
+      ["LED-40", "RUH", 20, 20, "item"],
+    ]);
+    await wipeOrgData(DEMO_ORG_KEY);
+  });
+
+  it("keeps to the workspace's Sandbox or Production mode (D-104)", async () => {
+    const org = "so-mode-org";
+    const conn = await addConnection(org, "business-central", { ...DEMO_BC_CREDENTIALS }, null, bcDeps());
+    await connStore.setWorkspaceMode(org, conn.environment, null);
+    const round = await service.pullSalesOrders(org, null, conn.id, "2026-12-17", bcDeps());
+    expect(round.result.lines).toHaveLength(2);
+    await connStore.setWorkspaceMode(org, conn.environment === "sandbox" ? "production" : "sandbox", null);
+    expect(await salesOrderSources(org)).toEqual([]);
+    await expect(service.pullSalesOrders(org, null, conn.id, "2026-12-17", bcDeps())).rejects.toThrow(/can't list open sales orders/);
   });
 });

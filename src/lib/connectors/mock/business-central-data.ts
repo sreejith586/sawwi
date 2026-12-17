@@ -64,7 +64,7 @@ function salesInvoice(number: string, date: string, customer: string, order: str
 }
 
 function salesOrder(number: string, date: string, customer: string, po: string, ls: L[]): Doc {
-  const lines = ls.map((l, i) => ({ ...salesLine(l, i), shippedQuantity: l.shipped ?? 0, invoicedQuantity: l.invoiced ?? 0, shipmentDate: date }));
+  const lines = ls.map((l, i) => ({ ...salesLine(l, i), shippedQuantity: l.shipped ?? 0, invoicedQuantity: l.invoiced ?? 0, shipmentDate: date, locationId: locationId(l.loc) }));
   return { id: guid("3333"), number, externalDocumentNumber: po, orderDate: date, postingDate: date, customerNumber: customer, customerName: CUSTOMERS[customer], currencyCode: "", ...totals(lines), fullyShipped: false, status: "Open", salesOrderLines: lines };
 }
 
@@ -105,11 +105,11 @@ function purchaseInvoice(number: string, vendorInvoice: string, date: string, ve
 export const DEMO_DATA: Record<string, Doc[]> = {
   salesOrders: [
     salesOrder("SO-1041", "2026-10-02", "C0001", "AWH-PO-5521", [
-      { item: "FAN-1200", qty: 20, price: 250, shipped: 20, invoiced: 20 },
-      { item: "LED-40", qty: 100, price: 40, shipped: 80, invoiced: 80 },
+      { item: "FAN-1200", qty: 20, price: 250, shipped: 20, invoiced: 20, loc: "RUH" },
+      { item: "LED-40", qty: 100, price: 40, shipped: 80, invoiced: 80, loc: "RUH" },
     ]),
     salesOrder("SO-1042", "2026-10-05", "C0002", "MFM-7781", [{ item: "AC-18K", qty: 5, price: 1800, shipped: 5, invoiced: 4 }]),
-    salesOrder("SO-1043", "2026-10-22", "C0003", "DRC-0193", [{ item: "CBL-25", qty: 30, price: 95 }]),
+    salesOrder("SO-1043", "2026-10-22", "C0003", "DRC-0193", [{ item: "CBL-25", qty: 30, price: 95, loc: "JED" }]),
     salesOrder("SO-1044", "2026-10-17", "C0001", "AWH-PO-5560", [{ item: "LED-40", qty: 50, price: 38, shipped: 50, invoiced: 50 }]),
   ],
   salesShipments: [

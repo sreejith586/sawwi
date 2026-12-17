@@ -49,6 +49,8 @@ export type NettingSettings = {
   /** Where supply with no location counts; "" = only when the demand has a single location. */
   defaultLocation: string;
   locations: LocationAlias[];
+  /** Open sales orders younger than this many days aren't counted as sleeping yet (D-111). 0 = all. */
+  salesMinAgeDays: number;
 };
 
 export type PoSource = { orderNumber: string; orderDate: string; vendorName: string; toReceive: number; invoiced: number; openPo: number };
@@ -128,7 +130,8 @@ export function net(input: { asOf: string; demand: DemandLine[]; items: ItemRef[
   const lines = new Map<string, NeedLine>();
   for (const d of input.demand) {
     const item = resolveItem(d.code, input.items);
-    const location = locationCode(d.location, settings.locations);
+    // A demand line with no location (a sales order line without one) counts at the default location.
+    const location = locationCode(d.location, settings.locations) || settings.defaultLocation;
     const key = keyOf(item.itemNo, location);
     const prev = lines.get(key);
     if (prev) {
