@@ -1,5 +1,5 @@
 import { num, str } from "./format";
-import { ConnectorError, type Connector, type ConnectorDeps, type ErpDocumentRef, type ErpMasterData, type CustomerPaymentWriter, type ErpInvoiceRef, type ErpPurchaseInvoice, type JournalWriter, type OpenPoLine, type OpenPurchaseOrderReader, type PullWindow, type PurchaseInvoiceWriter } from "./types";
+import { ConnectorError, type Connector, type ConnectorDeps, type ErpDocumentRef, type ErpMasterData, type CustomerPaymentWriter, type ErpInvoiceRef, type ErpPurchaseInvoice, type JournalWriter, type OpenPoLine, type OpenPurchaseOrderReader, type OpenSalesOrderReader, type OpenSoLine, type PullWindow, type PurchaseInvoiceWriter } from "./types";
 
 // Microsoft Dynamics 365 Business Central (online), standard API v2.0 (D-29).
 //
@@ -644,12 +644,7 @@ export const bcOpenPurchaseOrders: OpenPurchaseOrderReader<BusinessCentralCreden
     } else {
       const { root, lcy } = await companyContext(s);
       // Location codes for the lines' locationId (D-110). A company without locations, or an app that can't read them, gives none.
-      const locations: Record<string, string> = {};
-      try {
-        for (const l of await collect(s, `${root}/locations`)) if (str(l.id)) locations[str(l.id)] = str(l.code);
-      } catch {
-        // Lines keep an empty location; supplier ordering then uses the default location.
-      }
+      const locations = await locationCodes(s, root);
       state = { url: `${root}/purchaseOrders?$expand=purchaseOrderLines`, lcy, locations };
     }
     let next: string | undefined = state.url;
@@ -657,6 +652,61 @@ export const bcOpenPurchaseOrders: OpenPurchaseOrderReader<BusinessCentralCreden
       const page = await getJson(s, next, BC_OPEN_PO_PAGE);
       next = page["@odata.nextLink"];
       yield { lines: (page.value ?? []).flatMap((d) => bcOpenPoLines(d, state.lcy, state.locations)), next: next ? JSON.stringify({ url: next, lcy: state.lcy, locations: state.locations }) : undefined };
+    }
+  },
+};
+
+// ─── Open sales orders, for supplier ordering (D-111) ─────────────────────────
+
+/** Item lines with a quantity still to ship; locationId → code through the company's locations. */
+export function bcOpenSoLines(d: Doc, locations: Record<string, string> = {}): OpenSoLine[] {
+  return lines(d, "salesOrderLines")
+    .filter((l) => str(l.lineType) === "Item" && qty(l.quantity) - qty(l.shippedQuantity) > 1e-9)
+    .map((l) => ({
+      orderNumber: str(d.number),
+      orderDate: str(d.orderDate),
+      customerName: str(d.customerName),
+      status: str(d.status),
+      itemNumber: str(l.lineObjectNumber),
+      description: str(l.description),
+      quantity: qty(l.quantity),
+      shipped: qty(l.shippedQuantity),
+      location: locations[str(l.locationId)] ?? "",
+      shipmentDate: str(l.shipmentDate),
+    }));
+}
+
+type BcOpenSoCursor = { url: string; locations: Record<string, string> };
+
+async function locationCodes(s: Session, root: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  try {
+    for (const l of await collect(s, `${root}/locations`)) if (str(l.id)) out[str(l.id)] = str(l.code);
+  } catch {
+    // No locations, or an app that can't read them: lines keep an empty location.
+  }
+  return out;
+}
+
+export const bcOpenSalesOrders: OpenSalesOrderReader<BusinessCentralCredentials> = {
+  async *pages(creds, cursor, deps) {
+    const s = await openSession(creds, deps);
+    let state: BcOpenSoCursor;
+    if (cursor) {
+      try {
+        state = JSON.parse(cursor) as BcOpenSoCursor;
+      } catch {
+        throw new ConnectorError("The pull can't continue; start it again.");
+      }
+    } else {
+      const { root } = await companyContext(s);
+      state = { url: `${root}/salesOrders?$expand=salesOrderLines`, locations: await locationCodes(s, root) };
+    }
+    let next: string | undefined = state.url;
+    while (next) {
+      const page = await getJson(s, next, BC_OPEN_PO_PAGE);
+      next = page["@odata.nextLink"];
+      yield { lines: (page.value ?? []).flatMap((d) => bcOpenSoLines(d, state.locations)), next: next ? JSON.stringify({ url: next, locations: state.locations }) : undefined };
     }
   },
 };
@@ -880,4 +930,5 @@ export const businessCentral: Connector<BusinessCentralCredentials> = {
   journals: bcJournals,
   customerPayments: bcCustomerPayments,
   openPurchaseOrders: bcOpenPurchaseOrders,
+  openSalesOrders: bcOpenSalesOrders,
 };

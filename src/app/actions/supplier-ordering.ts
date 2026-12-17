@@ -32,6 +32,20 @@ export async function loadSampleDemandAction(clientDate: string): Promise<{ roun
   }
 }
 
+export async function pullSalesOrdersAction(connectionId: string, clientDate: string): Promise<{ roundId?: string } & Partial<Fail>> {
+  const blocked = await runBlocker("work");
+  if (blocked) return { error: blocked.message };
+  const session = (await getCurrentSession())!;
+  try {
+    const round = await service.pullSalesOrders(session.org.key, session.user.id, connectionId, clientDate);
+    refresh();
+    return { roundId: round.id };
+  } catch (error) {
+    if (!(error instanceof service.OrderingError || error instanceof ConnectorError)) console.error("Pull open sales orders failed", error);
+    return { error: message(error) };
+  }
+}
+
 export async function recomputeRoundAction(roundId: string): Promise<Partial<Fail>> {
   const orgKey = await canEdit();
   if (!orgKey) return { error: "Viewers can't change this." };

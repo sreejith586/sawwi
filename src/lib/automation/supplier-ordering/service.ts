@@ -8,7 +8,9 @@ import { DemandParseError, parseDemand, type ParsedDemand } from "./demand";
 import { needsWorkbook } from "./excel";
 import { fileName } from "./files";
 import { net, type ItemRef, type LocationAlias, type NettingSettings, type SupplyInvoice, type SupplyPo } from "./netting";
+import { demandFromSalesOrders, readOpenSalesOrders, salesOrderSources } from "./sales-orders";
 import { DEMO_DEMAND_FILE, demoDemandTable } from "./samples";
+import type { ConnectorDeps } from "@/lib/connectors/types";
 import * as store from "./store";
 import type { Round, RoundSources } from "./store";
 
@@ -20,12 +22,13 @@ export class OrderingError extends Error {}
 
 export const MAX_DEMAND_BYTES = 4 * 1024 * 1024;
 
-const DEFAULTS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", locations: [] };
+const DEFAULTS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", locations: [], salesMinAgeDays: 0 };
 // The demo's books are from October 2026, so its cut-off reaches back far enough to count them.
 const DEMO_DEFAULTS: NettingSettings = {
   cutoffDays: 120,
   countStock: true,
   defaultLocation: "",
+  salesMinAgeDays: 0,
   locations: [
     { code: "RUH", names: ["Riyadh", "Riyadh warehouse"] },
     { code: "JED", names: ["Jeddah", "Jeddah warehouse"] },
@@ -38,10 +41,11 @@ export async function getSettings(orgKey: string): Promise<NettingSettings> {
   return { ...(isDemoOrg(orgKey) ? DEMO_DEFAULTS : DEFAULTS), ...saved };
 }
 
-export type SettingsInput = { cutoffDays?: unknown; countStock?: unknown; defaultLocation?: unknown; locations?: unknown };
+export type SettingsInput = { cutoffDays?: unknown; countStock?: unknown; defaultLocation?: unknown; locations?: unknown; salesMinAgeDays?: unknown };
 
 function cleanSettings(current: NettingSettings, input: SettingsInput): NettingSettings {
   const cutoff = Number(input.cutoffDays);
+  const minAge = Number(input.salesMinAgeDays);
   const locations: LocationAlias[] = Array.isArray(input.locations)
     ? input.locations
         .filter((l): l is { code: unknown; names: unknown } => typeof l === "object" && l !== null)
@@ -60,6 +64,7 @@ function cleanSettings(current: NettingSettings, input: SettingsInput): NettingS
     countStock: typeof input.countStock === "boolean" ? input.countStock : current.countStock,
     defaultLocation: typeof input.defaultLocation === "string" ? input.defaultLocation.trim().slice(0, 20) : current.defaultLocation,
     locations,
+    salesMinAgeDays: Number.isInteger(minAge) && minAge >= 0 && minAge <= 90 ? minAge : current.salesMinAgeDays,
   };
 }
 
@@ -166,6 +171,21 @@ export async function captureDemand(orgKey: string, userId: string | null, file:
 /** The demo's sample demand file (the demo takes no uploads). */
 export async function captureSample(orgKey: string, userId: string | null, clientDate?: unknown): Promise<Round> {
   return startRound(orgKey, userId, roundDate(clientDate), DEMO_DEMAND_FILE, parseDemand(demoDemandTable()));
+}
+
+/**
+ * The demand straight from the ERP (D-111): open sales order lines, outstanding = quantity − shipped,
+ * per item and the line's location. Read-only; a new pull the same day replaces the day's demand, like a new file.
+ */
+export async function pullSalesOrders(orgKey: string, userId: string | null, connectionId: string, clientDate?: unknown, deps?: ConnectorDeps): Promise<Round> {
+  const source = (await salesOrderSources(orgKey)).find((s) => s.connectionId === connectionId);
+  if (!source) throw new OrderingError("That connection can't list open sales orders.");
+  const date = roundDate(clientDate);
+  const settings = await getSettings(orgKey);
+  const lines = await readOpenSalesOrders(orgKey, connectionId, deps);
+  const demand = demandFromSalesOrders(lines, { asOf: date, minAgeDays: settings.salesMinAgeDays }, source);
+  if (demand.lines.length === 0) throw new OrderingError(lines.length ? "Every open sales order line is newer than the minimum age in Settings, so there's nothing to order yet." : "Business Central has no sales order lines left to ship.");
+  return startRound(orgKey, userId, date, `Business Central sales orders (${source.label.replace(/^Business Central: /, "")})`, demand);
 }
 
 /** Works a round out again with the newest open POs, invoices and settings. */
