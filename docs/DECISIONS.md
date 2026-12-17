@@ -1305,3 +1305,19 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
 - **Rejected alternatives:** the reconciliation mapping step for the demand file (a template and slots for one file with five columns); counting invoices with a suggested GRN as on the way (a receipt exists, so the goods are in); per-location stock from BC (needs item ledger entries or a custom API page); a suppliers table now (nothing uses it until price requests).
 - **Consequences:** a new Automation card and `/automation/supplier-ordering`. `OpenPoLine.location` is optional, so the QuickBooks, Xero and NetSuite readers are unchanged. The mock Business Central has two locations (RUH, JED) on its PO lines. The plan's §8 notes these differences.
 
+### D-111: Supplier ordering demand can be pulled from Business Central's open sales orders; the file upload stays as the fallback
+- **Context:** the user asked to fetch the open orders automatically through the existing Business Central connection rather than upload the Remex/Infor export. API v2.0 has `salesOrders` with `salesOrderLines` (quantity, shippedQuantity, locationId).
+- **Decision:**
+  - **Pull:** "Pull open sales orders" on step 1 reads every sales order's lines through the connector's new `openSalesOrders` reader (Business Central only). The read is paged like open POs, done in one request (≤ 45 s, ≤ 50,000 lines), read-only.
+  - **Mode:** only connections in the workspace's Sandbox or Production mode are offered (D-104), and `openConnection` refuses the others. The demo reads the mock Business Central.
+  - **Demand:** item lines with outstanding = quantity − shipped > 0 are merged per item and the line's location code (`locationId` → `locations`, as for POs). The result is the same `ParsedDemand` as a file, marked `source: erp`, so netting, the dashboard and `Needs_<date>.xlsx` are unchanged. A new pull the same day replaces the day's demand, like a new file. A demand line with no location counts at the default location.
+  - **Defaults to confirm:**
+    - every order with something left to ship counts, whatever its status (API: Draft, In Review, Open);
+    - a minimum age setting (default 0 days, up to 7) can hold back new orders;
+    - reserved or picked lines aren't excluded, because API v2.0 doesn't expose reservations or warehouse picks;
+    - BC stock isn't taken off, because the API gives an item's inventory across all locations, not per location, and a notice says so;
+    - locations are BC location codes, mapped to the names "Riyadh" and "Jeddah" through Settings → location names, as for files.
+  - The upload stays for Remex/Infor exports.
+- **Rejected alternatives:** a stepped, resumable pull like "Pull open POs" (sales order books are much smaller than PO history, and one request keeps it simple; revisit if a tenant hits the limit); subtracting BC's total inventory from each location (would under-order at one warehouse); dropping the file upload (Remex/Infor demand isn't in BC).
+- **Consequences:** `Connector.openSalesOrders` and `OpenSoLine` in `connectors/types.ts`. The shared `locationCodes` helper now serves both readers. Mock sales order lines carry RUH/JED locations, so the demo pull gives LED-40 Riyadh 20 and CBL-25 Jeddah 30. A new setting, `salesMinAgeDays`. Per-location stock or reservations would need item ledger entries or a small AL API page.
+

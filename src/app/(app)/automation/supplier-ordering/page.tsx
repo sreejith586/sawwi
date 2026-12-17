@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { getRound, latestRound, listRounds } from "@/lib/automation/supplier-ordering/store";
 import { CUTOFF_CHOICES, getSettings, invoiceSupply, latestPull } from "@/lib/automation/supplier-ordering/service";
+import { salesOrderSources } from "@/lib/automation/supplier-ordering/sales-orders";
 import { currentTarget } from "@/lib/automation/purchase-invoices/service";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
@@ -21,13 +22,14 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
   if (!session) return null;
   const orgKey = session.org.key;
   const { round: roundId } = await searchParams;
-  const [round, rounds, settings, { sources, pull }, invoices, target] = await Promise.all([
+  const [round, rounds, settings, { sources, pull }, invoices, target, salesSources] = await Promise.all([
     roundId ? getRound(orgKey, roundId) : latestRound(orgKey),
     listRounds(orgKey),
     getSettings(orgKey),
     latestPull(orgKey),
     invoiceSupply(orgKey),
     currentTarget(orgKey),
+    salesOrderSources(orgKey),
   ]);
   return (
     <OrderingWorkspace
@@ -37,6 +39,7 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
       cutoffChoices={CUTOFF_CHOICES}
       pull={pull}
       sources={sources}
+      salesSources={salesSources}
       defaultConnectionId={target?.connectionId}
       invoices={{ invoices: invoices.invoices, lines: invoices.lines.length }}
       canEdit={canRun(session.access)}
@@ -53,7 +56,7 @@ export default function SupplierOrderingPage({ searchParams }: { searchParams: P
       </Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Supplier ordering</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
-        Upload today&apos;s sleeping orders. Sawwi takes off what is already in stock, invoiced by suppliers and on open purchase orders in Business Central,
+        Pull today&apos;s open sales orders from Business Central, or upload the sleeping orders file. Sawwi takes off what is already in stock, invoiced by suppliers and on open purchase orders in Business Central,
         and shows what is left to order, item by item and location by location. Nothing is written to the ERP.
       </p>
       <Suspense fallback={<p className="mt-6 text-muted">Loading today&apos;s order…</p>}>

@@ -49,7 +49,8 @@ One **round** per workspace per day (a second round the same day is allowed: "to
 
 - **Phase 1:** upload the sleeping-orders export (Remex/Infor raw Excel), as many files as they have. Columns are mapped once with the existing mapping step (cache → heuristics → chips) and remembered. Lines are merged per item × location; the item is resolved to a BC item number (item no. → GTIN → item references; never fuzzy, as D-62).
 - Unresolved items are listed at the top ("12 lines not matched to a BC item") with a picker, like invoice lines (D-105).
-- **Later:** read demand straight from BC (sales order lines not shipped, or a custom API page) or Infor, if Azad can expose it.
+- **Built (D-111):** "Pull open sales orders" reads Business Central's sales order lines not yet shipped (outstanding = quantity − shipped) per item and the line's location, read-only, in the workspace's mode. It gives the same item × location demand as a file, and the upload stays as the fallback for Remex/Infor. Still open: which orders count as sleeping (status, minimum age, reserved or picked lines); whether BC stock should come off; how BC locations map to Riyadh and Jeddah.
+- **Later:** Infor, if Azad can expose it.
 
 ### 3.2 Net need (the netting rule)
 

@@ -16,7 +16,16 @@ export type DemandLine = {
   rows: number;
 };
 
-export type ParsedDemand = { lines: DemandLine[]; rows: number; skipped: number; columns: { item: string; qty: string; location: string | null; onHand: string | null; description: string | null } };
+/** Set when the demand was read from the ERP's open sales orders rather than a file (D-111). */
+export type ErpDemandSource = { kind: "erp"; connectionId: string; label: string; orders: number; lines: number; tooNew: number; minAgeDays: number; pulledAt: string };
+
+export type ParsedDemand = {
+  lines: DemandLine[];
+  rows: number;
+  skipped: number;
+  columns: { item: string; qty: string; location: string | null; onHand: string | null; description: string | null };
+  source?: ErpDemandSource;
+};
 
 export class DemandParseError extends Error {}
 

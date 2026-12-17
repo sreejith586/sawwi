@@ -6,7 +6,7 @@ import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import { LocalTime } from "@/components/local-time";
 import { PullOpenPos, type OpenPoSourceOption } from "@/components/connectors/pull-open-pos";
 import { buttonClass } from "@/components/ui";
-import { loadSampleDemandAction, recomputeRoundAction, updateOrderingSettingsAction } from "@/app/actions/supplier-ordering";
+import { loadSampleDemandAction, pullSalesOrdersAction, recomputeRoundAction, updateOrderingSettingsAction } from "@/app/actions/supplier-ordering";
 import { fileName } from "@/lib/automation/supplier-ordering/files";
 import { totals, type NeedLine, type NettingSettings } from "@/lib/automation/supplier-ordering/netting";
 import type { Round, RoundSummary } from "@/lib/automation/supplier-ordering/store";
@@ -59,6 +59,7 @@ export function OrderingWorkspace(props: {
   cutoffChoices: number[];
   pull: Pull;
   sources: OpenPoSourceOption[];
+  salesSources: OpenPoSourceOption[];
   defaultConnectionId?: string;
   invoices: { invoices: number; lines: number };
   canEdit: boolean;
@@ -72,6 +73,8 @@ export function OrderingWorkspace(props: {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [salesConnection, setSalesConnection] = useState(props.salesSources.find((s) => s.connectionId === props.defaultConnectionId)?.connectionId ?? props.salesSources[0]?.connectionId ?? "");
+  const [pulling, setPulling] = useState(false);
   const round = props.round;
   const lines = useMemo(() => round?.result.lines ?? [], [round]);
   const t = totals(lines);
@@ -112,6 +115,18 @@ export function OrderingWorkspace(props: {
     }
   }
 
+  async function pullSales() {
+    setError(undefined);
+    setPulling(true);
+    try {
+      const r = await pullSalesOrdersAction(salesConnection, today());
+      if (r.error) setError(r.error);
+      else if (r.roundId) router.push(`/automation/supplier-ordering?round=${r.roundId}`);
+    } finally {
+      setPulling(false);
+    }
+  }
+
   const loadSample = () =>
     startTransition(async () => {
       setError(undefined);
@@ -146,7 +161,20 @@ export function OrderingWorkspace(props: {
       <section className="grid gap-3 lg:grid-cols-3" aria-label="Sources">
         <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
           <p className="text-xs font-medium text-muted">Sleeping orders</p>
-          {round ? (
+          {round?.demand.source ? (
+            <>
+              <p className="mt-1 truncate text-sm font-medium" title={round.demandFile}>
+                Open sales orders in Business Central
+              </p>
+              <p className="text-xs text-muted">
+                {round.demand.source.orders.toLocaleString("en-US")} orders, {round.demand.source.lines.toLocaleString("en-US")} lines to ship → {round.demand.lines.length.toLocaleString("en-US")} item × location lines
+                {round.demand.source.tooNew ? ` · ${round.demand.source.tooNew} lines newer than ${round.demand.source.minAgeDays} days left out` : ""}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                {round.demand.source.label} · pulled <LocalTime iso={round.demand.source.pulledAt} />
+              </p>
+            </>
+          ) : round ? (
             <>
               <p className="mt-1 truncate text-sm font-medium" title={round.demandFile}>
                 {round.demandFile}
@@ -166,19 +194,37 @@ export function OrderingWorkspace(props: {
           )}
           {props.canEdit && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
+              {props.salesSources.length > 0 && (
+                <>
+                  {props.salesSources.length > 1 && (
+                    <select aria-label="Business Central connection" className={`${input} max-w-full`} value={salesConnection} onChange={(e) => setSalesConnection(e.target.value)}>
+                      {props.salesSources.map((s) => (
+                        <option key={s.connectionId} value={s.connectionId}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button type="button" className={buttonClass("primary")} disabled={pulling || !salesConnection} onClick={() => void pullSales()}>
+                    {pulling ? "Reading sales orders…" : round?.demand.source ? "Pull sales orders again" : "Pull open sales orders"}
+                  </button>
+                </>
+              )}
               {props.demo ? (
-                <button type="button" className={buttonClass(round ? "secondary" : "primary")} disabled={busy} onClick={loadSample}>
-                  {round ? "Load the sample again" : "Load the sample file"}
+                <button type="button" className={buttonClass("secondary")} disabled={busy} onClick={loadSample}>
+                  {round && !round.demand.source ? "Load the sample file again" : "Or load the sample file"}
                 </button>
               ) : (
                 <>
                   <input ref={fileRef} id="demand-file" type="file" accept=".xlsx,.csv,.tsv,.txt" className="sr-only" disabled={uploading} onChange={(e) => void upload(e.target.files?.[0])} />
-                  <label htmlFor="demand-file" className={`${buttonClass(round ? "secondary" : "primary")} cursor-pointer`}>
-                    {uploading ? "Reading…" : round ? "Upload a new file" : "Upload sleeping orders"}
+                  <label htmlFor="demand-file" className={`${buttonClass(props.salesSources.length ? "secondary" : "primary")} cursor-pointer`}>
+                    {uploading ? "Reading…" : props.salesSources.length ? "Or upload a file" : round ? "Upload a new file" : "Upload sleeping orders"}
                   </label>
                 </>
               )}
-              <span className="text-xs text-muted">Excel or CSV. A new file today replaces this one.</span>
+              <span className="text-xs text-muted">
+                {props.salesSources.length ? "Sales orders not yet shipped, or an Excel/CSV export (Remex, Infor). " : "Excel or CSV. "}A new pull or file today replaces this one.
+              </span>
             </div>
           )}
         </div>
@@ -388,7 +434,8 @@ function Notices({ round }: { round: Round }) {
   if (r.unlocated.openPo || r.unlocated.invoiced)
     notes.push(`${qty(r.unlocated.openPo + r.unlocated.invoiced)} units on orders or invoices have no location and aren't counted. Choose a default location in Settings.`);
   if (r.tooOld.poLines || r.tooOld.invoiceLines) notes.push(`Older than the cut-off, not counted: ${r.tooOld.poLines} open PO lines, ${r.tooOld.invoiceLines} invoice lines.`);
-  if (r.sources.settings.countStock && !round.demand.columns.onHand) notes.push("The file has no stock column, so stock isn't taken off.");
+  if (round.demand.source) notes.push("Stock on hand isn't taken off for sales orders from Business Central: its API gives stock per item, not per location.");
+  else if (r.sources.settings.countStock && !round.demand.columns.onHand) notes.push("The file has no stock column, so stock isn't taken off.");
   if (notes.length === 0) return null;
   return (
     <ul className="space-y-1 rounded-xl border border-warn/40 bg-warn-soft px-4 py-2.5 text-xs text-foreground">
@@ -433,7 +480,7 @@ function Breakdown({ l }: { l: NeedLine }) {
         )}
       </div>
       <p className="text-muted md:col-span-2">
-        {qty(l.needed)} needed from {l.demandRows} order line{l.demandRows === 1 ? "" : "s"} in the file
+        {qty(l.needed)} needed from {l.demandRows} order line{l.demandRows === 1 ? "" : "s"}
         {l.matchedBy === "gtin" ? `; code ${l.code} matched by barcode` : l.matchedBy === "none" ? `; ${l.code} isn't an item in Business Central` : ""}.
       </p>
     </div>
@@ -518,6 +565,17 @@ function Settings(props: { settings: NettingSettings; cutoffChoices: number[]; r
             ))}
           </select>
           <span className="mt-1 block text-xs text-muted">Where orders and invoices with no location count.</span>
+        </label>
+        <label className="block">
+          <span className="block text-xs font-medium">Sales orders count as sleeping after</span>
+          <select className={`${input} mt-1`} value={s.salesMinAgeDays} disabled={!props.canEdit} onChange={(e) => setS({ ...s, salesMinAgeDays: Number(e.target.value) })}>
+            {[0, 1, 2, 3, 7].map((d) => (
+              <option key={d} value={d}>
+                {d === 0 ? "Straight away" : `${d} day${d === 1 ? "" : "s"}`}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-muted">Newer open orders are left out when pulling from Business Central.</span>
         </label>
         {codes.length > 0 && (
           <div className="md:col-span-3">
