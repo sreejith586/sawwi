@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { getRound, latestRound, listRounds } from "@/lib/automation/supplier-ordering/store";
 import { CUTOFF_CHOICES, getSettings, invoiceSupply, latestPull } from "@/lib/automation/supplier-ordering/service";
 import { salesOrderSources } from "@/lib/automation/supplier-ordering/sales-orders";
+import { listSuppliers, pricingView, vendorOptions } from "@/lib/automation/supplier-ordering/pricing";
 import { currentTarget } from "@/lib/automation/purchase-invoices/service";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
@@ -13,15 +14,16 @@ import { OrderingWorkspace } from "./workspace";
 export const metadata: Metadata = { title: "Supplier ordering" };
 export const maxDuration = 60;
 
-// Supplier ordering (D-109, D-110). Phase 1: step 1, "What to order": the day's demand netted
-// against open purchase orders and supplier invoices, per item and location. Steps 2–4 follow.
+// Supplier ordering (D-109). Step 1, "What to order" (D-110, D-111): the day's demand netted against
+// open purchase orders and supplier invoices, per item and location. Step 2, "Ask for prices"
+// (D-112, ?step=prices): price requests to suppliers and their replies. Steps 3–4 follow.
 
-async function Workspace({ searchParams }: { searchParams: Promise<{ round?: string }> }) {
+async function Workspace({ searchParams }: { searchParams: Promise<{ round?: string; step?: string }> }) {
   await connection();
   const session = await getCurrentSession();
   if (!session) return null;
   const orgKey = session.org.key;
-  const { round: roundId } = await searchParams;
+  const { round: roundId, step } = await searchParams;
   const [round, rounds, settings, { sources, pull }, invoices, target, salesSources] = await Promise.all([
     roundId ? getRound(orgKey, roundId) : latestRound(orgKey),
     listRounds(orgKey),
@@ -31,6 +33,9 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
     currentTarget(orgKey),
     salesOrderSources(orgKey),
   ]);
+  const [suppliers, vendors] = await Promise.all([listSuppliers(orgKey), vendorOptions(orgKey).catch(() => [])]);
+  const onPrices = step === "prices" && round?.rfq;
+  const view = round?.rfq ? await pricingView(orgKey, round) : undefined;
   return (
     <OrderingWorkspace
       round={round ?? null}
@@ -44,11 +49,15 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
       invoices={{ invoices: invoices.invoices, lines: invoices.lines.length }}
       canEdit={canRun(session.access)}
       demo={isDemoOrg(orgKey)}
+      step={onPrices ? "prices" : "needs"}
+      suppliers={suppliers}
+      vendors={vendors}
+      pricing={view}
     />
   );
 }
 
-export default function SupplierOrderingPage({ searchParams }: { searchParams: Promise<{ round?: string }> }) {
+export default function SupplierOrderingPage({ searchParams }: { searchParams: Promise<{ round?: string; step?: string }> }) {
   return (
     <div>
       <Link href="/automation" className="text-sm text-muted hover:text-foreground">
@@ -57,7 +66,7 @@ export default function SupplierOrderingPage({ searchParams }: { searchParams: P
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Supplier ordering</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
         Pull today&apos;s open sales orders from Business Central, or upload the sleeping orders file. Sawwi takes off what is already in stock, invoiced by suppliers and on open purchase orders in Business Central,
-        and shows what is left to order, item by item and location by location. Nothing is written to the ERP.
+        and shows what is left to order, item by item and location by location. Then ask your suppliers for prices on it. Nothing is written to the ERP.
       </p>
       <Suspense fallback={<p className="mt-6 text-muted">Loading today&apos;s order…</p>}>
         <Workspace searchParams={searchParams} />

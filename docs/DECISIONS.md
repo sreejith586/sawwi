@@ -1322,3 +1322,38 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
 - **Correction:** the system the meeting transcript heard as "Remex" is **Aramex** (the user's correction). D-109 to D-111, the plan, PROGRESS and the code now say Aramex. Whether the sleeping-orders export is Aramex fulfilment's unfulfilled-orders report is an open question (plan §9, Q13).
 - **Consequences:** `Connector.openSalesOrders` and `OpenSoLine` in `connectors/types.ts`. The shared `locationCodes` helper now serves both readers. Mock sales order lines carry RUH/JED locations, so the demo pull gives LED-40 Riyadh 20 and CBL-25 Jeddah 30. A new setting, `salesMinAgeDays`. Per-location stock or reservations would need item ledger entries or a small AL API page.
 
+### D-112: Supplier ordering step 2: price requests to a supplier list, returned sheets read by line ref, prices typed in
+- **Context:** Phase 2 of the plan (D-109 §8, PR 2): send the round's lines to the suppliers for pricing and get their prices back, without Excel VLOOKUPs. The plan left open which item code goes to suppliers (Q4), whether every supplier gets every line (Q7) and who sends the email (Q10).
+- **Decision:**
+  - **Suppliers:** a list per workspace (`ordering_suppliers`): BC vendor no., name, short name for file names (defaults as D-109), emails (up to five), currency, active. Picked from Business Central's vendors (cached master data) or typed in. The demo has the mock BC's three vendors with made-up addresses.
+  - **Asking:** "Ask suppliers for prices" on step 1 freezes the round's lines (`ordering_rounds.rfq_json`) and makes one price request per active supplier (`ordering_rfqs`). The round moves from `draft` to `pricing`, so a new demand file or pull that day starts round 2 (`_R2`), as the plan's top-up round. A supplier added later can join the round. Re-netting step 1 doesn't change the frozen lines.
+  - **Lines asked:** every line left to order whose code is an item in Business Central. Codes that aren't are listed as "not asked", since they can't go on a PO.
+  - **The sheet:** `RFQ_<date>[_R<n>]_<vendor no.>-<short name>.xlsx`, one per supplier. The header is row 1. Our columns are Line ref, Item No., Barcode, Description, Location and Quantity. The supplier's columns are shaded yellow: Unit price, Currency (pre-filled), Qty you can supply, MOQ, Price valid until and Remarks. Line refs are the request's five-character code and the line number (`K7Q2M-003`), so a returned sheet says whose it is.
+  - **Sending:**
+    - "Email N suppliers" sends each sheet as an attachment through Resend, from Sawwi with **reply-to set to the person who clicked**. It goes straight away rather than through the email job queue, because the payload carries a file. The idempotency key is the request and its last change, so a double click is dropped and a deliberate "Email again" goes.
+    - "Sent it myself" is for sheets downloaded and sent from their own mailbox.
+    - The demo sends no email.
+  - **Replies:**
+    - A returned xlsx or CSV, through the drop zone or a supplier's "Upload reply". Rows are matched by line ref, then item no., then barcode. Where an item is asked at two locations, the location must match too.
+    - The supplier is found from the line refs; failing that, from the vendor no. in the file name; failing that, the row's Upload reply is needed. A sheet for another supplier or another round is refused, saying whose it is.
+    - A later reply replaces the supplier's earlier quotes (`ordering_quotes`). Rows with no price leave the line unpriced.
+    - No AI. A PDF is refused with "type the prices in", until Phase 4.
+  - **Typed in:** each supplier's row opens into its lines with price, currency, can supply, MOQ, valid until and remarks. A blank price takes a quote away. Typed quotes are marked so.
+  - **Worth knowing:** part quantities, minimums above the need, expired prices, and prices in a currency other than the workspace's (a new setting, default SAR; one note per supplier and currency).
+  - **Excel:** each supplier's sheet, and `Prices_<date>[_R<n>].xlsx` with a row per supplier and line (blank = not priced), with source and file.
+  - **Defaults for the plan's open questions, to confirm:**
+    - item no. and international barcode both go to suppliers, the barcode when BC has one (Q4);
+    - every active supplier gets every line, and a supplier can be paused (Q7);
+    - email goes from Sawwi with the sender as reply-to, and replies are uploaded (Q10). Inbound email is Phase 4.
+- **Rejected alternatives:**
+  - a hidden line-ref column: a supplier copying the lines into their own file loses hidden columns. It's visible and first instead.
+  - queueing RFQ emails as `send_email` jobs: the attachment would sit in the jobs table.
+  - a separate `ordering_round_lines` table: the frozen lines are JSON on the round, like the netting (D-110).
+  - converting currencies in step 2: comparison is step 3's job, with the FX rates.
+  - a unit-of-measure column: BC's API v2.0 needs a small API page for item units of measure (plan §7), so it's checked in PR 3.
+- **Consequences:**
+  - Migration 15: `ordering_suppliers`, `ordering_rfqs`, `ordering_quotes`, and `ordering_rounds.rfq_json`.
+  - `sendEmail` takes several recipients, a reply-to and attachments. A new `rfqEmail` template.
+  - New: `POST /api/automation/supplier-ordering/reply`, and export steps `rfq` and `prices`.
+  - Step 2 of the page (`?step=prices`); the stepper links steps 1 and 2.
+  - "Compare prices" waits for PR 3.

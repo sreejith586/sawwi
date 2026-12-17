@@ -16,7 +16,7 @@ _Updated in every commit. Newest first within each section._
 | 6 | Usage/cost dashboard, scheduled runs, connectors (marketplace APIs, ERP, bank feeds) | Done (#5–#15): usage dashboard (D-25), scheduled runs (D-26), connector framework + Shopify, Business Central and Magento 2 (D-27–D-30), demo store with demo data for all 23 templates (D-31, D-32, D-36), chat sidebar (D-33, D-34, D-35). QuickBooks Online, Xero and NetSuite (D-80–D-85, #46). Live checks and open decisions below |
 | 8 | Email through Resend (reminders, "ready to review" notices, password reset) and public SEO pages (D-44) | In review: email foundation, reminders and notices (D-45, #25); password reset (D-46, #26, based on #25); SEO pages (D-47, this PR, based on #26) |
 | 7 | Go live on Vercel + Neon (D-37): Postgres everywhere (PGlite in dev/tests), private Blob uploads, connector keyring, Vercel deploy, jobs table + Vercel Cron | Done: live at sawwiapp.ai (D-43). Merged: scope (D-37, #16), Postgres everywhere (D-38, #17), files in private Blob (D-39, #18), connector key ring (D-40, #19), Vercel deploy (D-41, #20), docs (#21), jobs table + Vercel Cron (D-42, #22 → #24) |
-| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58). Planned: supplier ordering (D-109, `docs/plans/supplier-ordering.md`); Phase 1, "What to order" (D-110, #67); demand from BC sales orders (D-111, in review) |
+| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58). Planned: supplier ordering (D-109, `docs/plans/supplier-ordering.md`); Phase 1, "What to order" (D-110, #67); demand from BC sales orders (D-111, #68); Phase 2, price requests (D-112, in review) |
 
 ## In flight
 
@@ -26,9 +26,9 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| Supplier ordering: demand from Business Central sales orders (D-111) | `feature/supplier-ordering-bc-sales-orders` | this PR | Supplier ordering session |
+| Supplier ordering Phase 2: price requests and returned sheets (D-112) | `feature/supplier-ordering-phase-2-price-requests` | this PR | Supplier ordering session |
 
-Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67).
+Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67); demand from BC sales orders and the Aramex correction (D-111, #68).
 
 Merged on 9 Dec 2026: invoice lines pushed to Business Central with `unitCost` (D-108, #64).
 
@@ -44,7 +44,19 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
-- **Supplier ordering: demand pulled from Business Central** (D-111, `feature/supplier-ordering-bc-sales-orders`).
+- **Supplier ordering, Phase 2: "Ask for prices"** (D-112, `feature/supplier-ordering-phase-2-price-requests`).
+  - **New:** a supplier list (from Business Central's vendors or typed in), then "Ask suppliers for prices" on step 1. It freezes what's left to order (ERP items only) and makes one price request per active supplier; a new demand file that day starts round 2.
+  - **Step 2** (`?step=prices`) has a row per supplier: its `RFQ_<date>_<vendor no.>-<short name>.xlsx`, how it was sent ("Email N suppliers" with the sheet attached and replies to the sender, or "Sent it myself"), its reply, lines priced and status.
+  - **Replies:** a returned sheet is read by its line refs (or item no., then barcode), via the drop zone or the supplier's "Upload reply". Prices can be typed in per supplier. "Worth knowing" flags part quantities, minimums above the need, expired prices and other currencies. "Download prices (Excel)" gives `Prices_<date>.xlsx`.
+  - **Defaults to confirm** (D-112): item no. and barcode both go to suppliers; every active supplier gets every line; email from Sawwi with the sender as reply-to; workspace currency SAR.
+  - **Code:** migration 15 (`ordering_suppliers`, `ordering_rfqs`, `ordering_quotes`, `ordering_rounds.rfq_json`); `rfq.ts`, `pricing.ts`, `prices.tsx`; the reply route; `sendEmail` takes reply-to and attachments.
+  - 9 new tests (`pricing.test.ts`).
+  - **Checked in the browser** (dev server, live demo):
+    - The sample file → Ask suppliers for prices → step 2 with 6 lines and 3 suppliers, SPK-900 listed as not asked.
+    - Sample replies loaded: Al Noor 6/6 in USD, Coolbreeze 6/6, Gulf Lighting 5/6 with a part quantity and an expired price. A price typed for Gulf's last line saved.
+    - All four downloads answer with their names (`Prices_2026-12-17.xlsx`, `RFQ_2026-12-17_V0001-Coolbreeze.xlsx`, …). Step 1 now shows "Go to prices". No console errors.
+    - Not checked: a real email through Resend (no key locally; tests use a fake sender), and an upload in a non-demo workspace in the browser (covered by tests).
+- **Supplier ordering: demand pulled from Business Central** (D-111, `feature/supplier-ordering-bc-sales-orders`, #68, merged 17 Dec 2026).
   - **New:** "Pull open sales orders" on step 1, next to the file upload. It reads the sales order lines in Business Central that haven't shipped (outstanding = quantity − shipped), per item and the line's location, read-only, through the workspace's connection in its Sandbox or Production mode.
   - The lines become the same item × location demand as an uploaded file, so netting, the dashboard and `Needs_<date>.xlsx` are unchanged. The upload stays for Aramex/Infor exports. A new setting, "Sales orders count as sleeping after" (0–7 days), holds back new orders.
   - **Defaults to confirm** (D-111): every status counts; reserved or picked lines aren't excluded (the API doesn't show them); BC stock isn't taken off (the API gives it per item, not per location); locations map through Settings → location names.
@@ -501,6 +513,7 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 ## Open questions
 
 - **Aramex, not "Remex" (supplier ordering):** if Aramex is the courier or 3PL running the warehouses, is the sleeping-orders export Aramex fulfilment's unfulfilled-orders report? Which columns does it have? (Plan §9, Q13.)
+- **Supplier ordering Phase 2 defaults (D-112), to confirm:** item no. and barcode both on the supplier sheet (Q4); every active supplier gets every line (Q7); email from sawwi@sawwiapp.ai with the sender as reply-to, replies uploaded (Q10); workspace currency SAR; codes not in BC aren't sent for pricing.
 - **Supplier ordering from BC sales orders (D-111), to confirm:** which orders count as sleeping (now: every status, any age unless the minimum age is set; reserved or picked lines not excluded); whether BC stock should come off (now: no, it isn't per location in the API); how BC location codes map to Riyadh and Jeddah (Settings → location names).
 - **Supplier ordering Phase 1 defaults (D-110), to confirm:** demand from the uploaded sleeping-orders export; stock on hand from the file's own column; 30-day cut-off for open POs and invoices; file codes matched to BC items by item no., then barcode.
 - **Supplier ordering (D-109):** thirteen questions (the 13th added with the Aramex correction) in `docs/plans/supplier-ordering.md` §9, among them: demand source, whether stock is subtracted, open-PO cutoff (10 or 30 days), item code sent to suppliers, one PO per supplier × location, and BC's import format.
