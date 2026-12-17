@@ -31,7 +31,14 @@ const ITEMS: Record<string, string> = { "FAN-1200": "Ceiling fan 1200 mm", "LED-
 const CUSTOMERS: Record<string, string> = { C0001: "Al Waha Hotels", C0002: "Marina Facilities Management", C0003: "Desert Rose Contracting" };
 const VENDORS: Record<string, string> = { V0001: "Coolbreeze Air Systems Co.", V0002: "Gulf Lighting Supplies" };
 
-type L = { item: string; qty: number; price: number; shipped?: number; invoiced?: number; received?: number };
+type L = { item: string; qty: number; price: number; shipped?: number; invoiced?: number; received?: number; loc?: string };
+
+// Two warehouses (D-110): purchase order lines carry a locationId, as in Business Central.
+const LOCATIONS = [
+  { id: "10c00001-0000-4000-8000-00000000b0c0", code: "RUH", displayName: "Riyadh warehouse" },
+  { id: "10c00002-0000-4000-8000-00000000b0c0", code: "JED", displayName: "Jeddah warehouse" },
+];
+const locationId = (code?: string) => LOCATIONS.find((l) => l.code === code)?.id ?? "00000000-0000-0000-0000-000000000000";
 
 function salesLine(l: L, i: number) {
   const net = r2(l.qty * l.price);
@@ -79,7 +86,7 @@ function purchaseLine(l: L, i: number) {
 function purchaseOrder(number: string, date: string, vendor: string, ls: L[]): Doc {
   const lines = ls.map((l, i) => ({ ...purchaseLine(l, i), receivedQuantity: l.received ?? 0, invoicedQuantity: l.invoiced ?? 0,
     // Business Central's defaults: receive the rest, invoice what's received and not invoiced.
-    receiveQuantity: l.qty - (l.received ?? 0), invoiceQuantity: (l.received ?? 0) - (l.invoiced ?? 0), expectedReceiptDate: date.replace(/-\d\d$/, "-25") }));
+    receiveQuantity: l.qty - (l.received ?? 0), invoiceQuantity: (l.received ?? 0) - (l.invoiced ?? 0), expectedReceiptDate: date.replace(/-\d\d$/, "-25"), locationId: locationId(l.loc) }));
   return { id: guid("6666"), number, orderDate: date, postingDate: date, vendorNumber: vendor, vendorName: VENDORS[vendor], currencyCode: "", ...totals(lines), fullyReceived: false, status: "Open", purchaseOrderLines: lines };
 }
 
@@ -138,10 +145,10 @@ export const DEMO_DATA: Record<string, Doc[]> = {
     },
   ],
   purchaseOrders: [
-    purchaseOrder("PO-7001", "2026-10-01", "V0001", [{ item: "AC-18K", qty: 20, price: 1200, received: 18, invoiced: 18 }]),
-    purchaseOrder("PO-7002", "2026-10-05", "V0002", [{ item: "LED-40", qty: 500, price: 22, received: 500 }]),
-    purchaseOrder("PO-7003", "2026-10-12", "V0002", [{ item: "FAN-1200", qty: 120, price: 160, received: 100, invoiced: 100 }]),
-    purchaseOrder("PO-7004", "2026-10-20", "V0001", [{ item: "AC-18K", qty: 10, price: 1200 }]),
+    purchaseOrder("PO-7001", "2026-10-01", "V0001", [{ item: "AC-18K", qty: 20, price: 1200, received: 18, invoiced: 18, loc: "RUH" }]),
+    purchaseOrder("PO-7002", "2026-10-05", "V0002", [{ item: "LED-40", qty: 500, price: 22, received: 500, loc: "RUH" }]),
+    purchaseOrder("PO-7003", "2026-10-12", "V0002", [{ item: "FAN-1200", qty: 120, price: 160, received: 100, invoiced: 100, loc: "JED" }]),
+    purchaseOrder("PO-7004", "2026-10-20", "V0001", [{ item: "AC-18K", qty: 10, price: 1200, loc: "RUH" }]),
   ],
   purchaseReceipts: [
     receipt("PRC-8001", "2026-10-08", "V0001", "PO-7001", [{ item: "AC-18K", qty: 18, price: 1200 }]),
@@ -172,4 +179,4 @@ const MASTER: Record<string, Doc[]> = {
     ["8110", "Bank charges"],
   ].map(([number, displayName]) => ({ id: guid("9992"), number, displayName, category: "Expense", accountType: "Posting", directPosting: true, blocked: false })),
 };
-Object.assign(DEMO_DATA, MASTER);
+Object.assign(DEMO_DATA, MASTER, { locations: LOCATIONS });

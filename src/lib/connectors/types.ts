@@ -104,6 +104,8 @@ export type OpenPoLine = {
   lineAmount: number;
   currency: string;
   status: string;
+  /** The line's warehouse location code (D-110), "" when the ERP gives none. Business Central only so far. */
+  location?: string;
 };
 
 /**
