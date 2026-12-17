@@ -25,7 +25,7 @@ beforeAll(() => {
   process.env.SAWWI_CONNECTOR_KEY = randomBytes(32).toString("base64");
 });
 
-const SETTINGS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", salesMinAgeDays: 0, currency: "SAR", locations: [{ code: "RUH", names: ["Riyadh"] }, { code: "JED", names: ["Jeddah"] }] };
+const SETTINGS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", salesMinAgeDays: 0, currency: "SAR", fxRates: { USD: 3.75 }, locations: [{ code: "RUH", names: ["Riyadh"] }, { code: "JED", names: ["Jeddah"] }] };
 const po = (p: Partial<SupplyPo>): SupplyPo => ({ orderNumber: "PO-1", orderDate: "2026-12-10", vendorNumber: "V1", vendorName: "Vendor One", itemNumber: "A", description: "", quantity: 10, received: 0, invoiced: 0, location: "RUH", ...p });
 const inv = (i: Partial<SupplyInvoice>): SupplyInvoice => ({ invoiceId: "c1", invoiceNumber: "INV-1", supplierName: "Vendor One", vendorNo: "V1", invoiceDate: "2026-12-15", itemNo: "A", description: "", qty: 4, ...i });
 const demand = (code: string, location: string, qty: number, onHand: number | null = null) => ({ code, description: "", location, qty, onHand, rows: 1 });

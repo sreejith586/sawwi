@@ -8,7 +8,7 @@
 
 export type FileKind = "Needs" | "RFQ" | "Prices" | "Allocation" | "Orders" | "PO" | "BC-PO";
 
-const LEGAL = new Set(["llc", "l", "fze", "fzco", "fzc", "fz", "co", "company", "est", "establishment", "trading", "trd", "general", "ltd", "limited", "inc", "wll", "spc", "the", "and", "group"]);
+const LEGAL = new Set(["llc", "l", "fze", "fzco", "fzc", "fz", "co", "company", "est", "establishment", "trading", "trd", "general", "ltd", "limited", "inc", "wll", "spc", "the", "and", "group", "gmbh", "ag", "bv", "sarl", "pvt", "plc"]);
 
 /** A supplier's short name for file names: its words in CamelCase, legal suffixes dropped, at most 20 characters. */
 export function shortName(name: string): string {
