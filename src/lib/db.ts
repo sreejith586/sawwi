@@ -510,6 +510,63 @@ CREATE TABLE IF NOT EXISTS ordering_rounds (
 );
 CREATE INDEX IF NOT EXISTS ordering_rounds_org ON ordering_rounds (org_key, round_date);`,
   },
+  {
+    id: 15,
+    name: "supplier ordering: suppliers, price requests and quotes (D-112)",
+    sql: `
+ALTER TABLE ordering_rounds ADD COLUMN IF NOT EXISTS rfq_json TEXT;
+CREATE TABLE IF NOT EXISTS ordering_suppliers (
+  id TEXT PRIMARY KEY,
+  org_key TEXT NOT NULL,
+  vendor_no TEXT NOT NULL,
+  name TEXT NOT NULL,
+  short_name TEXT NOT NULL,
+  emails TEXT NOT NULL DEFAULT '',
+  currency TEXT NOT NULL DEFAULT '',
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (org_key, vendor_no)
+);
+CREATE TABLE IF NOT EXISTS ordering_rfqs (
+  id TEXT PRIMARY KEY,
+  org_key TEXT NOT NULL,
+  round_id TEXT NOT NULL,
+  supplier_id TEXT NOT NULL,
+  vendor_no TEXT NOT NULL,
+  name TEXT NOT NULL,
+  short_name TEXT NOT NULL,
+  emails TEXT NOT NULL DEFAULT '',
+  currency TEXT NOT NULL DEFAULT '',
+  code TEXT NOT NULL,
+  status TEXT NOT NULL,
+  sent_at TEXT,
+  sent_via TEXT,
+  replied_at TEXT,
+  reply_file TEXT,
+  reply_source TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (round_id, supplier_id),
+  UNIQUE (org_key, code)
+);
+CREATE INDEX IF NOT EXISTS ordering_rfqs_round ON ordering_rfqs (org_key, round_id);
+CREATE TABLE IF NOT EXISTS ordering_quotes (
+  org_key TEXT NOT NULL,
+  rfq_id TEXT NOT NULL,
+  line_no INTEGER NOT NULL,
+  unit_price DOUBLE PRECISION NOT NULL,
+  currency TEXT NOT NULL DEFAULT '',
+  qty DOUBLE PRECISION,
+  moq DOUBLE PRECISION,
+  valid_until TEXT,
+  remarks TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL,
+  file TEXT,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (rfq_id, line_no)
+);`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];

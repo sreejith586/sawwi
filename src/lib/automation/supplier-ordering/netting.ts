@@ -51,6 +51,8 @@ export type NettingSettings = {
   locations: LocationAlias[];
   /** Open sales orders younger than this many days aren't counted as sleeping yet (D-111). 0 = all. */
   salesMinAgeDays: number;
+  /** The workspace's own currency: prices in another are flagged in step 2 (D-112). */
+  currency: string;
 };
 
 export type PoSource = { orderNumber: string; orderDate: string; vendorName: string; toReceive: number; invoiced: number; openPo: number };

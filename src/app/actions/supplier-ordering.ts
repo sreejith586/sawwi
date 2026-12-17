@@ -4,7 +4,9 @@ import { refresh } from "next/cache";
 import { ConnectorError } from "@/lib/connectors/types";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { canRun, getCurrentSession, runBlocker } from "@/lib/saas/session";
+import * as pricing from "@/lib/automation/supplier-ordering/pricing";
 import * as service from "@/lib/automation/supplier-ordering/service";
+import * as store from "@/lib/automation/supplier-ordering/store";
 
 // Supplier ordering (D-110). Starting a round goes through runBlocker(); working it out again and
 // settings need edit rights. Viewers look and download only.
@@ -68,4 +70,71 @@ export async function updateOrderingSettingsAction(input: service.SettingsInput,
   } catch (error) {
     return { error: message(error) };
   }
+}
+
+// ─── Step 2: suppliers, price requests and prices (D-112) ──────────────────
+
+async function editor() {
+  const session = await getCurrentSession();
+  return session && canRun(session.access) ? session : undefined;
+}
+
+async function run(fn: (orgKey: string) => Promise<unknown>): Promise<Partial<Fail>> {
+  const session = await editor();
+  if (!session) return { error: "Viewers can't change this." };
+  try {
+    await fn(session.org.key);
+    refresh();
+    return {};
+  } catch (error) {
+    if (!(error instanceof service.OrderingError)) console.error("Supplier ordering action failed", error);
+    return { error: message(error) };
+  }
+}
+
+export async function saveSupplierAction(input: pricing.SupplierInput): Promise<Partial<Fail>> {
+  return run((orgKey) => pricing.saveSupplier(orgKey, input));
+}
+
+export async function removeSupplierAction(id: string): Promise<Partial<Fail>> {
+  return run((orgKey) => store.removeSupplier(orgKey, id));
+}
+
+export async function askForPricesAction(roundId: string): Promise<Partial<Fail>> {
+  const blocked = await runBlocker("work");
+  if (blocked) return { error: blocked.message };
+  return run((orgKey) => pricing.askForPrices(orgKey, roundId));
+}
+
+export async function addSupplierToRoundAction(roundId: string, supplierId: string): Promise<Partial<Fail>> {
+  return run((orgKey) => pricing.addSupplierToRound(orgKey, roundId, supplierId));
+}
+
+export async function removeRfqAction(rfqId: string): Promise<Partial<Fail>> {
+  return run((orgKey) => pricing.removeRfq(orgKey, rfqId));
+}
+
+export async function markRfqSentAction(rfqId: string): Promise<Partial<Fail>> {
+  return run((orgKey) => pricing.markSent(orgKey, rfqId));
+}
+
+export async function emailRfqsAction(roundId: string, rfqIds?: string[]): Promise<{ sent?: string[]; noEmail?: string[] } & Partial<Fail>> {
+  const session = await editor();
+  if (!session) return { error: "Viewers can't change this." };
+  try {
+    const r = await pricing.emailRfqs(session.org.key, roundId, { name: session.user.name, email: session.user.email, workspace: session.org.name }, rfqIds);
+    refresh();
+    return r;
+  } catch (error) {
+    if (!(error instanceof service.OrderingError)) console.error("Emailing price requests failed", error);
+    return { error: message(error) };
+  }
+}
+
+export async function saveQuotesAction(rfqId: string, rows: pricing.QuoteInput[]): Promise<Partial<Fail>> {
+  return run((orgKey) => pricing.saveQuotes(orgKey, rfqId, rows));
+}
+
+export async function loadSampleRepliesAction(roundId: string): Promise<Partial<Fail>> {
+  return run((orgKey) => pricing.loadSampleReplies(orgKey, roundId));
 }
