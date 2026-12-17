@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getDb, type Db } from "@/lib/db";
 import type { ParsedDemand } from "./demand";
 import type { NettingResult, NettingSettings } from "./netting";
+import type { OrderLine, Override } from "./allocate";
 import type { Quote, RfqSnapshot } from "./rfq";
 
 // All SQL for supplier ordering (D-110, migration 14). Every query is scoped by org key, so a
@@ -32,6 +33,10 @@ export type Round = {
   result: NettingResult & { sources: RoundSources };
   /** The price-request lines, frozen when prices were asked for (D-112). */
   rfq: RfqSnapshot | null;
+  /** The team's choices in step 3 (D-113). */
+  overrides: Override[];
+  /** When the Business Central workbook was last downloaded. */
+  bcExportedAt: string | null;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -49,6 +54,8 @@ const toRound = (r: Row): Round => ({
   demand: JSON.parse(String(r.demand_json)) as ParsedDemand,
   result: JSON.parse(String(r.result_json)) as Round["result"],
   rfq: r.rfq_json ? (JSON.parse(String(r.rfq_json)) as RfqSnapshot) : null,
+  overrides: r.overrides_json ? (JSON.parse(String(r.overrides_json)) as Override[]) : [],
+  bcExportedAt: r.bc_exported_at ? String(r.bc_exported_at) : null,
   createdBy: r.created_by === null ? null : String(r.created_by),
   createdAt: String(r.created_at),
   updatedAt: String(r.updated_at),
@@ -373,4 +380,105 @@ export async function setQuotes(orgKey: string, rfqId: string, changes: { lineNo
       rfqId,
     );
   });
+}
+
+// ─── Supplier choices and confirmations (D-113, migration 16) ──────────────
+
+export async function saveOverrides(orgKey: string, roundId: string, overrides: Override[]) {
+  await getDb().run("UPDATE ordering_rounds SET overrides_json = ?, updated_at = ? WHERE id = ? AND org_key = ?", JSON.stringify(overrides), now(), roundId, orgKey);
+}
+
+export async function markBcExported(orgKey: string, roundId: string) {
+  const t = now();
+  await getDb().run("UPDATE ordering_rounds SET bc_exported_at = ?, updated_at = ? WHERE id = ? AND org_key = ?", t, t, roundId, orgKey);
+}
+
+/** A supplier × location's lines as the team confirmed them: one purchase order. */
+export type Confirmation = {
+  id: string;
+  roundId: string;
+  rfqId: string;
+  location: string;
+  poRef: string;
+  hash: string;
+  lines: OrderLine[];
+  currency: string;
+  value: number;
+  valueLocal: number;
+  confirmedBy: string | null;
+  confirmedAt: string;
+  sentAt: string | null;
+  sentVia: "email" | "download" | null;
+};
+
+const toConfirmation = (r: AnyRow): Confirmation => ({
+  id: String(r.id),
+  roundId: String(r.round_id),
+  rfqId: String(r.rfq_id),
+  location: String(r.location),
+  poRef: String(r.po_ref),
+  hash: String(r.hash),
+  lines: JSON.parse(String(r.lines_json)) as OrderLine[],
+  currency: String(r.currency),
+  value: Number(r.value),
+  valueLocal: Number(r.value_local),
+  confirmedBy: r.confirmed_by === null ? null : String(r.confirmed_by),
+  confirmedAt: String(r.confirmed_at),
+  sentAt: r.sent_at === null ? null : String(r.sent_at),
+  sentVia: r.sent_via === null ? null : (String(r.sent_via) as Confirmation["sentVia"]),
+});
+
+export async function listConfirmations(orgKey: string, roundId: string): Promise<Confirmation[]> {
+  const rows = await getDb().all<AnyRow>("SELECT * FROM ordering_confirmations WHERE org_key = ? AND round_id = ? ORDER BY po_ref", orgKey, roundId);
+  return rows.map(toConfirmation);
+}
+
+export async function getConfirmation(orgKey: string, id: string): Promise<Confirmation | undefined> {
+  const r = await getDb().get<AnyRow>("SELECT * FROM ordering_confirmations WHERE org_key = ? AND id = ?", orgKey, id);
+  return r ? toConfirmation(r) : undefined;
+}
+
+/** Confirms (or confirms again) a supplier × location's lines; it keeps its PO ref, and a changed one is no longer "sent". */
+export async function saveConfirmation(orgKey: string, c: Omit<Confirmation, "id" | "confirmedAt" | "sentAt" | "sentVia">): Promise<void> {
+  await getDb().run(
+    `INSERT INTO ordering_confirmations (id, org_key, round_id, rfq_id, location, po_ref, hash, lines_json, currency, value, value_local, confirmed_by, confirmed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (round_id, rfq_id, location) DO UPDATE SET hash = EXCLUDED.hash, lines_json = EXCLUDED.lines_json, currency = EXCLUDED.currency, value = EXCLUDED.value,
+       value_local = EXCLUDED.value_local, confirmed_by = EXCLUDED.confirmed_by, confirmed_at = EXCLUDED.confirmed_at,
+       sent_at = CASE WHEN ordering_confirmations.hash = EXCLUDED.hash THEN ordering_confirmations.sent_at ELSE NULL END,
+       sent_via = CASE WHEN ordering_confirmations.hash = EXCLUDED.hash THEN ordering_confirmations.sent_via ELSE NULL END`,
+    randomUUID(),
+    orgKey,
+    c.roundId,
+    c.rfqId,
+    c.location,
+    c.poRef,
+    c.hash,
+    JSON.stringify(c.lines),
+    c.currency,
+    c.value,
+    c.valueLocal,
+    c.confirmedBy,
+    now(),
+  );
+}
+
+export async function removeConfirmation(orgKey: string, id: string) {
+  await getDb().run("DELETE FROM ordering_confirmations WHERE org_key = ? AND id = ?", orgKey, id);
+}
+
+export async function markConfirmationSent(orgKey: string, id: string, via: "email" | "download") {
+  await getDb().run("UPDATE ordering_confirmations SET sent_at = ?, sent_via = ? WHERE org_key = ? AND id = ?", now(), via, orgKey, id);
+}
+
+/** Confirmed lines of the day's other rounds, with when each round's BC workbook was downloaded (D-113 "ordered today"). */
+export async function confirmedOn(orgKey: string, roundDate: string, exceptRoundId?: string): Promise<{ roundId: string; location: string; lines: OrderLine[]; bcExportedAt: string | null }[]> {
+  const rows = await getDb().all<AnyRow>(
+    `SELECT c.round_id, c.location, c.lines_json, r.bc_exported_at FROM ordering_confirmations c JOIN ordering_rounds r ON r.id = c.round_id
+     WHERE c.org_key = ? AND r.round_date = ? AND c.round_id <> ?`,
+    orgKey,
+    roundDate,
+    exceptRoundId ?? "",
+  );
+  return rows.map((r) => ({ roundId: String(r.round_id), location: String(r.location), lines: JSON.parse(String(r.lines_json)) as OrderLine[], bcExportedAt: r.bc_exported_at ? String(r.bc_exported_at) : null }));
 }

@@ -567,6 +567,33 @@ CREATE TABLE IF NOT EXISTS ordering_quotes (
   PRIMARY KEY (rfq_id, line_no)
 );`,
   },
+  {
+    id: 16,
+    name: "supplier ordering: supplier choices, confirmations and the Business Central export (D-113)",
+    sql: `
+ALTER TABLE ordering_rounds ADD COLUMN IF NOT EXISTS overrides_json TEXT;
+ALTER TABLE ordering_rounds ADD COLUMN IF NOT EXISTS bc_exported_at TEXT;
+CREATE TABLE IF NOT EXISTS ordering_confirmations (
+  id TEXT PRIMARY KEY,
+  org_key TEXT NOT NULL,
+  round_id TEXT NOT NULL,
+  rfq_id TEXT NOT NULL,
+  location TEXT NOT NULL,
+  po_ref TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  lines_json TEXT NOT NULL,
+  currency TEXT NOT NULL,
+  value DOUBLE PRECISION NOT NULL,
+  value_local DOUBLE PRECISION NOT NULL,
+  confirmed_by TEXT,
+  confirmed_at TEXT NOT NULL,
+  sent_at TEXT,
+  sent_via TEXT,
+  UNIQUE (round_id, rfq_id, location),
+  UNIQUE (org_key, po_ref)
+);
+CREATE INDEX IF NOT EXISTS ordering_confirmations_round ON ordering_confirmations (org_key, round_id);`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];

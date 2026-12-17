@@ -7,7 +7,7 @@ import { parseUpload, UnsupportedFileError } from "@/lib/files/parse";
 import { DemandParseError, parseDemand, type ParsedDemand } from "./demand";
 import { needsWorkbook } from "./excel";
 import { fileName } from "./files";
-import { net, type ItemRef, type LocationAlias, type NettingSettings, type SupplyInvoice, type SupplyPo } from "./netting";
+import { net, type ItemRef, type OrderedToday, type LocationAlias, type NettingSettings, type SupplyInvoice, type SupplyPo } from "./netting";
 import { demandFromSalesOrders, readOpenSalesOrders, salesOrderSources } from "./sales-orders";
 import { DEMO_DEMAND_FILE, demoDemandTable } from "./samples";
 import type { ConnectorDeps } from "@/lib/connectors/types";
@@ -22,7 +22,7 @@ export class OrderingError extends Error {}
 
 export const MAX_DEMAND_BYTES = 4 * 1024 * 1024;
 
-const DEFAULTS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", locations: [], salesMinAgeDays: 0, currency: "SAR" };
+const DEFAULTS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", locations: [], salesMinAgeDays: 0, currency: "SAR", fxRates: { USD: 3.75 } };
 // The demo's books are from October 2026, so its cut-off reaches back far enough to count them.
 const DEMO_DEFAULTS: NettingSettings = {
   cutoffDays: 120,
@@ -30,6 +30,7 @@ const DEMO_DEFAULTS: NettingSettings = {
   defaultLocation: "",
   salesMinAgeDays: 0,
   currency: "SAR",
+  fxRates: { USD: 3.75 },
   locations: [
     { code: "RUH", names: ["Riyadh", "Riyadh warehouse"] },
     { code: "JED", names: ["Jeddah", "Jeddah warehouse"] },
@@ -42,7 +43,19 @@ export async function getSettings(orgKey: string): Promise<NettingSettings> {
   return { ...(isDemoOrg(orgKey) ? DEMO_DEFAULTS : DEFAULTS), ...saved };
 }
 
-export type SettingsInput = { cutoffDays?: unknown; countStock?: unknown; defaultLocation?: unknown; locations?: unknown; salesMinAgeDays?: unknown; currency?: unknown };
+export type SettingsInput = { cutoffDays?: unknown; countStock?: unknown; defaultLocation?: unknown; locations?: unknown; salesMinAgeDays?: unknown; currency?: unknown; fxRates?: unknown };
+
+/** Rates per three-letter currency, each above 0 and below 10,000; a blank rate removes it. */
+function cleanRates(input: unknown, current: Record<string, number>): Record<string, number> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return current;
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(input as Record<string, unknown>).slice(0, 30)) {
+    const code = k.trim().toUpperCase();
+    const n = Number(v);
+    if (/^[A-Z]{3}$/.test(code) && Number.isFinite(n) && n > 0 && n < 10_000 && v !== "" && v !== null) out[code] = Math.round(n * 1e6) / 1e6;
+  }
+  return out;
+}
 
 function cleanSettings(current: NettingSettings, input: SettingsInput): NettingSettings {
   const cutoff = Number(input.cutoffDays);
@@ -67,6 +80,7 @@ function cleanSettings(current: NettingSettings, input: SettingsInput): NettingS
     locations,
     salesMinAgeDays: Number.isInteger(minAge) && minAge >= 0 && minAge <= 90 ? minAge : current.salesMinAgeDays,
     currency: typeof input.currency === "string" && /^[A-Za-z]{3}$/.test(input.currency.trim()) ? input.currency.trim().toUpperCase() : current.currency,
+    fxRates: cleanRates(input.fxRates, current.fxRates),
   };
 }
 
@@ -125,11 +139,24 @@ async function poSupply(pullId: string): Promise<SupplyPo[]> {
   return out;
 }
 
+/**
+ * Lines confirmed in the day's other rounds (D-113), until Business Central has them: a round
+ * counts until an open PO pull finishes after its BC workbook was downloaded (the import is
+ * taken to be done by then, and the pull counts them as open POs instead).
+ */
+async function orderedToday(orgKey: string, roundDate: string, exceptRoundId: string | undefined, pulledAt: string | null): Promise<OrderedToday[]> {
+  const confirmed = await store.confirmedOn(orgKey, roundDate, exceptRoundId);
+  return confirmed
+    .filter((c) => !(c.bcExportedAt && pulledAt && pulledAt > c.bcExportedAt))
+    .flatMap((c) => c.lines.map((l) => ({ itemNo: l.itemNo, location: c.location, qty: l.qty })));
+}
+
 /** Works the netting out for a demand, with today's supply and settings. */
-export async function compute(orgKey: string, roundDate: string, demand: ParsedDemand): Promise<Round["result"]> {
+export async function compute(orgKey: string, roundDate: string, demand: ParsedDemand, roundId?: string): Promise<Round["result"]> {
   const [settings, { pull }, inv, itemList] = await Promise.all([getSettings(orgKey), latestPull(orgKey), invoiceSupply(orgKey), items(orgKey)]);
   const pos = pull ? await poSupply(pull.id) : [];
-  const result = net({ asOf: roundDate, demand: demand.lines, items: itemList ?? [], pos, invoices: inv.lines, settings });
+  const today = await orderedToday(orgKey, roundDate, roundId, pull?.finishedAt ?? null);
+  const result = net({ asOf: roundDate, demand: demand.lines, items: itemList ?? [], pos, invoices: inv.lines, settings, orderedToday: today });
   const sources: RoundSources = { computedAt: new Date().toISOString(), pull, invoices: { counted: inv.invoices, lines: inv.lines.length }, settings, items: Boolean(itemList) };
   return { ...result, sources };
 }
@@ -146,9 +173,9 @@ export function roundDate(clientDate: unknown, now = Date.now()): string {
 }
 
 async function startRound(orgKey: string, userId: string | null, date: string, file: string, demand: ParsedDemand): Promise<Round> {
-  const result = await compute(orgKey, date, demand);
   // Until anything has gone to suppliers, a new file replaces the day's demand (a mistaken file is easy to redo).
   const open = await store.openRoundFor(orgKey, date);
+  const result = await compute(orgKey, date, demand, open?.id);
   if (open) {
     await store.replaceDemand(orgKey, open.id, file, demand, result);
     return (await store.getRound(orgKey, open.id))!;
@@ -194,7 +221,7 @@ export async function pullSalesOrders(orgKey: string, userId: string | null, con
 export async function recompute(orgKey: string, roundId: string): Promise<Round> {
   const round = await store.getRound(orgKey, roundId);
   if (!round) throw new OrderingError("That round no longer exists.");
-  await store.saveResult(orgKey, roundId, await compute(orgKey, round.roundDate, round.demand));
+  await store.saveResult(orgKey, roundId, await compute(orgKey, round.roundDate, round.demand, round.id));
   return (await store.getRound(orgKey, roundId))!;
 }
 
