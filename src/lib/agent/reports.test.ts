@@ -43,7 +43,7 @@ describe("files the agent makes", () => {
     const file = x.href.split("/").pop()!.split("?")[0];
     const got = await readReport("org-r", "u1", file);
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(Buffer.from(got!.body));
+    await wb.xlsx.load(got!.body.buffer.slice(got!.body.byteOffset, got!.body.byteOffset + got!.body.byteLength) as ArrayBuffer);
     expect(wb.worksheets.map((w) => w.name)).toEqual(["Summary", "Open invoices", "Notes"]);
     const ws = wb.getWorksheet("Open invoices")!;
     expect(ws.getRow(1).values).toEqual([undefined, "Invoice", "Supplier", "Total"]);
