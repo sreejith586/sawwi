@@ -42,6 +42,7 @@ every call; every token logged with a price). Read `docs/ARCHITECTURE.md` §1–
 | Tests | 54 Vitest files; CI runs test, typecheck, lint and build on every PR |
 | Production | https://sawwiapp.ai on Vercel (Frankfurt) + Neon Postgres + private Vercel Blob. Stays with Hypermax; see §7 |
 | Last merged work | PR #80: the Inbox across the app and agent reports as files (D-121, D-123) |
+| In flight while this was written | A dashboard with drill-down charts and a Reports section (`feature/dashboard-and-reports`, no PR yet). Rebuild the package after it merges (§13) so it is included. |
 
 **Phases 1–9 are built.** Phase 8 (email and SEO) is done even though the "Phase status" row in
 `docs/PROGRESS.md` still says "In review" (its PRs #25, #26, #28 merged on 8 Nov). Phase 9 (Automation)
