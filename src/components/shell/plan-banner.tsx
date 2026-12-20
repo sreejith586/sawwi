@@ -20,7 +20,7 @@ export async function PlanBanner() {
   const blocked = !e.ok;
 
   return (
-    <div className={`border-b px-4 py-2 text-center text-sm sm:px-8 ${blocked ? "border-danger/20 bg-danger-soft text-danger" : "border-warn/20 bg-warn-soft text-warn"}`}>
+    <div className={`border-b px-4 py-2 text-center text-xs leading-relaxed sm:px-8 sm:text-sm ${blocked ? "border-danger/20 bg-danger-soft text-danger" : "border-warn/20 bg-warn-soft text-warn"}`}>
       {e.ok ? (
         <>
           Your free trial ends in {e.daysLeft} day{e.daysLeft === 1 ? "" : "s"}. Then the workspace moves to the Free plan.{" "}
@@ -38,7 +38,7 @@ export async function PlanBanner() {
 /** The live demo store (D-32): shared, invented data, reset daily. */
 function DemoBanner({ resetIn }: { resetIn: string }) {
   return (
-    <div className="border-b border-accent/20 bg-accent-soft px-4 py-2 text-center text-sm text-accent sm:px-8">
+    <div className="border-b border-accent/20 bg-accent-soft px-4 py-2 text-center text-xs leading-relaxed text-accent sm:px-8 sm:text-sm">
       You&apos;re in the live demo: invented data, shared with other visitors, reset in {resetIn} (00:00 UTC). Start a
       reconciliation and click <strong>Fill with demo data</strong>.{" "}
       <Link href="/signup" className="font-medium underline underline-offset-4" {...ctaAttrs("start_free", "plan_banner")}>

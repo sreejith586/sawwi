@@ -8,7 +8,7 @@ const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", 
 /** The "upload this period's files" inbox, on Home and the Schedules page. */
 export function DueList({ rows, canStart }: { rows: ScheduleRow[]; canStart: boolean }) {
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
       {rows.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
           <span aria-hidden className={`size-2 shrink-0 rounded-full ${r.state === "started" ? "bg-info" : "bg-warn"}`} />

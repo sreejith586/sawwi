@@ -6,6 +6,7 @@ import { labelOf, ROLES } from "@/lib/profile/options";
 import { canManageTeam, getCurrentSession } from "@/lib/saas/session";
 import { orgOwner } from "@/lib/saas/store";
 import { MembersPanel } from "./members-panel";
+import { LoadingState } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Accounts" };
 
@@ -23,7 +24,7 @@ async function Members() {
 
 export default function AccountsPage() {
   return (
-    <Suspense fallback={<p className="text-muted">Loading team…</p>}>
+    <Suspense fallback={<LoadingState label="Loading team…" />}>
       <Members />
     </Suspense>
   );

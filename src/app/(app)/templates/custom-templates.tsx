@@ -1,17 +1,17 @@
 import { deleteTemplate } from "@/app/actions/insights";
 import { startRun } from "@/app/actions/runs";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, cardClass, SectionHeader } from "@/components/ui";
 import type { Template } from "@/lib/templates/types";
 
 // Templates this workspace saved from custom reconciliations, shown above the catalogue.
 export function CustomTemplates({ templates }: { templates: Template[] }) {
   if (templates.length === 0) return null;
   return (
-    <section className="mt-6">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Your templates · {templates.length}</h2>
-      <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <section className="mt-8">
+      <SectionHeader title="Your templates" count={templates.length} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {templates.map((t) => (
-          <div key={t.id} className="flex flex-col rounded-xl border border-border bg-surface p-5">
+          <div key={t.id} className={`${cardClass} flex flex-col p-5`}>
             <p className="text-xs text-muted">Saved by your team · tolerance ± {t.links[0]?.amount?.tolerance ?? 0}</p>
             <h3 className="mt-2 font-semibold tracking-tight">{t.title}</h3>
             <p className="mt-1.5 line-clamp-3 text-sm text-muted">{t.summary}</p>

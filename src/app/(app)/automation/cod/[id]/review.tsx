@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ConfirmPushDialog, money, ResultList, StatusPill, type Status } from "@/components/automation/shared";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, PageHeader } from "@/components/ui";
 import { approveRemittancesAction, discardRemittanceAction, pushRemittancesAction, saveRemittanceAction, unapproveRemittanceAction } from "@/app/actions/cod";
 import { parcelKey, type ParcelAction, type RemittanceDraft, type RemittanceReview } from "@/lib/automation/cod/remittance";
 
@@ -87,17 +87,25 @@ export function RemittanceReviewPage({ view, target, canEdit }: { view: View; ta
     });
 
   return (
-    <div className="mt-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {view.courier} · {view.batchId}
-        </h1>
-        <StatusPill status={view.status} />
-        {dirty && <span className="text-xs text-warn">Unsaved changes</span>}
-      </div>
-      <p className="mt-1 text-sm text-muted">
+    <div>
+      <PageHeader
+        title={
+          <>
+            {view.courier} · {view.batchId}
+          </>
+        }
+        badge={
+          <>
+            <StatusPill status={view.status} />
+            {dirty && <span className="text-xs font-medium text-warn">Unsaved changes</span>}
+          </>
+        }
+        description={
+          <>
         {view.draft.parcels.length} parcels · collected {money(r.totals.collected, ccy)} · fees {money(r.totals.fees + r.totals.vat, ccy)} · remitted {money(r.totals.net, ccy)} · from {view.fileName}
-      </p>
+          </>
+        }
+      />
 
       {view.erp && (
         <p className="mt-4 rounded-lg bg-brand-soft px-4 py-3 text-sm">
@@ -145,7 +153,7 @@ export function RemittanceReviewPage({ view, target, canEdit }: { view: View; ta
 
       <section className="mt-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="text-sm font-semibold">Parcels</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">Parcels</h2>
           <label className="text-xs text-muted">
             Posting date{" "}
             <input type="date" className="ml-1 h-8 rounded-md border border-border bg-surface px-2 text-sm" value={postingDate} disabled={locked} onChange={(e) => setPostingDate(e.target.value)} />
@@ -214,7 +222,7 @@ export function RemittanceReviewPage({ view, target, canEdit }: { view: View; ta
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="min-w-0">
-          <h2 className="text-sm font-semibold">Customer payments</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">Customer payments</h2>
           <div className="mt-2 overflow-x-auto rounded-xl border border-border">
             <table data-clarity-mask="True" className="w-full min-w-[26rem] text-sm">
               <thead className="bg-surface-muted text-left text-xs text-muted">
@@ -237,7 +245,7 @@ export function RemittanceReviewPage({ view, target, canEdit }: { view: View; ta
           </div>
         </section>
         <section className="min-w-0">
-          <h2 className="text-sm font-semibold">Journal: bank, fees and clearing</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">Journal: bank, fees and clearing</h2>
           <div className="mt-2 overflow-x-auto rounded-xl border border-border">
             <table data-clarity-mask="True" className="w-full min-w-[26rem] text-sm">
               <thead className="bg-surface-muted text-left text-xs text-muted">

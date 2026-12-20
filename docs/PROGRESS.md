@@ -26,8 +26,9 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| Supplier ordering: AI-drafted supplier emails (D-120) | `feature/supplier-ordering-ai-drafts` | #77 | Supplier ordering session |
-| Inbox: work email by rule, routed to the automations, Didn't come in, Find an email (D-121) | `feature/inbox` (stacked on #77) | this PR | Supplier ordering session |
+| Supplier ordering: AI-drafted supplier emails (D-120) | `feature/supplier-ordering-ai-drafts` | #77 (merged) | Supplier ordering session |
+| Inbox: work email by rule, routed to the automations, Didn't come in, Find an email (D-121) | `feature/inbox` (stacked on #77) | #78 (merged) | Supplier ordering session |
+| Modern UI across the signed-in app (D-122) | `feature/modern-ui` | this PR | Modern UI session |
 
 Merged on 20 Dec 2026: each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
 
@@ -47,6 +48,15 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
+- **Modern UI across the signed-in app** (D-122, `feature/modern-ui`). Look and navigation only: no behaviour, route or copy-meaning changes.
+  - **Shared pieces** (`components/ui.tsx`, `components/link-tabs.tsx`): one page header, card, section header, stat tile, empty state, skeleton loading state, segmented filter tabs, drop zone and button set, used on every page instead of one-off markup.
+  - **Navigation:** the sidebar lists each live automation under Automate (Overview, Purchase invoices, Three-way match, Supplier ordering, Settlements, COD remittances); the top bar shows breadcrumbs; the back link above a title is phone-only. One map for both in `components/shell/nav.ts`.
+  - **Pages:** Home (stat tiles, recent list with icons, first-run steps), Automation hub (two-column cards, the whole card opens the automation), each automation's page and review header, Reconciliations, Templates, Schedules, Settings and Admin tabs, usage dashboard.
+  - **Loading:** every "Loading …" line is now skeleton rows (words kept for screen readers).
+  - **Phones:** logo mark plus page name in the top bar, scrollable tabs with the current one in view, smaller banners, 36 px nav rows.
+  - **Checked in the browser** (live demo): Home, Automation, Purchase invoices queue and an invoice review, COD remittances, Supplier ordering, Templates, Schedules, Reconciliations, Settings (General, Usage, Connections), in light and dark and at 375 px wide; no console errors.
+  - **Inbox** (D-121, #78, merged while this was in progress): rebased on it; its sidebar entry moved into `NAV_GROUPS` in `nav.ts` and its page header uses `PageHeader`.
+  - **Not covered:** the marketing site and onboarding.
 - **Inbox** (D-121, `feature/inbox`, stacked on #77).
   - **New:** **Inbox** in the sidebar under Workspace, below Home (`/inbox`), showing the user's own mailbox's work email, with neutral copy.
     - **Threads:** who it's with (supplier, courier, marketplace or payment provider, contact), unread, files to send on, and where its emails went.

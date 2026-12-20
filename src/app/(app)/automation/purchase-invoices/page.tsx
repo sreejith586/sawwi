@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AUTOMATION_ICONS } from "@/components/shell/nav";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { isDemoOrg } from "@/lib/demo/demo";
@@ -11,6 +11,7 @@ import { getMasterData } from "@/lib/automation/purchase-invoices/store";
 import { llmAvailable } from "@/lib/mapping/llm";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { Queue, type QueueRow } from "./queue";
+import { LoadingState, PageHeader } from "@/components/ui";
 
 /** OCR of a scan plus an AI reading (D-69) can take a while; this covers the server actions on the page too. */
 export const maxDuration = 300;
@@ -58,19 +59,23 @@ async function Workspace() {
 }
 
 export default function PurchaseInvoicesPage() {
+  const Icon = AUTOMATION_ICONS["purchase-invoices"]!;
   return (
     <div>
-      <Link href="/automation" className="text-sm text-muted hover:text-foreground">
-        ← Automation
-      </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight">Purchase invoices</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted">
-        Upload supplier invoices as PDFs, including scans. Sawwi reads each one into a draft and matches its lines to open purchase orders and their goods
-        receipts (GRNs). Review the drafts, approve them one at a time or in bulk, then download them as Excel or CSV, or push them to Business Central:
-        against the purchase order where the goods were received, otherwise as an unposted purchase invoice. Invoices Sawwi can&apos;t read wait under
-        Failed for a retry or to be typed in.
-      </p>
-      <Suspense fallback={<p className="mt-6 text-muted">Loading invoices…</p>}>
+      <PageHeader
+        back={{ href: "/automation", label: "Automation" }}
+        icon={<Icon className="size-5" />}
+        title="Purchase invoices"
+        description={
+          <>
+          Upload supplier invoices as PDFs, including scans. Sawwi reads each one into a draft and matches its lines to open purchase orders and their goods
+          receipts (GRNs). Review the drafts, approve them one at a time or in bulk, then download them as Excel or CSV, or push them to Business Central:
+          against the purchase order where the goods were received, otherwise as an unposted purchase invoice. Invoices Sawwi can&apos;t read wait under
+          Failed for a retry or to be typed in.
+          </>
+        }
+      />
+      <Suspense fallback={<LoadingState label="Loading invoices…" />}>
         <Workspace />
       </Suspense>
     </div>

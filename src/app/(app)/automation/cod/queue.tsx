@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { ConfirmPushDialog, money, ResultList, StatusPill, type Status } from "@/components/automation/shared";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, dropzoneClass, emptyNoticeClass, segmentClass, segmentGroupClass, UploadGlyph } from "@/components/ui";
 import { approveRemittancesAction, captureCodSampleAction, pushRemittancesAction, rematchCodAction, updateCodSettingsAction } from "@/app/actions/cod";
 
 // The COD remittance queue (D-74): every batch's parcels, what's applied and what needs a decision;
@@ -106,7 +106,7 @@ function Setup(props: Pick<Props, "settings" | "erp" | "canEdit" | "target" | "t
   );
 
   return (
-    <section className="rounded-xl border border-border bg-surface">
+    <section className="rounded-xl border border-border bg-surface shadow-xs">
       <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="font-medium">Accounts and batches</span>
         <span className={`text-xs ${missing ? "text-warn" : "text-muted"}`}>{missing ? `${missing} account${missing === 1 ? "" : "s"} to choose` : props.target ? props.target.label : "CSV only"}</span>
@@ -320,9 +320,10 @@ export function CodQueue(props: Props) {
               e.preventDefault();
               void upload([...e.dataTransfer.files]);
             }}
-            className="flex cursor-pointer flex-col items-center rounded-xl border border-dashed border-border p-8 text-center hover:bg-surface-muted/50"
+            className={dropzoneClass}
           >
             <input ref={fileRef} type="file" accept=".csv,.tsv,.txt,.xlsx,.pdf" multiple className="sr-only" disabled={Boolean(uploading)} onChange={(e) => void upload([...(e.target.files ?? [])])} />
+            <UploadGlyph />
             <span className="font-medium">Drop COD remittance reports here, or click to choose</span>
             <span className="mt-1 text-sm text-muted">As the courier sends them: CSV, Excel or PDF, with AWB, order reference, collected, fee and net.</span>
           </label>
@@ -351,9 +352,9 @@ export function CodQueue(props: Props) {
 
       <section>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-border p-0.5" role="tablist" aria-label="Filter remittances">
+          <div className={segmentGroupClass} role="tablist" aria-label="Filter remittances">
             {FILTERS.map((f) => (
-              <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)} className={`rounded-md px-3 py-1 text-sm ${filter === f.id ? "bg-brand-soft font-medium text-foreground" : "text-muted hover:text-foreground"}`}>
+              <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)} className={segmentClass(filter === f.id)}>
                 {f.label} <span className="text-xs text-muted">{counts[f.id]}</span>
               </button>
             ))}
@@ -387,9 +388,9 @@ export function CodQueue(props: Props) {
         )}
 
         {shown.length === 0 ? (
-          <p className="mt-6 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">{props.rows.length === 0 ? "No remittances yet." : "Nothing here."}</p>
+          <p className={emptyNoticeClass}>{props.rows.length === 0 ? "No remittances yet." : "Nothing here."}</p>
         ) : (
-          <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface">
+          <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface shadow-xs">
             <table data-clarity-mask="True" className="w-full min-w-[56rem] text-sm">
               <thead className="bg-surface-muted text-left text-xs text-muted">
                 <tr>

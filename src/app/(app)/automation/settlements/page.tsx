@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AUTOMATION_ICONS } from "@/components/shell/nav";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BUCKETS } from "@/lib/automation/settlements/buckets";
@@ -9,6 +9,7 @@ import { isDemoOrg } from "@/lib/demo/demo";
 import { blobEnabled } from "@/lib/files/storage";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { SettlementQueue, type SettlementRow } from "./queue";
+import { LoadingState, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Marketplace settlements" };
 export const maxDuration = 120;
@@ -59,18 +60,22 @@ async function Workspace() {
 }
 
 export default function SettlementsPage() {
+  const Icon = AUTOMATION_ICONS["marketplace-settlements"]!;
   return (
     <div>
-      <Link href="/automation" className="text-sm text-muted hover:text-foreground">
-        ← Automation
-      </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight">Marketplace settlements</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted">
-        Upload settlement reports from Amazon, Noon or any marketplace (CSV, Excel or PDF). Sawwi turns each settlement into one balanced journal entry: sales,
-        refunds, fees, VAT on fees and ads on their accounts, and the payout on your clearing account. Review, approve, then download CSV or add the lines to a
-        Business Central journal batch, unposted.
-      </p>
-      <Suspense fallback={<p className="mt-6 text-muted">Loading settlements…</p>}>
+      <PageHeader
+        back={{ href: "/automation", label: "Automation" }}
+        icon={<Icon className="size-5" />}
+        title="Marketplace settlements"
+        description={
+          <>
+          Upload settlement reports from Amazon, Noon or any marketplace (CSV, Excel or PDF). Sawwi turns each settlement into one balanced journal entry: sales,
+          refunds, fees, VAT on fees and ads on their accounts, and the payout on your clearing account. Review, approve, then download CSV or add the lines to a
+          Business Central journal batch, unposted.
+          </>
+        }
+      />
+      <Suspense fallback={<LoadingState label="Loading settlements…" />}>
         <Workspace />
       </Suspense>
     </div>

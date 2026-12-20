@@ -19,7 +19,7 @@ export async function EnvironmentBanner() {
   const m = await modeFor();
   if (!m || m.mode !== "sandbox") return null;
   return (
-    <div role="status" className="border-b border-warn/30 bg-warn-soft px-4 py-2 text-center text-sm text-warn sm:px-8">
+    <div role="status" className="border-b border-warn/30 bg-warn-soft px-4 py-2 text-center text-xs leading-relaxed text-warn sm:px-8 sm:text-sm">
       <strong>Sandbox mode.</strong> Imports, matching and pushes use your sandbox connections only; nothing reaches your live systems.{" "}
       <Link href="/settings/connections" className="font-medium underline underline-offset-4">
         Switch to Production

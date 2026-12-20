@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { MATCHED_BY, money, PushDialog, ResultList, StatusPill, type Status } from "@/components/automation/shared";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, PageHeader } from "@/components/ui";
 import type { ErpOpenOrderLine, ErpReceipt } from "@/lib/connectors/types";
 import { PdfResizeHandle, usePdfSplit } from "./pdf-split";
 import { PoMatch } from "./po-match";
@@ -238,20 +238,26 @@ export function Review({
 
   return (
     // Invoice contents: masked in Clarity even if the app shell's mask is ever lifted (D-97).
-    <div className="mt-3" data-clarity-mask="True">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{draft.invoiceNumber || view.fileName}</h1>
-        <StatusPill status={view.status} />
-        {dirty && <span className="text-xs text-warn">Unsaved changes</span>}
-      </div>
-      <p className="mt-1 text-sm text-muted">
+    <div data-clarity-mask="True">
+      <PageHeader
+        title={draft.invoiceNumber || view.fileName}
+        badge={
+          <>
+            <StatusPill status={view.status} />
+            {dirty && <span className="text-xs font-medium text-warn">Unsaved changes</span>}
+          </>
+        }
+        description={
+          <>
         {draft.supplierName || "Unknown supplier"} ·{" "}
         {view.status === "failed"
           ? "not read yet: type it in from the PDF"
           : `read from ${view.source.ai?.used === "ai" ? "the PDF by AI (the text reader fell short)" : (METHOD[view.source.method] ?? view.source.method)}`}
         {view.source.ocr ? ` (${view.source.ocr.confidence}% confidence: check the figures against the scan)` : ""}
         {view.source.layout === "remembered" ? " · this supplier's layout was remembered" : view.source.layout === "learned" ? " · layout learned for next time" : ""}
-      </p>
+          </>
+        }
+      />
 
       {view.status === "failed" && view.failure && (
         <div className="mt-4 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm">
@@ -304,7 +310,7 @@ export function Review({
             data={`/api/automation/purchase-invoices/${view.id}/pdf#view=FitH`}
             type="application/pdf"
             // While dragging, the PDF viewer would swallow the pointer.
-            className={`h-[70vh] w-full rounded-xl border border-border bg-surface-muted lg:h-[calc(100dvh-8rem)] ${resizing ? "pointer-events-none" : ""}`}
+            className={`h-[70vh] w-full rounded-xl border border-border bg-surface-muted shadow-xs lg:h-[calc(100dvh-8rem)] ${resizing ? "pointer-events-none" : ""}`}
           >
             <p className="p-4 text-sm">
               Your browser can&apos;t show the PDF here.{" "}
@@ -521,7 +527,7 @@ export function Review({
           </fieldset>
 
           <div>
-            <h2 className="text-sm font-semibold">Checks</h2>
+            <h2 className="text-[15px] font-semibold tracking-tight">Checks</h2>
             <ul className="mt-2 space-y-1 text-sm">
               {review.checks.map((c) => (
                 <li key={c.id} className={c.ok ? "text-success" : "text-danger"}>
