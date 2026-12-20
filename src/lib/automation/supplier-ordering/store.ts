@@ -3,6 +3,7 @@ import { getDb, type Db } from "@/lib/db";
 import type { ParsedDemand } from "./demand";
 import type { NettingResult, NettingSettings } from "./netting";
 import type { OrderLine, Override } from "./allocate";
+import type { DraftFacts } from "./draft-ai";
 import type { Quote, RfqSnapshot } from "./rfq";
 
 // All SQL for supplier ordering (D-110, migration 14). Every query is scoped by org key, so a
@@ -737,8 +738,18 @@ export type Draft = {
   /** The mailbox it went out from, and its address (D-115). */
   sentConnectionId: string | null;
   sentFrom: string | null;
+  /** Who wrote the text (D-120): the AI, the demo's sample writer, or the template. */
+  author: DraftAuthor;
+  /** The template's text, for "Use the template instead". */
+  templateBody: string | null;
+  /** What the draft was written from, for a rewrite. */
+  facts: DraftFacts | null;
+  /** Why it's the template when AI drafting was tried (off, over the limit, or its text didn't match the round). */
+  aiNote: string | null;
   updatedAt: string;
 };
+
+export type DraftAuthor = "ai" | "demo" | "template";
 
 const toDraft = (r: AnyRow): Draft => ({
   id: String(r.id),
@@ -762,15 +773,22 @@ const toDraft = (r: AnyRow): Draft => ({
   sentMessageId: r.sent_message_id ? String(r.sent_message_id) : null,
   sentConnectionId: r.sent_connection_id ? String(r.sent_connection_id) : null,
   sentFrom: r.sent_from ? String(r.sent_from) : null,
+  author: (["ai", "demo"].includes(String(r.author)) ? String(r.author) : "template") as DraftAuthor,
+  templateBody: r.template_body ? String(r.template_body) : null,
+  facts: r.facts_json ? (JSON.parse(String(r.facts_json)) as DraftFacts) : null,
+  aiNote: r.ai_note ? String(r.ai_note) : null,
   updatedAt: String(r.updated_at),
 });
 
-export async function insertDraft(orgKey: string, d: Pick<Draft, "roundId" | "supplierId" | "rfqId" | "confirmationId" | "kind" | "to" | "subject" | "body" | "attachment" | "threadId" | "inReplyTo" | "createdBy">): Promise<Draft> {
+export async function insertDraft(
+  orgKey: string,
+  d: Pick<Draft, "roundId" | "supplierId" | "rfqId" | "confirmationId" | "kind" | "to" | "subject" | "body" | "attachment" | "threadId" | "inReplyTo" | "createdBy"> & Partial<Pick<Draft, "author" | "templateBody" | "facts" | "aiNote">>,
+): Promise<Draft> {
   const id = randomUUID();
   const t = now();
   await getDb().run(
-    `INSERT INTO ordering_drafts (id, org_key, round_id, supplier_id, rfq_id, confirmation_id, kind, to_addrs, subject, body, attachment_json, thread_id, in_reply_to, status, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?)`,
+    `INSERT INTO ordering_drafts (id, org_key, round_id, supplier_id, rfq_id, confirmation_id, kind, to_addrs, subject, body, attachment_json, thread_id, in_reply_to, status, created_by, created_at, updated_at, author, template_body, facts_json, ai_note)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?)`,
     id,
     orgKey,
     d.roundId,
@@ -787,8 +805,23 @@ export async function insertDraft(orgKey: string, d: Pick<Draft, "roundId" | "su
     d.createdBy,
     t,
     t,
+    d.author ?? "template",
+    d.templateBody ?? null,
+    d.facts ? JSON.stringify(d.facts) : null,
+    d.aiNote ?? null,
   );
   return (await getDraft(orgKey, id))!;
+}
+
+/** New text for a draft still waiting: the template again, or an AI rewrite (D-120). */
+export async function setDraftBody(orgKey: string, id: string, body: string, author: DraftAuthor, aiNote: string | null) {
+  await getDb().run("UPDATE ordering_drafts SET body = ?, author = ?, ai_note = ?, updated_at = ? WHERE org_key = ? AND id = ? AND status IN ('draft', 'failed')", body, author, aiNote, now(), orgKey, id);
+}
+
+/** AI drafts written for this workspace in the last 24 hours, for the daily cap (D-120). */
+export async function aiDraftsSince(orgKey: string, since: string): Promise<number> {
+  const r = await getDb().get<AnyRow>("SELECT COUNT(*) AS n FROM llm_usage WHERE org_key = ? AND purpose = 'supplier_email_draft' AND created_at >= ?", orgKey, since);
+  return Number(r?.n ?? 0);
 }
 
 export async function getDraft(orgKey: string, id: string): Promise<Draft | undefined> {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { LocalTime } from "@/components/local-time";
 import { buttonClass } from "@/components/ui";
-import { approveDraftAction, discardDraftAction, draftMailAction, draftReplyAction, editDraftAction, syncMailAction, applyEmailPricesAction } from "@/app/actions/supplier-ordering";
+import { approveDraftAction, discardDraftAction, draftMailAction, draftReplyAction, editDraftAction, rewriteDraftAction, syncMailAction, applyEmailPricesAction, restoreTemplateAction } from "@/app/actions/supplier-ordering";
 import type { MailView, ThreadView } from "@/lib/automation/supplier-ordering/mail";
 import { lineRef } from "@/lib/automation/supplier-ordering/rfq";
 import type { Draft, Round } from "@/lib/automation/supplier-ordering/store";
@@ -131,7 +131,7 @@ export function MailPanel(props: { round: Round; view: MailView; step: "prices" 
         </p>
         <div className="mt-2 space-y-2">
           {open.map((d) => (
-            <DraftCard key={d.id} d={d} canEdit={props.canEdit} canSend={!noMailbox} busy={busy} onApprove={() => act(() => approveDraftAction(d.id), () => `Sent to ${d.supplier}.`)} onDiscard={() => act(() => discardDraftAction(d.id))} onError={props.onError} />
+            <DraftCard key={`${d.id}-${d.updatedAt}`} d={d} aiDrafts={view.aiDrafts} canEdit={props.canEdit} canSend={!noMailbox} busy={busy} onApprove={() => act(() => approveDraftAction(d.id), () => `Sent to ${d.supplier}.`)} onDiscard={() => act(() => discardDraftAction(d.id))} onError={props.onError} />
           ))}
           {sent.length > 0 && (
             <ul className="space-y-0.5 text-xs text-muted">
@@ -169,8 +169,18 @@ export function MailPanel(props: { round: Round; view: MailView; step: "prices" 
   );
 }
 
-function DraftCard(props: { d: MailView["drafts"][number]; canEdit: boolean; canSend: boolean; busy: boolean; onApprove: () => void; onDiscard: () => void; onError: (e?: string) => void }) {
+function DraftCard(props: { d: MailView["drafts"][number]; aiDrafts: MailView["aiDrafts"]; canEdit: boolean; canSend: boolean; busy: boolean; onApprove: () => void; onDiscard: () => void; onError: (e?: string) => void }) {
   const { d } = props;
+  const [asking, setAsking] = useState(false);
+  const [instruction, setInstruction] = useState("");
+  const [working, work] = useTransition();
+  const rewrite = () =>
+    work(async () => {
+      const r = await rewriteDraftAction(d.id, instruction);
+      props.onError(r.error);
+      if (!r.error) setAsking(false);
+    });
+  const backToTemplate = () => work(async () => props.onError((await restoreTemplateAction(d.id)).error));
   const [editing, setEditing] = useState(false);
   const [to, setTo] = useState(d.to.join(", "));
   const [subject, setSubject] = useState(d.subject);
@@ -196,6 +206,16 @@ function DraftCard(props: { d: MailView["drafts"][number]; canEdit: boolean; can
             {d.threadId ? " · in the supplier's thread" : " · new thread"}
           </p>
           {d.status === "failed" && <p className="text-xs text-danger">Not sent: {d.error}</p>}
+          <p className="mt-0.5 text-[11px]">
+            {d.author === "ai" ? (
+              <span className="rounded-full bg-info-soft px-1.5 py-0.5 font-medium text-info">Written by AI: check it against the sheet</span>
+            ) : d.author === "demo" ? (
+              <span className="rounded-full bg-info-soft px-1.5 py-0.5 font-medium text-info">Written by the demo&apos;s sample writer</span>
+            ) : (
+              <span className="text-muted">Template</span>
+            )}
+            {d.aiNote && <span className="ml-1.5 text-muted">{d.aiNote}</span>}
+          </p>
         </div>
         {props.canEdit && d.status !== "sending" && (
           <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -218,6 +238,39 @@ function DraftCard(props: { d: MailView["drafts"][number]; canEdit: boolean; can
         )}
         {d.status === "sending" && <span className="text-xs text-muted">Sending…</span>}
       </div>
+      {props.canEdit && (d.status === "draft" || d.status === "failed") && (d.author !== "template" || props.aiDrafts !== "off") && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
+          {d.author !== "template" && d.templateBody && (
+            <button type="button" className="text-muted underline underline-offset-2 hover:text-foreground" disabled={working || props.busy} onClick={backToTemplate}>
+              Use the template instead
+            </button>
+          )}
+          {props.aiDrafts !== "off" && d.facts && !asking && (
+            <button type="button" className="text-brand underline underline-offset-2" disabled={working || props.busy} onClick={() => setAsking(true)}>
+              Rewrite…
+            </button>
+          )}
+          {asking && (
+            <span className="flex flex-wrap items-center gap-2">
+              <input
+                aria-label="How to rewrite it"
+                className={`${input} h-8 w-72`}
+                placeholder="e.g. more formal, ask for delivery by Thursday"
+                value={instruction}
+                maxLength={300}
+                onChange={(e) => setInstruction(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && instruction.trim() && rewrite()}
+              />
+              <button type="button" className={buttonClass("secondary")} disabled={working || !instruction.trim()} onClick={rewrite}>
+                {working ? "Rewriting…" : "Rewrite"}
+              </button>
+              <button type="button" className="text-muted underline underline-offset-2" disabled={working} onClick={() => setAsking(false)}>
+                Cancel
+              </button>
+            </span>
+          )}
+        </div>
+      )}
       {editing && (
         <div className="mt-2 space-y-2">
           <input aria-label="To" className={`${input} h-8 w-full`} value={to} onChange={(e) => setTo(e.target.value)} />
