@@ -16,7 +16,7 @@ _Updated in every commit. Newest first within each section._
 | 6 | Usage/cost dashboard, scheduled runs, connectors (marketplace APIs, ERP, bank feeds) | Done (#5–#15): usage dashboard (D-25), scheduled runs (D-26), connector framework + Shopify, Business Central and Magento 2 (D-27–D-30), demo store with demo data for all 23 templates (D-31, D-32, D-36), chat sidebar (D-33, D-34, D-35). QuickBooks Online, Xero and NetSuite (D-80–D-85, #46). Live checks and open decisions below |
 | 8 | Email through Resend (reminders, "ready to review" notices, password reset) and public SEO pages (D-44) | In review: email foundation, reminders and notices (D-45, #25); password reset (D-46, #26, based on #25); SEO pages (D-47, this PR, based on #26) |
 | 7 | Go live on Vercel + Neon (D-37): Postgres everywhere (PGlite in dev/tests), private Blob uploads, connector keyring, Vercel deploy, jobs table + Vercel Cron | Done: live at sawwiapp.ai (D-43). Merged: scope (D-37, #16), Postgres everywhere (D-38, #17), files in private Blob (D-39, #18), connector key ring (D-40, #19), Vercel deploy (D-41, #20), docs (#21), jobs table + Vercel Cron (D-42, #22 → #24) |
-| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58). Planned: supplier ordering (D-109, `docs/plans/supplier-ordering.md`); Phase 1, "What to order" (D-110, #67); demand from BC sales orders (D-111, #68); Phase 2, price requests (D-112, #69); Phase 3, allocate and export (D-113, #70); Phase 4, supplier mail through Gmail (D-114, #71); each user's own Gmail (D-115, #72); Phase 5, POs created in Business Central (D-116, #75); undo "Sent it myself" (D-117, #73); the chat agent covers every automation (D-118, in review) |
+| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58). Planned: supplier ordering (D-109, `docs/plans/supplier-ordering.md`); Phase 1, "What to order" (D-110, #67); demand from BC sales orders (D-111, #68); Phase 2, price requests (D-112, #69); Phase 3, allocate and export (D-113, #70); Phase 4, supplier mail through Gmail (D-114, #71); each user's own Gmail (D-115, #72); Phase 5, POs created in Business Central (D-116, #75); undo "Sent it myself" (D-117, #73); the chat agent covers every automation (D-118, #74); agent undo and Create in Business Central (D-119, in review) |
 
 ## In flight
 
@@ -26,9 +26,9 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| The chat agent covers every automation (D-118) | `feature/agent-supplier-ordering-tools` | this PR | Storage/ops session |
+| The chat agent can undo "Sent it myself" and create orders in Business Central (D-119) | `feature/agent-undo-and-bc-po-tools` | this PR | Storage/ops session |
 
-Merged on 20 Dec 2026: each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75).
+Merged on 20 Dec 2026: each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
 
 Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67); demand from BC sales orders and the Aramex correction (D-111, #68); price requests and returned sheets (D-112, #69); pick suppliers, confirm, order sheets and BC PO workbook (D-113, #70); supplier mail through Gmail (D-114, #71); each user's own Gmail (D-115, #72).
 
@@ -46,14 +46,19 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
-- **The chat agent covers every automation** (D-118, `feature/agent-supplier-ordering-tools`).
+- **The chat agent can undo "Sent it myself" and create orders in Business Central** (D-119, `feature/agent-undo-and-bc-po-tools`).
+  - **Undo:** "undo the sent mark for First Up" puts that supplier's price request (or one order) back to not sent, with the same rules as the page's Undo: only a hand-made mark, only before anything comes back.
+  - **Create in Business Central:** a card for the confirmed orders, built from Business Central's own check. Orders BC would refuse or already has are named and left out. Confirming creates each once.
+  - **State:** the agent sees each order's state in Business Central (not created, PO number, or failed).
+  - 2 new tests (undo for the named supplier, refused once a sheet is back, viewers refused; a card that creates each confirmed order once, then isn't offered again).
+- **The chat agent covers every automation** (D-118, `feature/agent-supplier-ordering-tools`, #74, merged 20 Dec 2026).
   - **Why:** asked to undo a supplier ordering "Sent it myself", the agent had no tool for it and undid a purchase invoice's approval instead.
   - **Supplier ordering:** it reads a round (step, each supplier's price request, replies, prices, who gets each line, orders, mail and drafts) and gives download links. It makes changes that stay in Sawwi: ask for prices, choose or move suppliers, exchange rates, typed prices, check mail, draft emails, mark "Sent it myself" when you say you did, withdraw a confirmation.
   - **Cards you confirm:** sending drafts from your own Gmail, emailing price requests or orders from Sawwi, confirming orders. Anything changed before you click is refused.
   - **COD remittances and settlements:** it lists and opens them, gives CSV links, and approves or pushes through a card.
   - **Instructions:** it now knows every automation and connection, and is told never to do a different action when it has no tool for what you asked.
   - 5 new tests (the demo round end to end through the agent, cards cancelled and confirmed, a change before the click refused, "Sent it myself" only for the named supplier, viewers read-only, COD and settlements).
-  - **Next:** agent tools for "Undo Sent it myself" (D-117, #73) and "Create in Business Central" (D-116, #75), both now merged.
+  - **Next:** agent tools for "Undo Sent it myself" and "Create in Business Central" (D-119).
 - **Supplier ordering, Phase 5: the confirmed POs created in Business Central** (D-116, `feature/supplier-ordering-phase-5-bc-po-push`, #75, merged 20 Dec 2026).
   - **New:** on Send orders, "Create in Business Central" on each order and "Create N in Business Central" for all.
     - Either shows a confirm step first: the company, every order with its lines and value, and anything BC would refuse (unknown or blocked vendor or item, missing location or currency). Nothing is created until "Create N in <company>".

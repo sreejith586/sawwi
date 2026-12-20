@@ -20,7 +20,7 @@ import type { Round } from "@/lib/automation/supplier-ordering/store";
 
 export type InvoiceActionKind = "approve" | "confirm_match" | "push" | "read_with_ai" | "retry_failed" | "delete";
 /** Supplier ordering (D-118): anything that reaches a supplier or signs off orders. */
-export type OrderingActionKind = "send_drafts" | "email_price_requests" | "email_orders" | "confirm_orders";
+export type OrderingActionKind = "send_drafts" | "email_price_requests" | "email_orders" | "confirm_orders" | "create_in_business_central";
 /** COD remittances and marketplace settlements (D-118): approve, or push to Business Central. */
 export type PostingActionKind = "cod_approve" | "cod_push" | "settlement_approve" | "settlement_push";
 export type ActionKind = InvoiceActionKind | OrderingActionKind | PostingActionKind;
@@ -214,13 +214,14 @@ async function run(orgKey: string, userId: string, a: AgentAction, opts: DecideO
 
 // ─── Supplier ordering (D-118) ─────────────────────────────────────────────
 
-const ORDERING_KINDS = new Set<ActionKind>(["send_drafts", "email_price_requests", "email_orders", "confirm_orders"]);
+const ORDERING_KINDS = new Set<ActionKind>(["send_drafts", "email_price_requests", "email_orders", "confirm_orders", "create_in_business_central"]);
 export const isOrderingKind = (k: ActionKind): k is OrderingActionKind => ORDERING_KINDS.has(k);
 
 const ORDERING_TITLES: Record<OrderingActionKind, [(n: number) => string, string]> = {
   send_drafts: [(n) => `Send ${n} email${n === 1 ? "" : "s"} from your Gmail`, "Each draft goes from your own Gmail as written, with its sheet attached, in the supplier's thread where there is one. Anything changed since this card was made is refused."],
   email_price_requests: [(n) => `Email ${n} price request${n === 1 ? "" : "s"}`, "Each supplier gets their price-request sheet by email from Sawwi, with replies coming to you."],
   email_orders: [(n) => `Email ${n} order${n === 1 ? "" : "s"}`, "Each supplier gets their confirmed order sheet by email from Sawwi, with replies coming to you."],
+  create_in_business_central: [(n) => `Create ${n} purchase order${n === 1 ? "" : "s"} in Business Central`, "Each confirmed order is created in Business Central as an unreleased purchase order, with Sawwi's reference on a comment line. Each is created once; an order changed since this card was made is refused."],
   confirm_orders: [(n) => `Confirm ${n} order${n === 1 ? "" : "s"}`, "Each order is confirmed as shown, one per supplier and location, ready to send and download for Business Central. A later change to its lines withdraws the confirmation."],
 };
 
@@ -252,6 +253,20 @@ export async function proposeOrdering(orgKey: string, userId: string, kind: Orde
       const none = chosen.find((r) => !r.emails.length);
       if (none) throw new OrderingError(`${none.name} has no email address on file. Add one under Suppliers, or leave them out.`);
       items = chosen.map((r) => ({ id: r.id, label: r.name, total: r.emails.join(", "), hash: r.updatedAt, note: r.sentAt ? "Already sent once: this sends it again." : undefined, href: roundPage(round, "prices") }));
+      break;
+    }
+    case "create_in_business_central": {
+      // Business Central's own check first, as the page's confirm step does; refused orders are named, not offered.
+      const view = await ordering.allocationView(orgKey, round);
+      const ids = view.groups.filter((g) => g.confirmation?.current && (!refs.rfqIds?.length || refs.rfqIds.includes(g.rfqId))).map((g) => g.confirmation!.id);
+      if (!ids.length) throw new OrderingError("There's no confirmed order to create. Confirm the orders first.");
+      const preview = await ordering.previewErpPush(orgKey, round.id, ids);
+      const todo = preview.orders.filter((o) => !o.created && o.problems.length === 0);
+      const done = preview.orders.filter((o) => o.created).map((o) => `${o.poRef} is already ${o.created!.poNumber ?? "created"}`);
+      const refused = preview.orders.filter((o) => !o.created && o.problems.length).map((o) => `${o.poRef} · ${o.supplier}: ${o.problems[0]}`);
+      if (!todo.length) throw new OrderingError(["Nothing to create.", ...done, ...refused].join(" "));
+      items = todo.map((o) => ({ id: o.confirmationId, label: `${o.poRef} · ${o.supplier} · ${o.location || "no location"}`, total: ccyMoney(o.value, o.currency), hash: o.hash, note: `${o.lines.length} line${o.lines.length === 1 ? "" : "s"} into ${preview.company}`, href: roundPage(round, "orders") }));
+      if (refused.length || done.length) items[0].note = `${items[0].note}. Left out: ${[...refused, ...done].join("; ")}`;
       break;
     }
     case "email_orders":
@@ -326,6 +341,15 @@ async function runOrdering(orgKey: string, userId: string, a: AgentAction, opts:
         out.push({ label: a.title, ok: false, message: failText(error, "The emails didn't go out.") });
       }
       return out;
+    }
+    case "create_in_business_central": {
+      // Each with the hash it was shown with; pushToErp claims each and never creates one twice.
+      const rs = await ordering.pushToErp(orgKey, round.id, a.invoices.map((i) => ({ confirmationId: i.id, hash: i.hash })), userId);
+      return rs.map((r) => ({
+        label: r.confirmationId,
+        ok: r.status === "created" || r.status === "found" || r.status === "already",
+        message: r.status === "created" ? `Created as ${r.poNumber}.` : r.status === "found" || r.status === "already" ? `Already in Business Central as ${r.poNumber ?? "a purchase order"}.` : (r.error ?? "Not created."),
+      }));
     }
     case "confirm_orders": {
       // Each with the lines it was shown with: an order changed since is refused, not confirmed.
