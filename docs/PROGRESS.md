@@ -23,13 +23,10 @@ _Updated in every commit. Newest first within each section._
 | Work | Branch | PR | Owner |
 | --- | --- | --- | --- |
 | UI polish (on request) | `ui-polish` | — | U/UX session |
-| Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
-| COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
-| Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| The Inbox across the app (D-121) and agent files (D-123) | `feature/inbox-journey-agent-files` | this PR | Supplier ordering session |
-| Dashboard and Reports (D-125) | `feature/dashboard-and-reports` | this PR | Dashboard and Reports session |
+| Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | #81 | Handover session |
+| In-flight table brought up to date | `docs/progress-after-dashboard` | this PR | Dashboard and Reports session |
 
-Merged on 20 Dec 2026: modern UI (D-122, #79); AI-drafted supplier emails (D-120, #77); the Inbox (D-121, #78); each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
+Merged on 20 Dec 2026: Dashboard and Reports (D-125, #82); the Inbox across the app and agent files (D-121, D-123, #80); modern UI (D-122, #79); AI-drafted supplier emails (D-120, #77); the Inbox (D-121, #78); each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
 
 Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67); demand from BC sales orders and the Aramex correction (D-111, #68); price requests and returned sheets (D-112, #69); pick suppliers, confirm, order sheets and BC PO workbook (D-113, #70); supplier mail through Gmail (D-114, #71); each user's own Gmail (D-115, #72).
 
@@ -41,9 +38,11 @@ Merged on 2 Dec 2026: homepage channel chips link to their reconciliation pages 
 
 Merged on 1 Dec 2026: Pull open POs (D-103, #56); fix for the slow invoice page (D-105, #57); Sandbox/Production mode per workspace (D-104, #58).
 
-Merged on 28 Nov 2026: three-way match workspace (D-101, #53); Vercel Web Analytics with cleaned paths (D-98, #48); Google Analytics 4 and Microsoft Clarity (D-97, #50); purchase invoices, three-way match and the chat agent (D-86–D-96, #47); QuickBooks Online, Xero and NetSuite connectors (D-80–D-85, #46, rebased on #47).
+Merged on 28 Nov 2026: free plan (D-99, #51); three-way match workspace (D-101, #53); Vercel Web Analytics with cleaned paths (D-98, #48); Google Analytics 4 and Microsoft Clarity (D-97, #50); purchase invoices, three-way match and the chat agent (D-86–D-96, #47); QuickBooks Online, Xero and NetSuite connectors (D-80–D-85, #46, rebased on #47).
 
-Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-50 (#29), D-51 (#30), and the Magento ↔ Business Central stack D-52 to D-58 (#35, #32, #33, #34, #36, #37, #38).
+Merged on 9 Nov 2026: COD remittances → customer payments (D-74–D-77, #43).
+
+Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-50 (#29), D-51 (#30), and the Magento ↔ Business Central stack D-52 to D-58 (#35, #32, #33, #34, #36, #37, #38).
 
 ## Recent changes
 
