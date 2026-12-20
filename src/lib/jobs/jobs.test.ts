@@ -68,7 +68,7 @@ describe("background jobs (D-42)", () => {
     expect(first.ran.find((r) => r.kind === "mystery")).toMatchObject({ ok: false, error: expect.stringMatching(/No handler/) });
 
     const jobs = await listRecentJobs();
-    expect(jobs.find((j) => j.kind === "cleanup_incoming")?.result).toEqual({ deleted: 1 });
+    expect(jobs.find((j) => j.kind === "cleanup_incoming")?.result).toEqual({ deleted: 1, agentFiles: 0 });
     expect(jobs.find((j) => j.kind === "mystery")?.status).toBe("failed");
     expect(jobs.find((j) => j.kind === "demo_reset")?.result).toEqual({ reset: true });
 

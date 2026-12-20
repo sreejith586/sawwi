@@ -48,6 +48,11 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
+- **The chat agent makes files** (D-123).
+  - `make_file` turns a report or answer into a downloadable Excel workbook, CSV or PDF, from figures its read tools returned. The agent links the download in its answer.
+  - Files are kept 7 days and only the person who asked can download them. PDFs show Latin text only; Excel and CSV handle Arabic.
+  - Tests: 3 new (`src/lib/agent/reports.test.ts`).
+  - **Not tested:** a live chat turn with a real key (the demo has the assistant off).
 - **Modern UI across the signed-in app** (D-122, `feature/modern-ui`). Look and navigation only: no behaviour, route or copy-meaning changes.
   - **Shared pieces** (`components/ui.tsx`, `components/link-tabs.tsx`): one page header, card, section header, stat tile, empty state, skeleton loading state, segmented filter tabs, drop zone and button set, used on every page instead of one-off markup.
   - **Navigation:** the sidebar lists each live automation under Automate (Overview, Purchase invoices, Three-way match, Supplier ordering, Settlements, COD remittances); the top bar shows breadcrumbs; the back link above a title is phone-only. One map for both in `components/shell/nav.ts`.

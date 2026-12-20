@@ -23,7 +23,10 @@ export const HANDLERS: Record<string, Handler> = {
   cleanup_incoming: async (_, now) => {
     const stale = await listOlderThan("incoming/", new Date(now.getTime() - HOUR));
     await deleteFiles(stale);
-    return { deleted: stale.length };
+    // Files the chat agent made are kept 7 days (D-122).
+    const reports = await listOlderThan("agent-reports/", new Date(now.getTime() - 7 * DAY));
+    await deleteFiles(reports);
+    return { deleted: stale.length, agentFiles: reports.length };
   },
   /** Finished jobs are kept 30 days; password-reset requests and links a day (D-46). */
   prune_jobs: async (_, now) => ({ pruned: await pruneJobs(new Date(now.getTime() - 30 * DAY)), resets: await pruneResets(new Date(now.getTime() - DAY)) }),
