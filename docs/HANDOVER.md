@@ -1,6 +1,6 @@
 # Handover: Sawwi → Golden Scent
 
-_Written 2026-12-20 at commit `06018a9` (main, after PR #80). This is the guide for a team that receives
+_Written 2026-12-20 at commit `ce577c7` (main, after PR #82). This is the guide for a team that receives
 a copy of Sawwi and continues it in their own Claude, Git host and cloud accounts. It says what Sawwi is,
 where it stands, what the transfer package holds, how to import it, what you must create yourselves, and
 what is still open. It does not repeat the other docs; it tells you which to read and in what order._
@@ -21,6 +21,8 @@ Online, Xero, NetSuite, Gmail), answers a few one-click questions, and gets:
   Central); an Inbox that pulls each user's work email and routes it to the right automation.
 - **Ask Sawwi:** a chat agent over every automation. It reads, edits, drafts, and proposes consequential
   actions as cards a person confirms. It also makes reports as Excel, CSV or PDF files.
+- **Dashboard and Reports:** every area's figures as cards with charts that drill down to the records,
+  and ten standard reports downloadable as Excel, CSV or PDF, also through the agent (D-125).
 - **SaaS groundwork:** accounts, workspaces, roles, a Free plan and a paywall (off by default), Stripe
   checkout, a superadmin console, usage and cost tracking of every AI call, email through Resend,
   background jobs on Vercel Cron, public SEO pages, analytics behind a consent banner.
@@ -33,16 +35,15 @@ every call; every token logged with a price). Read `docs/ARCHITECTURE.md` §1–
 
 | Fact | Value |
 | --- | --- |
-| Commits on `main` | 247, in 80 merged pull requests (`gh pr list --state merged`) |
-| Decisions recorded | D-1 to D-123 in `docs/DECISIONS.md` (append-only) |
+| Commits on `main` | 251, in 81 merged pull requests (`gh pr list --state merged`) |
+| Decisions recorded | D-1 to D-125 in `docs/DECISIONS.md` (append-only) |
 | Database migrations | 21, in `src/lib/db.ts`; 53 tables including `schema_migrations` |
 | Reconciliation templates | 30 (`src/lib/templates/catalog.ts`), all with demo data |
-| Automations live | Purchase invoices, Three-way match, Marketplace settlements, COD remittances, Supplier ordering, Inbox |
+| Automations live | Purchase invoices, Three-way match, Marketplace settlements, COD remittances, Supplier ordering, Inbox, plus the Dashboard and Reports pages |
 | Connectors | Shopify, Magento 2, Business Central (read and write), QuickBooks Online, Xero, NetSuite, Gmail (per user) |
-| Tests | 54 Vitest files; CI runs test, typecheck, lint and build on every PR |
+| Tests | 55 Vitest files; CI runs test, typecheck, lint and build on every PR |
 | Production | https://sawwiapp.ai on Vercel (Frankfurt) + Neon Postgres + private Vercel Blob. Stays with Hypermax; see §7 |
-| Last merged work | PR #80: the Inbox across the app and agent reports as files (D-121, D-123) |
-| In flight while this was written | A dashboard with drill-down charts and a Reports section (`feature/dashboard-and-reports`, no PR yet). Rebuild the package after it merges (§13) so it is included. |
+| Last merged work | PR #82: the Dashboard and the Reports section (D-125), after PR #80: the Inbox across the app and agent reports as files (D-121, D-123) |
 
 **Phases 1–9 are built.** Phase 8 (email and SEO) is done even though the "Phase status" row in
 `docs/PROGRESS.md` still says "In review" (its PRs #25, #26, #28 merged on 8 Nov). Phase 9 (Automation)
