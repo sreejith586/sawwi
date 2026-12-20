@@ -109,10 +109,13 @@ describe("supplier mail, end to end", () => {
 
     // Before anything is sent, Check mail finds the older threads with the suppliers, outside the round.
     let synced = await mail.syncMail(DEMO_ORG_KEY, round.id, "u1");
-    expect(synced).toMatchObject({ threads: 2, sheets: 0, aiRead: 0 });
+    // The Inbox's pull (D-121): the suppliers' threads, plus the courier's, marketplace's and supplier
+    // invoice; Al Noor's fails to read (it's on "Didn't come in").
+    expect(synced).toMatchObject({ threads: 6, newMessages: 6, sheets: 0, aiRead: 0 });
+    expect(synced.notes.join(" ")).toMatch(/1 thread couldn't be read/);
     let view = await mail.mailView(DEMO_ORG_KEY, (await store.getRound(DEMO_ORG_KEY, round.id))!, "u1");
     expect(view.source).toMatchObject({ demo: true });
-    expect(view.suppliers.find((s) => s.vendorNo === "V0001")!.threads.map((t) => [t.subject, t.inRound, t.messages.length])).toEqual([["December delivery schedule", false, 2]]);
+    expect(view.suppliers.find((s) => s.vendorNo === "V0001")!.threads.map((t) => [t.subject, t.inRound, t.messages.length])).toEqual([["Tax invoice CAS-55188", false, 1], ["December delivery schedule", false, 2]]);
 
     // Drafting sends nothing: every price request waits for approval.
     expect(await mail.draftPriceRequests(DEMO_ORG_KEY, round.id, sender)).toEqual({ drafted: 3, noEmail: [] });

@@ -230,7 +230,8 @@ async function groupFor(orgKey: string, round: Round, supplier: string, location
 export async function runOrderingTool(ctx: ToolContext, name: string, input: Record<string, unknown>): Promise<ToolOutcome> {
   const s = (k: string) => (typeof input[k] === "string" ? (input[k] as string).trim() : "");
   const list = (k: string) => (Array.isArray(input[k]) ? (input[k] as unknown[]).filter((x): x is string => typeof x === "string") : []);
-  const round = name === "ordering_set_rate" || name === "ordering_use_email_prices" || name === "ordering_draft_reply" || name === "ordering_edit_draft" || name === "ordering_discard_draft" ? undefined : await findRound(ctx.orgKey, s("round"));
+  const noRound = ["ordering_set_rate", "ordering_use_email_prices", "ordering_draft_reply", "ordering_edit_draft", "ordering_discard_draft"];
+  const round = noRound.includes(name) ? undefined : await findRound(ctx.orgKey, s("round"));
   const drafter = { name: ctx.userName ?? "", workspace: ctx.workspaceName ?? "", userId: ctx.userId };
 
   switch (name) {

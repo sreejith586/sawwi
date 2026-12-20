@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { AutomationIcon, CalendarIcon, CloseIcon, HomeIcon, PanelIcon, PlusIcon, RunsIcon, TemplatesIcon } from "@/components/icons";
+import { AutomationIcon, CalendarIcon, CloseIcon, HomeIcon, InboxIcon, PanelIcon, PlusIcon, RunsIcon, TemplatesIcon } from "@/components/icons";
 import { toggleSidebar } from "@/lib/sidebar";
 import { LogoLockup } from "@/components/brand/logo";
 
@@ -20,7 +20,13 @@ type NavItem = { href: string; label: string; icon: (p: { className?: string }) 
 
 // Reconcile and Automate are peers (D-60): each has its own group.
 const GROUPS: { heading: string; items: NavItem[] }[] = [
-  { heading: "Workspace", items: [{ href: "/home", label: "Home", icon: HomeIcon }] },
+  {
+    heading: "Workspace",
+    items: [
+      { href: "/home", label: "Home", icon: HomeIcon },
+      { href: "/inbox", label: "Inbox", icon: InboxIcon },
+    ],
+  },
   {
     heading: "Reconcile",
     items: [
@@ -29,7 +35,10 @@ const GROUPS: { heading: string; items: NavItem[] }[] = [
       { href: "/schedules", label: "Schedules", icon: CalendarIcon },
     ],
   },
-  { heading: "Automate", items: [{ href: "/automation", label: "Automation", icon: AutomationIcon }] },
+  {
+    heading: "Automate",
+    items: [{ href: "/automation", label: "Automation", icon: AutomationIcon }],
+  },
 ];
 const NAV = GROUPS.flatMap((g) => g.items);
 

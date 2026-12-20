@@ -31,6 +31,10 @@ export const HANDLERS: Record<string, Handler> = {
   send_email: (job) => deliverEmail(job),
   /** Queues a reminder for every schedule that came due, once per period and person (D-45). */
   schedule_reminders: (_, now) => queueDueReminders(now),
+  /** Every 15 minutes, one Inbox pull per personal mailbox (D-121). */
+  mailbox_pulls: async (_, now) => (await import("@/lib/inbox/inbox")).queueMailboxPulls(now),
+  /** One mailbox's Inbox pull (D-121). */
+  mailbox_pull: async (job) => (await import("@/lib/inbox/inbox")).runMailboxPull(job.payload as Record<string, unknown>),
 };
 
 /** The periodic jobs due at `now`, keyed by their period so each runs once per period. */
@@ -42,6 +46,7 @@ export function periodicJobs(now: Date): { kind: string; key: string }[] {
     { kind: "cleanup_incoming", key: `cleanup_incoming:${hour}` },
     { kind: "prune_jobs", key: `prune_jobs:${day}` },
     { kind: "schedule_reminders", key: `schedule_reminders:${hour}` },
+    { kind: "mailbox_pulls", key: `mailbox_pulls:${hour}:${String(Math.floor(now.getUTCMinutes() / 15) * 15).padStart(2, "0")}` },
   ];
 }
 

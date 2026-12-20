@@ -5,6 +5,7 @@ import type { CaptureView } from "@/lib/automation/purchase-invoices/service";
 import { aiReadingsSince } from "@/lib/automation/purchase-invoices/store";
 import { dailyCapFor } from "@/lib/saas/limits";
 import { propose, type AgentAction, type InvoiceActionKind } from "./actions";
+import { INBOX_EDITS, INBOX_TOOLS, isInboxTool, runInboxTool } from "./inbox-tools";
 import { isOrderingTool, ORDERING_EDITS, ORDERING_TOOLS, runOrderingTool } from "./ordering-tools";
 import { isPostingTool, POSTING_EDITS, POSTING_TOOLS, runPostingTool } from "./posting-tools";
 
@@ -90,10 +91,10 @@ const INVOICE_TOOLS: Anthropic.Beta.BetaTool[] = [
   },
 ];
 
-/** Every tool the agent has: purchase invoices, supplier ordering, then COD remittances and settlements (D-118). Byte-stable, so the list is read from cache. */
-export const TOOLS: Anthropic.Beta.BetaTool[] = [...INVOICE_TOOLS, ...ORDERING_TOOLS, ...POSTING_TOOLS];
+/** Every tool the agent has: purchase invoices, supplier ordering, COD remittances and settlements (D-118), then the Inbox (D-121). Byte-stable, so the list is read from cache. */
+export const TOOLS: Anthropic.Beta.BetaTool[] = [...INVOICE_TOOLS, ...ORDERING_TOOLS, ...POSTING_TOOLS, ...INBOX_TOOLS];
 
-const EDITS = new Set(["link_grn", "link_po", "match_again", "code_line", "set_post_to", "propose_action", ...ORDERING_EDITS, ...POSTING_EDITS]);
+const EDITS = new Set(["link_grn", "link_po", "match_again", "code_line", "set_post_to", "propose_action", ...ORDERING_EDITS, ...POSTING_EDITS, ...INBOX_EDITS]);
 const TAB: Record<string, invoices.ExportScope> = { all: "all", to_review: "open", failed: "failed", approved: "approved", in_erp: "pushed" };
 
 const statusOf = (v: CaptureView) =>
@@ -154,6 +155,7 @@ export async function runTool(ctx: ToolContext, name: string, input: Record<stri
   if (EDITS.has(name) && !ctx.canEdit) return { result: { error: "This user can view but not change anything (viewer role)." }, summary: "Not allowed for viewers" };
   if (isOrderingTool(name)) return runOrderingTool(ctx, name, input);
   if (isPostingTool(name)) return runPostingTool(ctx, name, input);
+  if (isInboxTool(name)) return runInboxTool(ctx, name, input);
   const s = (k: string) => (typeof input[k] === "string" ? (input[k] as string) : "");
   const refs = Array.isArray(input.invoices) ? (input.invoices as unknown[]).filter((x): x is string => typeof x === "string") : [];
   switch (name) {

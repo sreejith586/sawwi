@@ -1,7 +1,4 @@
-import { personalConnection } from "@/lib/connectors/store";
-import { demoConnectionId } from "@/lib/connectors/mock";
-import { DEMO_GMAIL_ADDRESS } from "@/lib/connectors/mock/gmail";
-import { liveDeps, openConnection } from "@/lib/connectors/service";
+import { mailSource, openMailbox, type MailSource } from "@/lib/inbox/mailbox";
 import { ConnectorError, type ConnectorDeps, type MailMessage } from "@/lib/connectors/types";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { getUser } from "@/lib/saas/store";
@@ -13,6 +10,7 @@ import { MailReadError, readMailWithAi, replyFromPrices, type MailReader } from 
 import { allocationView, exportOrder } from "./orders";
 import { captureReply, exportRfq, rfqFileName } from "./pricing";
 import { checkDraft, demoDraftWriter, DraftWriteError, looksArabic, writeDraftWithAi, type DraftFacts, type DraftWriter } from "./draft-ai";
+import { threadMessages } from "@/lib/inbox/store";
 import { lineRef, quotesFromReply, type RfqLine } from "./rfq";
 import { getSettings, OrderingError } from "./service";
 import * as store from "./store";
@@ -33,30 +31,16 @@ import type { Draft, Rfq, Round, StoredMail } from "./store";
 
 installDemoSuppliers();
 
-const MAX_THREADS = 60;
 const SHEET = /\.(xlsx|csv|tsv)$/i;
 export const AI_MAIL_DAILY_LIMIT = 100;
 
-export type MailSource = { connectionId: string; address: string; demo: boolean };
-
-/** This user's mailbox (D-115): the demo's mock for the demo's visitor, else the Gmail they connected themselves. */
-export async function mailSource(orgKey: string, userId: string | null): Promise<MailSource | null> {
-  if (isDemoOrg(orgKey)) return { connectionId: demoConnectionId("gmail"), address: DEMO_GMAIL_ADDRESS, demo: true };
-  const c = userId ? await personalConnection(orgKey, userId, "gmail") : undefined;
-  return c ? { connectionId: c.id, address: c.accountLabel, demo: false } : null;
-}
+export { mailSource, type MailSource } from "@/lib/inbox/mailbox";
 
 export const NO_MAILBOX = "You haven't connected your Gmail. Connect it in Settings → Connections, or send this another way: Email N suppliers (from Sawwi) or Sent it myself.";
 
-async function mailbox(orgKey: string, userId: string | null, deps?: ConnectorDeps) {
-  const source = await mailSource(orgKey, userId);
-  if (!source) throw new OrderingError(NO_MAILBOX);
-  const c = await openConnection(orgKey, source.connectionId, deps ?? liveDeps, userId);
-  if (!c.connector.mailbox) throw new OrderingError("That connection isn't a mailbox.");
-  return { source, box: c.connector.mailbox, credentials: c.credentials, deps: c.deps };
-}
+export const mailbox = (orgKey: string, userId: string | null, deps?: ConnectorDeps) => openMailbox(orgKey, userId, deps, (m) => new OrderingError(m), NO_MAILBOX);
 
-async function roundOrFail(orgKey: string, roundId: string): Promise<Round> {
+export async function roundOrFail(orgKey: string, roundId: string): Promise<Round> {
   const round = await store.getRound(orgKey, roundId);
   if (!round?.rfq) throw new OrderingError(round ? "Ask for prices first." : "That round no longer exists.");
   return round;
@@ -73,58 +57,18 @@ export function ownText(body: string): string {
 
 export type SyncResult = { threads: number; newMessages: number; sheets: number; aiRead: number; notes: string[] };
 
-/** Reads this user's mailbox for the round's suppliers (D-115: their own threads). */
+/**
+ * "Check mail" on a round (D-114, D-115): reads this user's mailbox through the Inbox's
+ * pull (D-121), the one way mail comes in, and reports what it found.
+ */
 export async function syncMail(orgKey: string, roundId: string, userId: string | null, opts: { deps?: ConnectorDeps; reader?: MailReader } = {}): Promise<SyncResult> {
-  const round = await roundOrFail(orgKey, roundId);
-  const rfqs = await store.listRfqs(orgKey, roundId);
-  const byEmail = new Map<string, Rfq>();
-  for (const r of rfqs) for (const e of r.emails) byEmail.set(e.toLowerCase(), r);
-  if (byEmail.size === 0) return { threads: 0, newMessages: 0, sheets: 0, aiRead: 0, notes: ["None of this round's suppliers has an email address."] };
-  const { source, box, credentials, deps } = await mailbox(orgKey, userId, opts.deps);
-  const emails = [...byEmail.keys()];
-  const query = `{${emails.map((e) => `from:${e} to:${e}`).join(" ")}} newer_than:30d`;
-  const threads = await box.threads(credentials, query, MAX_THREADS, deps);
-  const confirmations = await store.listConfirmations(orgKey, roundId);
-  const roundThreads = new Set([...rfqs.map((r) => r.threadId), ...(await store.listDrafts(orgKey, roundId)).map((d) => d.threadId)].filter(Boolean));
-  const result: SyncResult = { threads: threads.length, newMessages: 0, sheets: 0, aiRead: 0, notes: [] };
-  const reader = opts.reader ?? (source.demo ? demoMailReader : readMailWithAi);
-
-  for (const thread of threads) {
-    const inRound = thread.some((m) => roundThreads.has(m.threadId) || rfqs.some((r) => m.subject.includes(r.code)) || confirmations.some((c) => m.subject.includes(c.poRef)));
-    for (const m of thread) {
-      const rfq = m.outgoing ? [...m.to, ...m.cc].map((e) => byEmail.get(e)).find(Boolean) : byEmail.get(m.from);
-      if (!rfq) continue;
-      const isNew = await store.saveMail(orgKey, {
-        messageId: m.id,
-        connectionId: source.connectionId,
-        threadId: m.threadId,
-        rfcId: m.rfcId,
-        from: m.from,
-        fromName: m.fromName,
-        to: m.to,
-        subject: m.subject,
-        sentAt: m.date,
-        snippet: m.snippet,
-        body: m.text,
-        attachments: m.attachments,
-        outgoing: m.outgoing,
-        supplierId: rfq.supplierId,
-        roundId: inRound ? roundId : null,
-        rfqId: inRound ? rfq.id : null,
-      });
-      if (!isNew) continue;
-      result.newMessages++;
-      if (m.outgoing || !inRound) continue;
-      const done = await readReply(orgKey, round, rfq, m, { box, credentials, deps, reader });
-      result.sheets += done.sheets;
-      result.aiRead += done.ai ? 1 : 0;
-      if (done.note) result.notes.push(done.note);
-    }
-  }
-  return result;
+  await roundOrFail(orgKey, roundId);
+  const { pullMailbox } = await import("@/lib/inbox/inbox");
+  const r = await pullMailbox(orgKey, userId, "manual", opts);
+  return { threads: r.threads, newMessages: r.imported, sheets: r.sheets, aiRead: r.aiRead, notes: r.notes };
 }
 
-async function readReply(
+export async function readReply(
   orgKey: string,
   round: Round,
   rfq: Rfq,
@@ -246,9 +190,9 @@ async function compose(orgKey: string, facts: DraftFacts, template: string, opts
 }
 
 /** The thread so far with this supplier, oldest first, each message's own words only (quoted earlier text cut off). */
-async function threadOf(orgKey: string, supplierId: string, threadId: string | null): Promise<NonNullable<DraftFacts["thread"]>> {
+async function threadOf(orgKey: string, _supplierId: string, threadId: string | null): Promise<NonNullable<DraftFacts["thread"]>> {
   if (!threadId) return [];
-  const msgs = (await store.mailFor(orgKey, [supplierId])).filter((m) => m.threadId === threadId).sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+  const msgs = await threadMessages(orgKey, threadId);
   return msgs.slice(-4).map((m) => ({ from: m.outgoing ? "us" : "supplier", text: ownText(m.body).slice(0, 1500) }));
 }
 
@@ -422,40 +366,43 @@ export async function draftOrders(orgKey: string, roundId: string, sender: Draft
 /** A reply to one message, in its thread: written by the AI from the thread and the round's facts, or a blank template. */
 export async function draftReply(orgKey: string, messageId: string, sender: DraftSender, opts: DraftOptions = {}): Promise<Draft> {
   const m = await store.getMail(orgKey, messageId);
-  if (!m || !m.supplierId) throw new OrderingError("That email isn't from one of your suppliers.");
-  const roundId = m.roundId;
-  if (!roundId) throw new OrderingError("That email isn't part of a round; reply from Gmail.");
-  const round = await roundOrFail(orgKey, roundId);
-  const rfq = (await store.listRfqs(orgKey, roundId)).find((r) => r.supplierId === m.supplierId);
+  if (!m) throw new OrderingError("That email is no longer in Sawwi.");
+  // A thread outside any round (the Inbox, D-121) gets a reply too: from the thread and what Sawwi made of it.
+  const roundId = m.roundId ?? "";
+  const { threadFacts } = await import("@/lib/inbox/inbox");
+  const about = await threadFacts(orgKey, m.threadId);
+  const round = roundId ? await store.getRound(orgKey, roundId) : undefined;
+  const rfq = round?.rfq ? (await store.listRfqs(orgKey, roundId)).find((r) => r.supplierId === m.supplierId) : undefined;
   const quotes = rfq ? (await store.quotesForRound(orgKey, roundId)).filter((q) => q.rfqId === rfq.id) : [];
   const facts: DraftFacts = {
     kind: "reply",
     workspace: sender.workspace,
     senderName: sender.name,
     signature: sign(sender),
-    supplier: rfq?.name ?? m.fromName ?? m.from,
-    language: looksArabic(ownText(m.body)) ? "ar" : await languageOf(orgKey, m.supplierId, m.threadId),
-    roundDate: round.roundDate,
+    supplier: rfq?.name || about.counterparty || m.fromName || m.from,
+    language: looksArabic(ownText(m.body)) ? "ar" : m.supplierId ? await languageOf(orgKey, m.supplierId, m.threadId) : "en",
+    roundDate: round?.roundDate ?? new Date().toISOString().slice(0, 10),
     code: rfq?.code,
-    lines: rfq
-      ? round.rfq!.lines.map((l) => {
+    lines: rfq && round?.rfq
+      ? round.rfq.lines.map((l) => {
           const q = quotes.find((x) => x.lineNo === l.no);
           return { ref: lineRef(rfq.code, l.no), itemNo: l.itemNo, description: l.description, location: l.location, qty: l.qty, ...(q ? { unitPrice: q.unitPrice, currency: q.currency } : {}) };
         })
       : [],
-    thread: await threadOf(orgKey, m.supplierId, m.threadId),
+    thread: await threadOf(orgKey, m.supplierId ?? "", m.threadId),
+    ...(about.records.length ? { records: about.records } : {}),
   };
   return saveDraft(
     orgKey,
     {
       roundId,
-      supplierId: m.supplierId,
+      supplierId: m.supplierId ?? "",
       rfqId: rfq?.id ?? null,
       confirmationId: null,
       kind: "reply",
       to: m.outgoing ? m.to : [m.from],
       subject: m.subject.startsWith("Re:") ? m.subject : `Re: ${m.subject}`,
-      body: `Dear ${m.fromName || rfq?.name || "Sir or Madam"},\n\n\n\n${sign(sender)}`,
+      body: `Dear ${m.fromName || rfq?.name || about.counterparty || "Sir or Madam"},\n\n\n\n${sign(sender)}`,
       attachment: null,
       threadId: m.threadId,
       inReplyTo: m.rfcId || null,
@@ -464,6 +411,22 @@ export async function draftReply(orgKey: string, messageId: string, sender: Draf
     facts,
     opts,
   );
+}
+
+/** A new email, started in the Inbox (D-121): to a supplier on the list, or to any address; a blank draft to write, Rewrite… or send. */
+export async function draftNewEmail(orgKey: string, to: { supplierId?: string; address?: string }, subject: string, sender: DraftSender): Promise<Draft> {
+  const s = to.supplierId ? (await store.listSuppliers(orgKey)).find((x) => x.id === to.supplierId) : undefined;
+  if (to.supplierId && !s) throw new OrderingError("That supplier is no longer on the list.");
+  const address = (to.address ?? "").trim().toLowerCase();
+  if (!s && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new OrderingError("Give an email address, or pick a supplier.");
+  const recipients = s ? s.emails : [address];
+  if (!recipients.length) throw new OrderingError(`${s!.name} has no email address. Add one under Suppliers.`);
+  const title = subject.replace(/[\r\n]+/g, " ").trim().slice(0, 300);
+  if (!title) throw new OrderingError("Give it a subject.");
+  const name = s?.name ?? "";
+  const body = `Dear ${name || "Sir or Madam"},\n\n\n\n${sign(sender)}`;
+  const facts: DraftFacts = { kind: "reply", workspace: sender.workspace, senderName: sender.name, signature: sign(sender), supplier: name || address, language: s ? await languageOf(orgKey, s.id, null) : "en", roundDate: new Date().toISOString().slice(0, 10), lines: [] };
+  return store.insertDraft(orgKey, { roundId: "", supplierId: s?.id ?? "", rfqId: null, confirmationId: null, kind: "reply", to: recipients, subject: title, body, attachment: null, threadId: null, inReplyTo: null, createdBy: sender.userId, author: "template", templateBody: body, facts });
 }
 
 /** Puts the template's text back on a draft still waiting (D-120). */
