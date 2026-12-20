@@ -1505,6 +1505,50 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - The OAuth start and callback routes allow editors for a mailbox.
   - The Your Gmail card on Connections; the mail panel without a mailbox.
 
+### D-116: Supplier ordering creates the confirmed purchase orders in Business Central, only when a person asks, once each
+- **Context:** Phase 5 of the plan (D-109 §8, PR 5): create the confirmed POs (one per supplier × location, D-113) in Business Central through the existing connector, instead of importing the BC-PO workbook. The plan asked for:
+  - the same safety as invoice pushes (D-64): confirmation names the company and every PO, a hash check, a duplicate check, our half-made PO deleted on a failed line, never released;
+  - sandbox first (D-104).
+- **Decision:**
+  - **Only on a person's action:**
+    - "Create in Business Central" is on each order card, and "Create N in Business Central" covers all confirmed orders.
+    - Either first shows a **confirm step**: the company and connection, every order with its lines and value, and anything Business Central would refuse. That check is read-only: an unknown or blocked vendor or item, a location the company doesn't have, a currency not set up, lines in two currencies.
+    - Only the second click ("Create N in <company>") creates, and only the orders shown without problems. Each one also has to still hash as it did in the preview; one that changed is skipped with "confirm it again".
+  - **Once each:**
+    - A confirmation is claimed before creating (`erp_status = 'pushing'`), so two clicks can't both create.
+    - Before creating, Sawwi looks in Business Central for the vendor's orders of that date carrying our ref. If one is there (a previous attempt whose answer was lost), it's recorded rather than created again.
+    - A created order is never created again. It can't be withdrawn or re-confirmed differently in Sawwi: change it in Business Central.
+    - Each confirmation records the status (not sent / creating / created / failed with the reason), the BC PO number and id, the company, a link to the order in Business Central's web client (page 50), who created it, when, and through which connection.
+  - **What's written** (API v2.0):
+    - `purchaseOrders` gets vendorNumber, orderDate (the round's date), and currencyCode when the supplier's currency isn't the company's own.
+    - A **Comment line** "Sawwi ref SW…" goes on each order. API v2.0's purchaseOrder has **no Your Reference** field (checked against Microsoft's reference), so the ref rides on a line, visible on the order and found again by the duplicate check. The BC-PO workbook keeps Your Reference for the import path.
+    - **Item lines** carry the item no., quantity, direct unit cost, and `locationId` (BC sets locations per line, by id, mapped from the location code). The unit of measure is the item's default.
+    - If a line fails, the half-made order is deleted (only that one). Orders are left unreleased; Sawwi never releases or posts them.
+  - **Which Business Central:** the workspace's purchase invoice target (the same company invoices go to), in the workspace's Sandbox/Production mode (D-104). The demo's mock Business Central accepts the orders.
+  - **Write access:** the app needs a permission set that can create purchase documents (D365 PURCH DOC, EDIT, next to D365 READ). Without it, Business Central's 403 becomes "the connection can only read" with what to grant. The order is marked failed with that reason, and **Download for Business Central (.xlsx)** stays on the page as the way to import instead.
+  - **Netting:**
+    - A created order counts as "ordered today" in the day's later rounds until an open PO pull finishes after it was created.
+    - From then on the pull has it as an open PO (Comment lines carry no quantity and are skipped), so it's counted once. Previously only the workbook's download started this clock.
+- **Defaults, to confirm:**
+  - order date = the round's date;
+  - no expected receipt date;
+  - the unit of measure is the item's default;
+  - orders left unreleased;
+  - the ref on a Comment line (a small AL API extension could expose Your Reference later);
+  - the purchase invoice target is the Business Central company.
+- **Rejected alternatives:**
+  - matching duplicates by vendor, date and lines without a ref: two real orders can be identical;
+  - putting the ref in a header field meant for something else (purchaser, ship-to contact);
+  - releasing the order after creating it: a person should look at it in Business Central first;
+  - creating orders without the preview step.
+- **Consequences:**
+  - `Connector.purchaseOrders` (`check`, `findByReference`, `create`); `bcPurchaseOrders` and `bcPurchaseOrderLink`.
+  - Mock Business Central: purchase orders (create, lines, delete, listed with the books' orders) and `currencies`.
+  - Migration 19: `ordering_confirmations.erp_*`.
+  - `orders.previewErpPush` and `pushToErp`; the "Create in Business Central" confirm step and a status on each order.
+  - `confirmedOn` gives `pushedAt` for "ordered today".
+  - The demo's in-memory mocks (Business Central writes, the Gmail mailbox) now live on `globalThis`, so an order created from a server action is there for a pull from a route handler (Next bundles them apart).
+
 ### D-117: "Sent it myself" can be undone, while nothing has come back
 - **Context:** marking a price request "Sent it myself" was one-way. The user marked one by mistake in production (step 2) and couldn't put it back.
 - **Decision:**

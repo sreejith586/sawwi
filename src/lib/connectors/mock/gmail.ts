@@ -115,8 +115,10 @@ export function mockGmail(opts: MockGmailOptions = {}) {
 
 // The demo's mailbox: one per process, cleared at the nightly reset like the mock ERP's writes.
 // Its responder is set by supplier ordering (whose suppliers it plays), so connectors don't depend on it.
-let demoResponder: Responder | undefined;
-export const setDemoGmailResponder = (r: Responder) => (demoResponder = r);
+// On globalThis, so route handlers and server actions (bundled apart) share one mailbox (D-116).
+const shared = globalThis as typeof globalThis & { __sawwiDemoGmail?: { responder?: Responder; box?: ReturnType<typeof mockGmail> } };
+const state = (shared.__sawwiDemoGmail ??= {});
+export const setDemoGmailResponder = (r: Responder) => (state.responder = r);
 const DAY = 86_400_000;
 const demoSeed = (): MockGmailOptions["seed"] => {
   const t = Date.now();
@@ -126,6 +128,6 @@ const demoSeed = (): MockGmailOptions["seed"] => {
     { thread: "t-demo-2", from: "sales@gulflighting.example", fromName: "Gulf Lighting Supplies", to: [DEMO_GMAIL_ADDRESS], subject: "New LED range from January", text: "Hello,\n\nWe add a 60 W LED panel to our range from January. Prices to follow with your next request.\n\nBest regards", date: t - 3 * DAY },
   ];
 };
-let demo = mockGmail({ seed: demoSeed(), responder: (s) => demoResponder?.(s) ?? [] });
-export const demoGmailFetch: FetchLike = (url, init) => demo.fetch(url, init);
-export const resetDemoGmail = () => (demo = mockGmail({ seed: demoSeed(), responder: (s) => demoResponder?.(s) ?? [] }));
+const newDemoBox = () => mockGmail({ seed: demoSeed(), responder: (s) => state.responder?.(s) ?? [] });
+export const demoGmailFetch: FetchLike = (url, init) => (state.box ??= newDemoBox()).fetch(url, init);
+export const resetDemoGmail = () => (state.box = newDemoBox());
