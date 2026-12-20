@@ -1,6 +1,6 @@
 # Sawwi transfer package
 
-Built {{DATE}} from commit `{{SHA}}` on `main` of the Sawwi repository, by `scripts/handover/build-package.sh`.
+Built {{DATE}} from commit `{{SHA}}` (branch `{{BRANCH}}`) of the Sawwi repository, by `scripts/handover/build-package.sh`.
 
 **Start with `HANDOVER.md`.** It says what Sawwi is, where it stands, how to import this into Claude Code,
 what to set up, and what is still open.
@@ -11,7 +11,7 @@ what to set up, and what is still open.
 | --- | --- |
 | `HANDOVER.md` | The handover guide (also at `source/docs/HANDOVER.md`). |
 | `MANIFEST.md` | Every file in this package with its SHA-256. |
-| `repo/sawwi.bundle` | The full Git history. `git clone repo/sawwi.bundle sawwi` |
+| `repo/sawwi.bundle` | The full Git history. `git clone repo/sawwi.bundle sawwi` checks out the build commit. |
 | `source/` | The code and docs at the build commit, without history. |
 | `db/schema.sql` | The database schema after all migrations (generated). |
 | `db/README.md` | How the database works; exporting and importing production data. |
