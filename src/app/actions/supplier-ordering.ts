@@ -246,7 +246,7 @@ export async function approveDraftAction(id: string): Promise<Partial<Fail>> {
     const d = await store.getDraft(session.org.key, id);
     await mail.approveAndSend(session.org.key, id, session.user.id);
     // Replies often come straight back (the demo's always do): look for them now.
-    if (d) await mail.syncMail(session.org.key, d.roundId, session.user.id).catch(() => undefined);
+    if (d) await (await import("@/lib/inbox/inbox")).pullMailbox(session.org.key, session.user.id, "manual").catch(() => undefined);
     refresh();
     return {};
   } catch (error) {

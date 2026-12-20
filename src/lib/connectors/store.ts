@@ -88,6 +88,12 @@ export async function updateConnectionSecret(orgKey: string, id: string, secretE
   await getDb().run("UPDATE connections SET secret_enc = ? WHERE id = ? AND org_key = ?", secretEnc, id, orgKey);
 }
 
+/** Every personal mailbox of this provider in every workspace (D-121): the auto pull visits each. */
+export async function allPersonalConnections(provider: string): Promise<{ id: string; orgKey: string; ownerUserId: string }[]> {
+  const rows = (await getDb().all("SELECT id, org_key, owner_user_id FROM connections WHERE provider = ? AND owner_user_id IS NOT NULL", provider)) as Row[];
+  return rows.map((r) => ({ id: String(r.id), orgKey: String(r.org_key), ownerUserId: String(r.owner_user_id) }));
+}
+
 /** The user's own mailbox of this provider in the workspace (D-115), if they connected one. */
 export async function personalConnection(orgKey: string, userId: string, provider: string): Promise<Connection | undefined> {
   const r = (await getDb().get("SELECT * FROM connections WHERE org_key = ? AND owner_user_id = ? AND provider = ? ORDER BY created_at DESC LIMIT 1", orgKey, userId, provider)) as Row | undefined;

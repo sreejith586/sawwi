@@ -1636,3 +1636,86 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - In `mail.ts`: `saveDraft`/`compose` behind the four draft functions (which take an optional writer, for tests), plus `useTemplate` and `rewriteDraft`. `MailView.aiDrafts`.
   - The draft card shows the author, "Use the template instead" and "Rewrite…".
   - **Known limit:** a figure in an item's description (e.g. 40 in "LED panel 40 W") passes the check as a figure.
+
+### D-121: One Inbox per user for the workspace's work email: pulled by rule, routed to the automations, nothing missed without a way back
+- **Context:**
+  - The user asked for "an inbox and threads section" where everything fetched from the mail connector shows up, AI drafts can be sent from, and replies come in. It needs controls so that only relevant email is pulled, nothing is missed, and anything the automatic pull missed can be pulled on a second attempt.
+  - The first brief framed it around procurement. The user corrected that: it's for Sawwi as a whole, covering email about any of the workspace's work, not only supplier ordering.
+- **Decision:**
+  - **The Inbox:** `/inbox`, its own sidebar entry, showing the signed-in user's own connected mailbox only (D-115); admins don't read anyone else's.
+    - **Thread list:** who it's with (supplier, courier, marketplace or payment provider, contact), subject, unread, files waiting to be sent on, and where its emails went.
+    - **Filters:** all, unread, to send on, possibly relevant.
+    - **Thread view:** supplier ordering's thread renderer, a "Where it goes" panel, Reply and its drafts, sent with Approve and send in the thread from the user's Gmail.
+    - **New email:** to a supplier or any address.
+  - **What comes in (the pull control):** rules run as Gmail searches, so nothing else is fetched.
+    - **Known counterparties:**
+      - suppliers on the supplier list (addresses and own domain; never a free-mail domain, nor one two suppliers share);
+      - couriers, marketplaces and payment providers, and contacts, set in the Inbox rules by address or domain;
+      - **well-known senders** (Aramex, SMSA, J&T, iMile, Naqel, DHL, Amazon.ae/.sa, Noon, Namshi, Trendyol, Stripe, Checkout.com, Tabby, Tamara, PayTabs, Telr, HyperPay, Amazon Payment Services and others), built in. Their email comes in only with a file or a remittance, settlement or payout word, so their marketing never does. One switch turns this off.
+    - **Sawwi's own threads,** and email naming a ref Sawwi knows from the last 60 days: price request codes, PO refs, COD batch numbers, settlement ids, and invoice numbers it has read.
+    - **The rules' words and Gmail labels.**
+    - **Possibly relevant:** anyone else's PDF or spreadsheet with a word like invoice, remittance, settlement or quotation (English and Arabic). These come in marked so, for a person to keep (as a supplier, courier, marketplace or contact) or mark "Not relevant".
+      - **Optional AI check:** when there's an AI key, under a daily cap of 100 and the plan's AI allowance, such an email is first checked on sender, subject, snippet and file names only, never the body. One the AI calls irrelevant is stored dismissed, so it isn't fetched again.
+    - ERP vendor records carry no email in Sawwi's cached master data, so the supplier list is the supplier source.
+  - **Routing (`src/lib/inbox/routing.ts`):** one module where each automation registers a router: a cheap matcher on sender, subject and file name, plus the capture it already has.
+    - **Purchase invoices:** an invoice PDF becomes a draft (`capturePdf`).
+    - **COD remittances:** a courier's remittance file becomes a remittance to review (`captureFile`).
+    - **Settlements:** a marketplace's settlement file becomes a journal to review (`captureFile`).
+    - **Supplier ordering:** a supplier's reply in a round, or a sheet read into their latest price request (`readReply`).
+    - **One click:** each email and file gets a suggested destination and a "Send to …" action that runs the capture and links the thread to what it made, or the user picks another destination.
+    - **Auto-routing:** only when certain (a known sender of the right kind plus the right file type and word), and only into drafts or review queues; nothing is approved or pushed.
+    - **Records:**
+      - each route is stored in `inbox_routes` (made by Sawwi or a person, the records it made, or why it failed);
+      - a failure goes on "Didn't come in" for Try again;
+      - a thread naming another automation's ref is linked to that record.
+    - **Supplier ordering:** its reply reading now runs through this router; `syncMail` on a round delegates to the Inbox's pull.
+  - **Replies:** D-120's AI drafts, made generic. A reply in any thread uses the thread and what Sawwi made of it as facts (`records`, checked like the rest), with the template fallback. Sending is unchanged.
+  - **Auto pull:**
+    - the existing 15-minute cron's `mailbox_pulls` job queues one `mailbox_pull` per personal Gmail mailbox per slot, plus the manual Check mail and the last-pulled status;
+    - each pull's window starts two days before the last full pull (30 days the first time), deduped by message id;
+    - Try again and Pull this in don't move the window;
+    - a mailbox needing sign-in is logged and skipped.
+  - **Nothing missed:**
+    - **Pull log:** trigger, window, the exact searches, counts.
+    - **Didn't come in:** threads that couldn't be read, and files that couldn't be sent on, each with its reason, with Try again and Try all again.
+    - **Find an email:** a live, read-only search. **Pull this in** imports a thread as a chosen counterparty, then offers to add the sender to that supplier or to the Inbox rules (address or whole domain).
+  - **Security:**
+    - Scopes stay `gmail.readonly` + `gmail.send`.
+    - Email text is data, never instructions (fenced for the AI).
+    - Nothing is sent without approval.
+    - Every action checks the user's own mailbox.
+  - **Agent:**
+    - `inbox_threads` and `inbox_thread` (read);
+    - `inbox_send_to`, `inbox_pull` and `inbox_draft_reply` (edits: they only make drafts or review items);
+    - sending stays the user's Approve and send.
+  - **Demo:** the mock mailbox has:
+    - a supplier's invoice PDF (to purchase invoices), Aramex's remittance (to COD) and Amazon's settlement report (to settlements), each routed on its own;
+    - supplier threads, with price replies after a price request is sent (to supplier ordering);
+    - a thread that fails its first read;
+    - a new supplier for Find an email;
+    - a personal email that's never fetched.
+- **Defaults, to confirm:**
+  - every 15 minutes;
+  - a 30-day first window, a 2-day overlap, refs of the last 60 days, up to 100 threads per search;
+  - the well-known sender list and its filter words;
+  - the possibly-relevant word list;
+  - the AI check on (with a key), at 100 a day;
+  - auto-routing only on a certain match;
+  - rules workspace-wide, applied to each user's own mailbox;
+  - the Rules sit in the Inbox's Rules tab rather than a separate Settings page.
+- **Rejected alternatives:**
+  - fetching the whole inbox and filtering in Sawwi: it would read mail that isn't Sawwi's business;
+  - an AI classifier on every message: costly, and rules decide most mail;
+  - auto-routing on a likely match: a wrong capture is worse than a click;
+  - Gmail push (Pub/Sub watch): needs a Google Cloud topic, and 15 minutes is enough;
+  - a second thread renderer;
+  - a new message table: `ordering_mail` stays the mailbox's message store (D-114), with the counterparty added.
+- **Consequences:**
+  - New modules: `src/lib/inbox/` (`rules.ts`, `routing.ts`, `inbox.ts`, `store.ts`, `mailbox.ts`, `check-ai.ts`) and `src/lib/agent/inbox-tools.ts`.
+  - The `Mailbox` interface gains `listThreads` and `thread`.
+  - Migration 21:
+    - `ordering_mail.match_reason`, `read_at`, `counterparty_kind` and `counterparty_name`;
+    - new tables `mailbox_syncs`, `mailbox_misses`, `inbox_routes` and `inbox_settings`.
+  - Replies are allowed on threads outside a round (draft `round_id` ''), and new emails to any address.
+  - The mock Gmail understands the subset of Gmail search the rules use.
+  - New job kinds `mailbox_pulls` and `mailbox_pull`.

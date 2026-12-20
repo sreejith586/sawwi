@@ -159,7 +159,7 @@ export function MailPanel(props: { round: Round; view: MailView; step: "prices" 
             <div className="space-y-3 border-t border-border px-3 py-2">
               {s.threads.length === 0 && <p className="text-xs text-muted">Nothing in the last 30 days. Check mail after sending.</p>}
               {s.threads.map((t) => (
-                <Thread key={t.threadId} t={t} view={view} rfqId={s.rfqId} canEdit={props.canEdit} busy={busy} onUse={(id) => act(() => applyEmailPricesAction(id), () => "Prices added to the supplier's quotes.")} onReply={(id) => act(() => draftReplyAction(id), () => "Reply drafted above, ready to write and approve.")} />
+                <Thread key={t.threadId} t={t} codes={view.codes} lines={view.lines} rfqId={s.rfqId} inboxLink canEdit={props.canEdit} busy={busy} onUse={(id) => act(() => applyEmailPricesAction(id), () => "Prices added to the supplier's quotes.")} onReply={(id) => act(() => draftReplyAction(id), () => "Reply drafted above, ready to write and approve.")} />
               ))}
             </div>
           </details>
@@ -169,7 +169,7 @@ export function MailPanel(props: { round: Round; view: MailView; step: "prices" 
   );
 }
 
-function DraftCard(props: { d: MailView["drafts"][number]; aiDrafts: MailView["aiDrafts"]; canEdit: boolean; canSend: boolean; busy: boolean; onApprove: () => void; onDiscard: () => void; onError: (e?: string) => void }) {
+export function DraftCard(props: { d: MailView["drafts"][number]; aiDrafts: MailView["aiDrafts"]; canEdit: boolean; canSend: boolean; busy: boolean; onApprove: () => void; onDiscard: () => void; onError: (e?: string) => void }) {
   const { d } = props;
   const [asking, setAsking] = useState(false);
   const [instruction, setInstruction] = useState("");
@@ -285,20 +285,29 @@ function DraftCard(props: { d: MailView["drafts"][number]; aiDrafts: MailView["a
   );
 }
 
-function Thread({ t, view, rfqId, canEdit, busy, onUse, onReply }: { t: ThreadView; view: MailView; rfqId: string; canEdit: boolean; busy: boolean; onUse: (id: string) => void; onReply: (id: string) => void }) {
-  const code = view.codes[rfqId];
-  const line = (no: number) => view.lines.find((l) => l.no === no);
+/**
+ * One thread's messages, sheets read in, and AI-read prices: the one renderer, used by the round's
+ * mail panel and the Inbox (D-121).
+ */
+export function Thread({ t, codes, lines, rfqId, canEdit, busy, onUse, onReply, inboxLink }: { t: Pick<ThreadView, "threadId" | "subject" | "inRound" | "messages">; codes: Record<string, string>; lines: MailView["lines"]; rfqId: string | null; canEdit: boolean; busy: boolean; onUse: (id: string) => void; onReply: (id: string) => void; inboxLink?: boolean }) {
+  const code = rfqId ? codes[rfqId] : undefined;
+  const line = (no: number) => lines.find((l) => l.no === no);
   return (
     <div>
       <p className="text-sm font-medium">
         {t.subject || "(no subject)"} {t.inRound && <span className="ml-1 rounded-full bg-info-soft px-1.5 py-0.5 text-[11px] font-medium text-info">This round</span>}
+        {inboxLink && (
+          <Link href={`/inbox?thread=${encodeURIComponent(t.threadId)}`} className="ml-2 text-xs font-normal text-brand underline underline-offset-2">
+            Open in Inbox
+          </Link>
+        )}
       </p>
       <ol className="mt-1 space-y-2 border-l-2 border-border pl-3">
         {t.messages.map((m) => (
           <li key={m.messageId} className="text-xs">
             <p className="text-muted">
               <span className="font-medium text-foreground">{m.outgoing ? "You" : m.fromName || m.from}</span> · <LocalTime iso={m.sentAt} />
-              {canEdit && t.inRound && !m.outgoing && (
+              {canEdit && !m.outgoing && (
                 <>
                   {" · "}
                   <button type="button" className="text-brand underline underline-offset-2" disabled={busy} onClick={() => onReply(m.messageId)}>
