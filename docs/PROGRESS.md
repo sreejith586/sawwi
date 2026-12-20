@@ -22,6 +22,7 @@ _Updated in every commit. Newest first within each section._
 
 | Work | Branch | PR | Owner |
 | --- | --- | --- | --- |
+| Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | this PR | Handover session |
 | UI polish (on request) | `ui-polish` | — | U/UX session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | #81 | Handover session |
 | In-flight table brought up to date | `docs/progress-after-dashboard` | this PR | Dashboard and Reports session |
@@ -46,6 +47,11 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 
 ## Recent changes
 
+- **Handover package for Golden Scent** (D-124, `docs/handover-package-golden-scent`).
+  - `docs/HANDOVER.md`: what Sawwi is, where it stands on 20 Dec 2026, what the package holds and leaves out, importing into Claude Code, running locally, the database, every external service to set up and what does not transfer, the living docs, a pruned roadmap and open items, tailoring and rebranding pointers, security notes.
+  - `scripts/handover/build-package.sh` builds the package from a clean `main`: a Git bundle with the full history, the source tree, a generated `db/schema.sql` (`dump-schema.mts`, on an in-memory PGlite), the Claude context (`CLAUDE.md`, `AGENTS.md`, launch and settings files, the project memory notes), `.env.example`, a manifest with SHA-256 sums, and a zip. It refuses uncommitted changes and fails on any key-shaped string in the tree or the history.
+  - `scripts/handover/export-production-db.sh`: a `pg_dump` wrapper for the owner of the Neon project, if production data is to follow separately. The package itself carries no data and no secrets.
+  - **Checked:** the package was built and the bundle cloned into a fresh folder; `pnpm install --frozen-lockfile`, `pnpm typecheck` and `pnpm test` passed in the clone; the secret scan found nothing.
 - **Dashboard and Reports** (D-125, `feature/dashboard-and-reports`).
   - **Dashboard** (`/dashboard`, sidebar under Inbox): at a glance, then reconciliations, purchase invoices, supplier ordering, COD remittances, settlements and your Inbox, each as KPI tiles with sparklines and charts (bars, columns, stacked bars, donuts, funnels, lines, areas, tables). Every tile, bar, slice and point opens a breakdown and the records behind it, linked to their pages. Period: 7/30/90 days, 12 months, all time or from–to.
   - **Reports** (`/reports`): ten standard reports (reconciliation exceptions; runs and match rates; purchase invoice register; AP by supplier; ordering rounds and orders; price comparison by supplier; COD remittance summary; short or unmatched COD parcels; settlement summary by marketplace; Inbox activity), each with filters, as Excel, CSV or PDF (`GET /api/reports/{id}`).
