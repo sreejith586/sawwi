@@ -49,7 +49,10 @@ export const demoSourceFor = (connectionId: string): DemoSource | undefined =>
   connectionId.startsWith(PREFIX) ? DEMO_SOURCES.find((s) => s.id === connectionId.slice(PREFIX.length)) : undefined;
 
 /** Draft purchase invoices the demo pushed to the mock (D-64), cleared at the nightly reset. */
-const bcWrites = new Map<string, Record<string, unknown>[]>();
+// On globalThis: Next bundles route handlers and server actions separately, so module state isn't
+// shared between them; an order created from an action must be there for a pull from a route (D-116).
+const shared = globalThis as typeof globalThis & { __sawwiDemoBcWrites?: Map<string, Record<string, unknown>[]> };
+const bcWrites = (shared.__sawwiDemoBcWrites ??= new Map<string, Record<string, unknown>[]>());
 const bc = mockBusinessCentral({ pageSize: 50, writes: bcWrites });
 export const resetDemoErpWrites = () => {
   bcWrites.clear();

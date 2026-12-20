@@ -14,6 +14,7 @@ import {
   removeSupplierAction,
   saveQuotesAction,
   saveSupplierAction,
+  undoRfqSentAction,
 } from "@/app/actions/supplier-ordering";
 import { fileName } from "@/lib/automation/supplier-ordering/files";
 import type { PricingView } from "@/lib/automation/supplier-ordering/pricing";
@@ -212,6 +213,20 @@ export function PricesStep(props: { round: Round; view: PricingView; suppliers: 
                       {r.sentAt ? (
                         <>
                           {r.sentVia === "email" ? "Emailed" : "Sent by you"} <LocalTime iso={r.sentAt} />
+                          {props.canEdit && r.undoable && (
+                            <>
+                              {" · "}
+                              <button
+                                type="button"
+                                className="text-brand underline underline-offset-2 disabled:opacity-50"
+                                disabled={busy}
+                                title="Marked by mistake? Put it back to not sent."
+                                onClick={() => act(() => undoRfqSentAction(r.id), `${r.name}: back to not sent.`)}
+                              >
+                                Undo
+                              </button>
+                            </>
+                          )}
                         </>
                       ) : (
                         "Not yet"

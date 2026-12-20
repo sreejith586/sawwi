@@ -16,7 +16,7 @@ _Updated in every commit. Newest first within each section._
 | 6 | Usage/cost dashboard, scheduled runs, connectors (marketplace APIs, ERP, bank feeds) | Done (#5–#15): usage dashboard (D-25), scheduled runs (D-26), connector framework + Shopify, Business Central and Magento 2 (D-27–D-30), demo store with demo data for all 23 templates (D-31, D-32, D-36), chat sidebar (D-33, D-34, D-35). QuickBooks Online, Xero and NetSuite (D-80–D-85, #46). Live checks and open decisions below |
 | 8 | Email through Resend (reminders, "ready to review" notices, password reset) and public SEO pages (D-44) | In review: email foundation, reminders and notices (D-45, #25); password reset (D-46, #26, based on #25); SEO pages (D-47, this PR, based on #26) |
 | 7 | Go live on Vercel + Neon (D-37): Postgres everywhere (PGlite in dev/tests), private Blob uploads, connector keyring, Vercel deploy, jobs table + Vercel Cron | Done: live at sawwiapp.ai (D-43). Merged: scope (D-37, #16), Postgres everywhere (D-38, #17), files in private Blob (D-39, #18), connector key ring (D-40, #19), Vercel deploy (D-41, #20), docs (#21), jobs table + Vercel Cron (D-42, #22 → #24) |
-| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58). Planned: supplier ordering (D-109, `docs/plans/supplier-ordering.md`); Phase 1, "What to order" (D-110, #67); demand from BC sales orders (D-111, #68); Phase 2, price requests (D-112, #69); Phase 3, allocate and export (D-113, #70); Phase 4, supplier mail through Gmail (D-114, #71); each user's own Gmail (D-115, #72); the chat agent covers every automation (D-118, in review) |
+| 9 | Automation, a peer of Reconciliation (D-60): purchase invoice capture → reviewable draft → CSV or Business Central draft; ranked backlog of other automations | In progress. Merged: purchase invoice capture, review queue, CSV and BC push, phone camera (D-60–D-67, #40); AI-assisted reading (D-68, D-69, #41); marketplace settlements → journal entries (D-70–D-73, #42). Merged: COD remittances → customer payments (D-74–D-77, #43). Merged: failed-invoice queue, Excel download, three-way match against Business Central POs and GRNs, AI reading once per PDF, chat agent (D-86–D-96, #47). Merged: three-way match workspace in Automation (D-101, #53). Merged: resizable PDF on the invoice review page (D-102, #54). Merged: "Pull open POs" (D-103, #56); invoice item picker fix (D-105, #57); Sandbox/Production mode per workspace (D-104, #58). Planned: supplier ordering (D-109, `docs/plans/supplier-ordering.md`); Phase 1, "What to order" (D-110, #67); demand from BC sales orders (D-111, #68); Phase 2, price requests (D-112, #69); Phase 3, allocate and export (D-113, #70); Phase 4, supplier mail through Gmail (D-114, #71); each user's own Gmail (D-115, #72); Phase 5, POs created in Business Central (D-116, #75); undo "Sent it myself" (D-117, #73); the chat agent covers every automation (D-118, in review) |
 
 ## In flight
 
@@ -28,9 +28,9 @@ _Updated in every commit. Newest first within each section._
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
 | The chat agent covers every automation (D-118) | `feature/agent-supplier-ordering-tools` | this PR | Storage/ops session |
 
-Merged on 20 Dec 2026: each user connects their own Gmail (D-115, #72).
+Merged on 20 Dec 2026: each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75).
 
-Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67); demand from BC sales orders and the Aramex correction (D-111, #68); price requests and returned sheets (D-112, #69); pick suppliers, confirm, order sheets and BC PO workbook (D-113, #70); supplier mail through Gmail (D-114, #71).
+Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67); demand from BC sales orders and the Aramex correction (D-111, #68); price requests and returned sheets (D-112, #69); pick suppliers, confirm, order sheets and BC PO workbook (D-113, #70); supplier mail through Gmail (D-114, #71); each user's own Gmail (D-115, #72).
 
 Merged on 9 Dec 2026: invoice lines pushed to Business Central with `unitCost` (D-108, #64).
 
@@ -53,8 +53,33 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
   - **COD remittances and settlements:** it lists and opens them, gives CSV links, and approves or pushes through a card.
   - **Instructions:** it now knows every automation and connection, and is told never to do a different action when it has no tool for what you asked.
   - 5 new tests (the demo round end to end through the agent, cards cancelled and confirmed, a change before the click refused, "Sent it myself" only for the named supplier, viewers read-only, COD and settlements).
-  - **Not yet:** tools for "Undo Sent it myself" and "Create in Business Central" (both in review in the supplier ordering session).
-- **Each user connects their own Gmail** (D-115, `feature/gmail-per-user-mailbox`; supersedes D-114's one mailbox per workspace).
+  - **Next:** agent tools for "Undo Sent it myself" (D-117, #73) and "Create in Business Central" (D-116, #75), both now merged.
+- **Supplier ordering, Phase 5: the confirmed POs created in Business Central** (D-116, `feature/supplier-ordering-phase-5-bc-po-push`, #75, merged 20 Dec 2026).
+  - **New:** on Send orders, "Create in Business Central" on each order and "Create N in Business Central" for all.
+    - Either shows a confirm step first: the company, every order with its lines and value, and anything BC would refuse (unknown or blocked vendor or item, missing location or currency). Nothing is created until "Create N in <company>".
+    - Each order is created once: claimed, and looked for by its ref first.
+    - Each card shows its status (not in BC / created as PO-7101 with a link / failed with the reason). A created order can't be withdrawn in Sawwi.
+  - **In Business Central:** the order header (vendor, date, currency), a Comment line "Sawwi ref SW…" (API v2.0 has no Your Reference), and item lines with quantity, cost and location. Orders are left unreleased.
+  - **Read-only connections:** a clear message on what to grant (D365 PURCH DOC, EDIT); the BC-PO workbook stays.
+  - **Netting:** created orders count as ordered today until the next open PO pull, then as open POs.
+  - **Defaults to confirm** (D-116): order date = round date; no expected receipt date; the item's default unit of measure; unreleased; the ref on a Comment line; the purchase invoice target is the Business Central company.
+  - **Also fixed:**
+    - the demo's in-memory mocks are shared between route handlers and server actions (an order created in the demo now shows up in its next open PO pull);
+  - **Code:** migration 19 (`ordering_confirmations.erp_*`); `Connector.purchaseOrders`, `bcPurchaseOrders`; `orders.previewErpPush` / `pushToErp`; `PushConfirm`, `ErpStatus`; mock BC purchase orders and currencies.
+  - 3 new tests (`erp-push.test.ts`).
+  - **Checked in the browser** (live demo after a reset):
+    - Sample → prices → confirmed 4 POs → "Create 4 in Business Central" showed the confirm step naming Sawwi Demo Trading LLC and each order.
+    - Creating gave PO-7101 to PO-7104, shown on each card.
+    - Pull open POs then read 11 open lines (4 + the 7 created), and the round re-netted to only SPK-900 (not in BC) left to order. No console errors.
+  - **Not tested:** a real Business Central write. The writer follows API v2.0's documented fields, but it has only run against the mock.
+- **Undo for "Sent it myself"** (D-117, `fix/supplier-ordering-undo-sent-myself`, #73).
+  - **Step 2:** an Undo link next to "Sent by you …" puts a price request marked sent by mistake back to not sent. It's offered only for a hand-made mark (never an email Sawwi sent) and while nothing has come back (no sheet, no prices of any kind, no reply in the mailbox).
+  - **Step 4:** "Undo sent" does the same for order sheets until the supplier replies.
+  - The server enforces the same rules.
+  - **Also:** the supplier-ordering tests pin the clock; they had started failing after 17 Dec 2026 because rounds take the user's date only within a day of now.
+  - 3 new tests (`undo-sent.test.ts`).
+  - **Not checked in the browser:** it's a link on existing rows, and the tests cover both the rules and the store's own refusal.
+- **Each user connects their own Gmail** (D-115, `feature/gmail-per-user-mailbox`, #72, merged; supersedes D-114's one mailbox per workspace).
   - **Settings → Connections** has a **Your Gmail** card (Connect your Gmail / Connect again / Disconnect), for anyone who isn't a viewer. Owners and admins see teammates' mailboxes and can disconnect one. Personal mailboxes don't count toward the plan's connectors.
   - **Check mail** reads your own mailbox and shows your own threads.
   - **Approve and send** goes from the approver's Gmail: in the supplier's thread when it's in their mailbox, else a new thread that still answers the supplier's message.
@@ -577,6 +602,7 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 ## Open questions
 
 - **Aramex, not "Remex" (supplier ordering):** if Aramex is the courier or 3PL running the warehouses, is the sleeping-orders export Aramex fulfilment's unfulfilled-orders report? Which columns does it have? (Plan §9, Q13.)
+- **Supplier ordering Phase 5 (D-116), to confirm and set up:** order date = round date, no expected receipt date, item's default unit of measure, orders left unreleased, Sawwi ref on a Comment line (API v2.0 has no Your Reference; a small AL API extension could add it); the purchase invoice target is the Business Central company. The Business Central app needs D365 PURCH DOC, EDIT next to D365 READ to create orders. A real BC write is untested.
 - **Supplier ordering Phase 4 (D-114, per user since D-115), to confirm and set up:** Gmail first (Outlook later); each user sends from their own Gmail; Check mail as a button, last 30 days; AI only for prices written in an email (Sonnet 5.5, once per message, ≤ 100/day, checked by a person); drafts are templates. For a live connection: a Google Cloud project with the Gmail API, an OAuth consent screen (restricted scopes `gmail.readonly`, `gmail.send`: test users until Google verifies the app), a Web client with redirect `APP_URL/api/connections/oauth/gmail/callback`, and `SAWWI_GOOGLE_CLIENT_ID` / `_SECRET`.
 - **Supplier ordering Phase 3 defaults (D-113), to confirm:** one PO per supplier × location (Q5); BC import as Purchase Headers/Lines with our ref as No. and Your Reference, blank UoM and Expected Receipt Date (Q6; a sample of their import would settle it); ties to the supplier with more lines, no preferred suppliers (Q8); no reply deadline (Q9); backorders via netting (Q11); USD 3.75 and other rates set by hand; carried lines not re-added to demand.
 - **Supplier ordering Phase 2 defaults (D-112), to confirm:** item no. and barcode both on the supplier sheet (Q4); every active supplier gets every line (Q7); email from sawwi@sawwiapp.ai with the sender as reply-to, replies uploaded (Q10); workspace currency SAR; codes not in BC aren't sent for pricing.

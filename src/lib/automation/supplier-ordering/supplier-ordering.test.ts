@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import ExcelJS from "exceljs";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/lib/db";
 import { bcOpenPurchaseOrders, bcOpenSalesOrders, businessCentral } from "@/lib/connectors/business-central";
 import { demoConnectionId } from "@/lib/connectors/mock";
@@ -23,6 +23,13 @@ import * as store from "./store";
 
 beforeAll(() => {
   process.env.SAWWI_CONNECTOR_KEY = randomBytes(32).toString("base64");
+  // The rounds are dated 17 Dec 2026, and a round takes the user's date only within a day of now:
+  // pin the clock (Date only, still ticking) so the tests don't depend on the day they run.
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2026-12-17T10:00:00Z"));
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 const SETTINGS: NettingSettings = { cutoffDays: 30, countStock: true, defaultLocation: "", salesMinAgeDays: 0, currency: "SAR", fxRates: { USD: 3.75 }, locations: [{ code: "RUH", names: ["Riyadh"] }, { code: "JED", names: ["Jeddah"] }] };

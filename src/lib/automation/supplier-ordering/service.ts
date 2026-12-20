@@ -147,7 +147,11 @@ async function poSupply(pullId: string): Promise<SupplyPo[]> {
 async function orderedToday(orgKey: string, roundDate: string, exceptRoundId: string | undefined, pulledAt: string | null): Promise<OrderedToday[]> {
   const confirmed = await store.confirmedOn(orgKey, roundDate, exceptRoundId);
   return confirmed
-    .filter((c) => !(c.bcExportedAt && pulledAt && pulledAt > c.bcExportedAt))
+    // Created in the ERP (D-116) or in a downloaded workbook: counted until a pull after that moment includes them as open POs.
+    .filter((c) => {
+      const inErp = c.pushedAt ?? c.bcExportedAt;
+      return !(inErp && pulledAt && pulledAt > inErp);
+    })
     .flatMap((c) => c.lines.map((l) => ({ itemNo: l.itemNo, location: c.location, qty: l.qty })));
 }
 

@@ -67,7 +67,8 @@ pnpm build
     make a repeat ask nothing. No background jobs: due dates are worked out when the page loads.
 13. **Connections** (Settings → Connections, owners and admins): connect a Shopify store (read-only
     Admin API token), Microsoft Dynamics 365 Business Central (Entra app: tenant, environment, client
-    ID and secret), a Magento 2 store (integration access token), NetSuite (token-based auth: account ID,
+    ID and secret; reading needs D365 READ, and creating draft invoices or supplier ordering's purchase
+    orders also needs D365 PURCH DOC, EDIT: D-64, D-116), a Magento 2 store (integration access token), NetSuite (token-based auth: account ID,
     consumer key/secret, token ID/secret), or QuickBooks Online and Xero with **Connect with …** (sign-in
     at the provider; needs Sawwi's app keys in `SAWWI_QUICKBOOKS_CLIENT_ID` / `SAWWI_QUICKBOOKS_CLIENT_SECRET`
     and `SAWWI_XERO_CLIENT_ID` / `SAWWI_XERO_CLIENT_SECRET`, with `APP_URL/api/connections/oauth/<provider>/callback`

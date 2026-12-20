@@ -488,6 +488,104 @@ export const bcPurchaseInvoices: PurchaseInvoiceWriter<BusinessCentralCredential
   },
 };
 
+// ─── Writes: purchase orders from supplier ordering (D-116) ──────────────────
+//
+// A person confirms each order in Sawwi and then chooses to create it. Sawwi creates the order
+// header (vendor, date, currency), a Comment line carrying its PO ref, and one Item line per item
+// with its quantity, direct unit cost and location. API v2.0's purchaseOrder has no Your Reference
+// field and no header location, so the ref rides on the Comment line (shown on the order in
+// Business Central, and how a retry finds it again) and the location on each line (locationId).
+// If a line fails, the half-made order is deleted (by id, only that one). Never released or posted.
+
+const PO_FORBIDDEN =
+  "Business Central didn't let the app create a purchase order: the connection can only read. In Business Central, give the app (on “Microsoft Entra Applications”) a permission set that can create purchase documents, such as D365 PURCH DOC, EDIT, next to D365 READ. Until then, download the Business Central file and import it.";
+
+export const SAWWI_REF_PREFIX = "Sawwi ref";
+
+async function locationIds(s: Session, root: string): Promise<Map<string, string>> {
+  const codes = await locationCodes(s, root);
+  return new Map(Object.entries(codes).map(([id, code]) => [code.toUpperCase(), id]));
+}
+
+/** Business Central's web client page for a purchase order (page 50), for a link back. */
+export function bcPurchaseOrderLink(creds: BusinessCentralCredentials, company: string, number: string): string {
+  const q = new URLSearchParams({ company, page: "50", filter: `'No.' IS '${number}'` });
+  return `https://businesscentral.dynamics.com/${encodeURIComponent(creds.tenantId)}/${encodeURIComponent(creds.environment)}/?${q}`;
+}
+
+export const bcPurchaseOrders: NonNullable<Connector<BusinessCentralCredentials>["purchaseOrders"]> = {
+  async check(creds, orders, deps) {
+    const s = await openSession(creds, deps);
+    const { root, lcy, name } = await companyContext(s);
+    const open = (d: Doc) => !d.blocked || d.blocked === " " || d.blocked === "_x0020_" || d.blocked === false;
+    const [vendors, items, locations] = await Promise.all([collect(s, `${root}/vendors`), collect(s, `${root}/items`), locationIds(s, root)]);
+    let currencies: Set<string> | null = null;
+    try {
+      currencies = new Set((await collect(s, `${root}/currencies`)).map((c) => str(c.code).toUpperCase()));
+    } catch {
+      // An app that can't read currencies: Business Central checks the code itself on create.
+    }
+    const vendor = new Map(vendors.map((v) => [str(v.number).toUpperCase(), v]));
+    const item = new Map(items.map((i) => [str(i.number).toUpperCase(), i]));
+    const problems = orders.map((o) => {
+      const out: string[] = [];
+      const v = vendor.get(o.vendorNumber.toUpperCase());
+      if (!v) out.push(`Vendor ${o.vendorNumber} isn't in Business Central.`);
+      else if (!open(v)) out.push(`Vendor ${o.vendorNumber} is blocked in Business Central.`);
+      if (o.locationCode && !locations.has(o.locationCode.toUpperCase())) out.push(`Location ${o.locationCode} isn't in Business Central.`);
+      const cur = o.currency.toUpperCase();
+      if (cur && cur !== lcy.toUpperCase() && currencies && !currencies.has(cur)) out.push(`Currency ${cur} isn't set up in Business Central.`);
+      for (const l of o.lines) {
+        const i = item.get(l.itemNumber.toUpperCase());
+        if (!i) out.push(`Item ${l.itemNumber} isn't in Business Central.`);
+        else if (!open(i)) out.push(`Item ${l.itemNumber} is blocked in Business Central.`);
+        if (!(l.quantity > 0)) out.push(`Item ${l.itemNumber} has no quantity.`);
+      }
+      return out;
+    });
+    return { company: name, lcy, problems };
+  },
+
+  async findByReference(creds, po, deps) {
+    const s = await openSession(creds, deps);
+    const { root } = await companyContext(s);
+    const filter = `vendorNumber eq ${odataString(po.vendorNumber)} and orderDate ge ${po.orderDate} and orderDate le ${po.orderDate}`;
+    const docs = await collect(s, `${root}/purchaseOrders?$filter=${encodeURIComponent(filter)}&$expand=purchaseOrderLines`);
+    const mark = `${SAWWI_REF_PREFIX} ${po.reference}`;
+    // Raw lines: the shared `lines` helper leaves Comment lines out, and our ref is on one.
+    const hit = docs.find((d) => ((d.purchaseOrderLines as Doc[] | undefined) ?? []).some((l) => str(l.lineType) === "Comment" && str(l.description).trim() === mark));
+    return hit ? { id: str(hit.id), number: str(hit.number), status: str(hit.status) } : undefined;
+  },
+
+  async create(creds, po, deps) {
+    const s = await openSession(creds, deps);
+    const { root, lcy, name } = await companyContext(s);
+    const locations = po.locationCode ? await locationIds(s, root) : new Map<string, string>();
+    const locationId = po.locationCode ? locations.get(po.locationCode.toUpperCase()) : undefined;
+    if (po.locationCode && !locationId) throw new ConnectorError(`Location ${po.locationCode} isn't in Business Central.`);
+    const header: Doc = { vendorNumber: po.vendorNumber, orderDate: po.orderDate };
+    if (po.currency && po.currency.toUpperCase() !== lcy.toUpperCase()) header.currencyCode = po.currency;
+    const created = await sendJson(s, "POST", `${root}/purchaseOrders`, header, PO_FORBIDDEN);
+    const id = str(created.id);
+    if (!GUID_RE.test(id)) throw new ConnectorError("Business Central didn't return the new order's id.");
+    const doc = `${root}/purchaseOrders(${id})`;
+    try {
+      await sendJson(s, "POST", `${doc}/purchaseOrderLines`, { lineType: "Comment", description: `${SAWWI_REF_PREFIX} ${po.reference}`.slice(0, 100) }, PO_FORBIDDEN);
+      for (const l of po.lines) {
+        const line: Doc = { lineType: "Item", lineObjectNumber: l.itemNumber, quantity: l.quantity, directUnitCost: l.directUnitCost };
+        if (locationId) line.locationId = locationId;
+        await sendJson(s, "POST", `${doc}/purchaseOrderLines`, line, PO_FORBIDDEN);
+      }
+    } catch (error) {
+      await sendJson(s, "DELETE", doc, undefined, PO_FORBIDDEN).catch(() => undefined);
+      throw error;
+    }
+    const back = (await getJson(s, doc)) as Doc;
+    const number = str(back.number ?? created.number);
+    return { id, number, status: str(back.status ?? created.status ?? "Draft"), company: name, link: number ? bcPurchaseOrderLink(creds, name, number) : null };
+  },
+};
+
 // ─── Purchase orders and receipts: invoicing against the PO (D-88) ───────────
 
 const ORDER_FORBIDDEN =
@@ -927,6 +1025,7 @@ export const businessCentral: Connector<BusinessCentralCredentials> = {
   },
 
   purchaseInvoices: { ...bcPurchaseInvoices, openOrderLines: bcOpenOrderLines, prepareOrderInvoice: bcPrepareOrderInvoice, receipts: bcReceipts },
+  purchaseOrders: bcPurchaseOrders,
   journals: bcJournals,
   customerPayments: bcCustomerPayments,
   openPurchaseOrders: bcOpenPurchaseOrders,

@@ -143,6 +143,24 @@ export async function markSent(orgKey: string, rfqId: string) {
   await store.markSent(orgKey, rfqId, "download");
 }
 
+/** Why a "Sent it myself" can't be undone, or null when it can (D-117). The store enforces the same. */
+export function undoSentBlock(r: Pick<Rfq, "sentAt" | "sentVia" | "status" | "repliedAt">, quotes: number, replies: number): string | null {
+  if (!r.sentAt) return "It isn't marked as sent.";
+  if (r.sentVia !== "download") return "Sawwi emailed this price request, so it can't be marked unsent.";
+  if (r.status === "replied" || r.repliedAt || quotes > 0) return "Prices are in already for this supplier, so it stays sent.";
+  if (replies > 0) return "The supplier has replied already, so it stays sent.";
+  return null;
+}
+
+/** Puts a price request marked "Sent it myself" by mistake back to not sent: only while nothing has come back. */
+export async function undoSent(orgKey: string, rfqId: string) {
+  const { rfq } = await rfqOrFail(orgKey, rfqId);
+  const [quotes, mail] = await Promise.all([store.quotesForRound(orgKey, rfq.roundId), store.incomingMail(orgKey, rfq.roundId)]);
+  const blocked = undoSentBlock(rfq, quotes.filter((q) => q.rfqId === rfq.id).length, mail.filter((m) => m.rfqId === rfq.id).length);
+  if (blocked) throw new OrderingError(blocked);
+  if (!(await store.unmarkSent(orgKey, rfqId))) throw new OrderingError("It changed meanwhile: look again.");
+}
+
 export type Sender = { name: string; email: string; workspace: string };
 
 /**
@@ -307,14 +325,17 @@ export async function loadSampleReplies(orgKey: string, roundId: string): Promis
 // ─── The step's view and Excel ─────────────────────────────────────────────
 
 export type PricingView = {
-  rfqs: (Rfq & { quotes: Quote[]; fileName: string })[];
+  rfqs: (Rfq & { quotes: Quote[]; fileName: string; undoable: boolean })[];
   notes: QuoteNote[];
 };
 
 export async function pricingView(orgKey: string, round: Round): Promise<PricingView> {
   if (!round.rfq) return { rfqs: [], notes: [] };
-  const [rfqs, quotes, settings] = await Promise.all([store.listRfqs(orgKey, round.id), store.quotesForRound(orgKey, round.id), getSettings(orgKey)]);
-  const withQuotes = rfqs.map((r) => ({ ...r, quotes: quotes.filter((q) => q.rfqId === r.id).map((q): Quote => ({ lineNo: q.lineNo, unitPrice: q.unitPrice, currency: q.currency, qty: q.qty, moq: q.moq, validUntil: q.validUntil, remarks: q.remarks, source: q.source, file: q.file })), fileName: rfqFileName(round, r) }));
+  const [rfqs, quotes, settings, mail] = await Promise.all([store.listRfqs(orgKey, round.id), store.quotesForRound(orgKey, round.id), getSettings(orgKey), store.incomingMail(orgKey, round.id)]);
+  const withQuotes = rfqs.map((r) => {
+    const mine = quotes.filter((q) => q.rfqId === r.id).map((q): Quote => ({ lineNo: q.lineNo, unitPrice: q.unitPrice, currency: q.currency, qty: q.qty, moq: q.moq, validUntil: q.validUntil, remarks: q.remarks, source: q.source, file: q.file }));
+    return { ...r, quotes: mine, fileName: rfqFileName(round, r), undoable: undoSentBlock(r, mine.length, mail.filter((m) => m.rfqId === r.id).length) === null };
+  });
   return { rfqs: withQuotes, notes: quoteNotes(withQuotes.map((r) => ({ supplier: r.name, quotes: r.quotes })), round.rfq.lines, { asOf: round.roundDate, currency: settings.currency }) };
 }
 
