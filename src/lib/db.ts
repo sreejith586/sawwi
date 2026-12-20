@@ -672,6 +672,15 @@ ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_error TEXT;
 ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_pushed_at TEXT;
 ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_pushed_by TEXT;`,
   },
+  {
+    id: 20,
+    name: "supplier ordering: AI-written drafts, with the template and the facts kept beside them (D-120)",
+    sql: `
+ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS author TEXT NOT NULL DEFAULT 'template';
+ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS template_body TEXT;
+ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS facts_json TEXT;
+ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS ai_note TEXT;`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];

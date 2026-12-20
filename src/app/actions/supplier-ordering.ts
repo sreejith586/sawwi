@@ -298,3 +298,13 @@ export async function pushToErpAction(roundId: string, approved: { confirmationI
     return { error: message(error) };
   }
 }
+
+// ─── AI-written drafts (D-120): back to the template, or a rewrite with an instruction ─
+
+export async function restoreTemplateAction(id: string): Promise<Partial<Fail>> {
+  return run((orgKey) => mail.useTemplate(orgKey, id));
+}
+
+export async function rewriteDraftAction(id: string, instruction: string): Promise<Partial<Fail>> {
+  return run((orgKey) => mail.rewriteDraft(orgKey, id, instruction));
+}
