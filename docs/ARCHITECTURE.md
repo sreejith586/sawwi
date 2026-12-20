@@ -626,3 +626,28 @@ Every event also carries GA4's page fields (route only). Counts are numbers of i
 | `plan_upgrade_click` | `plan` (plan id); `action`: checkout, request, portal | Subscribe, Choose/Talk to us, or Manage billing |
 | `plan_limit_hit` | `limit`: runs, invoices, members, connectors, schedules, ai_reads, agent_calls; `plan` (plan id, e.g. free) | The server refuses something because of a plan limit (D-99). Sent from `lib/saas/limits.ts` through the flash cookie; skipped where there's no response to carry it |
 | `error_shown` | `area` (normalised route) | Any error alert (`role="alert"`) appears |
+
+## 13. Dashboard and Reports (D-125)
+
+Two read-only pages in the sidebar's Workspace group, for every member (viewers included). Both read the same records for a period and never invent a figure: every number is a stored value or a sum of stored values.
+
+**The period** (`src/lib/dashboard/range.ts`): presets 7 days, 30 days (default), 90 days, 12 months, all time, or a custom from–to, in UTC days with both ends included. `?range=`, `?from=`, `?to=` on both pages, the report route and the agent's `make_report`. Time charts group by day up to a month, by week (from Monday) up to six months, by month beyond.
+
+**Records** (`src/lib/dashboard/load.ts`, `records.ts`): one query per store, scoped by workspace and period, capped at 5,000 rows an area:
+
+| Area | Store | Dated by |
+| --- | --- | --- |
+| Reconciliations | `runs` + `run_results` (match rate from the links, exceptions and value per check; exception rows only for the exceptions report) | started |
+| Purchase invoices | `purchase_invoices` | captured |
+| Supplier ordering | `ordering_rounds`, `ordering_rfqs`, `ordering_quotes`, `ordering_confirmations` | round date |
+| COD remittances | `cod_remittances` (each parcel's issue: short, over, no invoice, invoice already paid, already remitted, left out, needs a decision) | captured |
+| Settlements | `settlement_journals` (amounts summed by bucket) | captured |
+| Inbox | `ordering_mail` (incoming), `inbox_routes`, `mailbox_misses`, for the signed-in user's own mailbox only | sent / routed |
+
+**Dashboard** (`/dashboard`, `src/lib/dashboard/metrics.ts`, `components/dashboard/charts.tsx`): "At a glance" (one headline tile per area), then one section per area: KPI tiles with sparklines, and charts: horizontal bars, columns, stacked bars, donuts, funnels, lines and areas, and small tables. Every tile, bar, slice, segment and period with records is a button that opens a drill-down under it: a breakdown by a second dimension (click a row to filter) and the records behind it, each linking to its page, with "Open the full list". Money adds up one currency per area (the one most of its records are in); a note says when others are left out. Supplier orders use the workspace's ordering currency (`value_local`). Charts are plain SVG and HTML (no chart library), coloured with the `--viz-1…8` tokens (a fixed categorical order validated for colour-blind separation, stepped separately for dark) and the status colours.
+
+**Reports** (`/reports`, `src/lib/reports/catalog.ts`, `run.ts`, `GET /api/reports/{id}`): a catalogue of standard reports, each with a description, what's in the file, its filters (options from the period's records) and Excel, CSV and PDF buttons. Each card is a plain GET form to the route, which builds the file on request with the agent's report writer (`renderReport` in `lib/agent/reports.ts`, D-123) and stores nothing. Reports: reconciliation exceptions; runs and match rates; purchase invoice register (with a count per status); accounts payable by supplier (with what's not yet in the ERP by due date); supplier ordering rounds and orders; price comparison by supplier; COD remittance summary; short or unmatched COD parcels; settlement summary by marketplace (each kind of amount, VAT and payout); Inbox activity. Totals are per currency. PDFs show the first 2,000 rows of a table, Latin text only, with columns sized to their contents.
+
+**Agent:** `list_reports` and `make_report` (`lib/agent/tools.ts`) list the catalogue and make one for a period and filters; the file is stored like `make_file`'s (7 days, this user only).
+
+**Demo:** the demo store starts empty each day, so the Dashboard offers "Load sample activity" there (`demo-activity.ts`, `app/actions/dashboard.ts`): 90 days of invented runs, invoices, rounds, remittances, settlements and Inbox email written into the real stores (ids `hist-…`), deterministic per day and wiped by the daily reset.

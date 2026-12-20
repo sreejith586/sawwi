@@ -163,3 +163,18 @@ export const ChevronsIcon = (p: IconProps) => (
   </Icon>
 );
 
+
+export const DashboardIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 16.5h13" />
+    <path d="M5.5 13.5V10M9 13.5V6.5M12.5 13.5v-4.5M16 13.5V4" />
+  </Icon>
+);
+
+export const ReportsIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M11.5 3H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6.5L11.5 3Z" />
+    <path d="M11.5 3v3.5H15" />
+    <path d="M10 9.5v4.5M8 12l2 2 2-2" />
+  </Icon>
+);

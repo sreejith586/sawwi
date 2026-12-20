@@ -4,11 +4,13 @@ import {
   CalendarIcon,
   CartIcon,
   CashIcon,
+  DashboardIcon,
   HomeIcon,
   InboxIcon,
   InvoiceIcon,
   MatchIcon,
   OverviewIcon,
+  ReportsIcon,
   RunsIcon,
   StoreIcon,
   TemplatesIcon,
@@ -46,6 +48,8 @@ export const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
     items: [
       { href: "/home", label: "Home", icon: HomeIcon },
       { href: "/inbox", label: "Inbox", icon: InboxIcon },
+      { href: "/dashboard", label: "Dashboard", icon: DashboardIcon },
+      { href: "/reports", label: "Reports", icon: ReportsIcon },
     ],
   },
   {
@@ -74,6 +78,8 @@ export function activeHref(pathname: string): string | null {
 const SEGMENT_LABELS: Record<string, string> = {
   home: "Home",
   inbox: "Inbox",
+  dashboard: "Dashboard",
+  reports: "Reports",
   runs: "Reconciliations",
   templates: "Templates",
   schedules: "Schedules",
