@@ -44,7 +44,7 @@ const LINES: Record<string, string> = {
   salesCreditMemos: "salesCreditMemoLines",
 };
 
-const ENTITIES = new Set([...Object.keys(LINES), ...Object.keys(DEMO_STORE_DATA), "vendors", "locations", "accounts", "journals", "generalLedgerEntries", "customers", "customerPaymentJournals"]);
+const ENTITIES = new Set([...Object.keys(LINES), ...Object.keys(DEMO_STORE_DATA), "vendors", "locations", "currencies", "accounts", "journals", "generalLedgerEntries", "customers", "customerPaymentJournals"]);
 /** Batches and their line collections: general journals (D-71) and customer payment journals (D-75). */
 const BATCHES: Record<string, string> = { journals: "journalLines", customerPaymentJournals: "customerPayments" };
 
@@ -194,6 +194,59 @@ export function mockBusinessCentral(opts: MockBusinessCentralOptions = {}): Fetc
       return reply(odataError(405, "BadRequest_MethodNotAllowed", "Not supported by the mock."));
     }
 
+    // Purchase orders created through the API (D-116): header, then Comment and Item lines; deleted
+    // again on a failed line; listed with the invented books' orders. In memory, like the drafts.
+    const createdPos = writes.get(`${companyId}/purchaseOrders`) ?? [];
+    writes.set(`${companyId}/purchaseOrders`, createdPos);
+    const createdPo = entity === "purchaseOrders" && docId ? createdPos.find((d) => d.id === docId) : undefined;
+    if (entity === "purchaseOrders" && init.method !== "GET" && opts.readOnly) return reply(odataError(403, "Authorization_InsufficientPermissions", "You do not have the following permissions on TableData Purchase Header: Insert."));
+    if (entity === "purchaseOrders" && (createdPo || (init.method === "POST" && !docId))) {
+      const body = (() => { try { return JSON.parse(init.body ?? "{}") as Doc; } catch { return undefined; } })();
+      if (init.method === "POST" && !docId) {
+        const allowed = ["vendorNumber", "orderDate", "currencyCode", "requestedReceiptDate"];
+        const unknown = Object.keys(body ?? {}).find((k) => !allowed.includes(k));
+        if (!body || unknown) return reply(odataError(400, "BadRequest", `The property '${unknown}' does not exist on type 'Microsoft.NAV.purchaseOrder'.`));
+        const vendor = (books.data.vendors ?? []).find((v) => v.number === body.vendorNumber);
+        if (!vendor) return reply(odataError(400, "Internal_RecordNotFound", `The Vendor does not exist. Identification fields and values: No.='${String(body.vendorNumber)}'`));
+        const code = String(body.currencyCode ?? "");
+        if (code && !(books.data.currencies ?? []).some((c) => c.code === code)) return reply(odataError(400, "Internal_RecordNotFound", `The Currency does not exist. Identification fields and values: Code='${code}'`));
+        const doc: Doc = { id: newId(), number: `PO-${7101 + createdPos.length}`, orderDate: body.orderDate, postingDate: body.orderDate, vendorNumber: vendor.number, vendorName: vendor.displayName, currencyCode: code, status: "Draft", fullyReceived: false, ...totalsOf([]), purchaseOrderLines: [] };
+        createdPos.push(doc);
+        return reply({ status: 201, body: Object.fromEntries(Object.entries(doc).filter(([k]) => k !== "purchaseOrderLines")) });
+      }
+      const po = createdPo!;
+      if (init.method === "GET" && !sub) return reply({ status: 200, body: Object.fromEntries(Object.entries(po).filter(([k]) => k !== "purchaseOrderLines")) });
+      if (init.method === "DELETE" && !sub) {
+        if (init.headers["If-Match"] === undefined) return reply(odataError(400, "BadRequest", "If-Match header is required."));
+        createdPos.splice(createdPos.indexOf(po), 1);
+        return reply({ status: 204, body: {} });
+      }
+      if (sub === "purchaseOrderLines" && init.method === "GET" && !subId) return reply({ status: 200, body: { value: po.purchaseOrderLines } });
+      if (sub === "purchaseOrderLines" && init.method === "POST" && !subId) {
+        const allowed = ["lineType", "lineObjectNumber", "description", "quantity", "directUnitCost", "locationId"];
+        const unknown = Object.keys(body ?? {}).find((k) => !allowed.includes(k));
+        if (!body || unknown) return reply(odataError(400, "BadRequest", `The property '${unknown}' does not exist on type 'Microsoft.NAV.purchaseOrderLine'.`));
+        const lines = po.purchaseOrderLines as Doc[];
+        const type = String(body.lineType);
+        if (type === "Comment") {
+          const line = { id: newId(), sequence: (lines.length + 1) * 10000, lineType: "Comment", lineObjectNumber: "", description: String(body.description ?? ""), quantity: 0 };
+          lines.push(line);
+          return reply({ status: 201, body: line });
+        }
+        if (type !== "Item") return reply(odataError(400, "BadRequest", "The mock only adds Item and Comment lines to purchase orders."));
+        const item = (books.data.items ?? []).find((i) => i.number === body.lineObjectNumber);
+        if (!item) return reply(odataError(400, "Internal_RecordNotFound", `The Item does not exist. Identification fields and values: No.='${String(body.lineObjectNumber)}'`));
+        if (body.locationId && !(books.data.locations ?? []).some((l) => l.id === body.locationId)) return reply(odataError(400, "Internal_RecordNotFound", "The Location does not exist."));
+        const qty = Number(body.quantity ?? 0);
+        const cost = Number(body.directUnitCost ?? 0);
+        const line = { id: newId(), sequence: (lines.length + 1) * 10000, lineType: "Item", lineObjectNumber: item.number, description: body.description ?? item.displayName, quantity: qty, directUnitCost: cost, locationId: body.locationId ?? "", receivedQuantity: 0, invoicedQuantity: 0, netAmount: r2(qty * cost) };
+        lines.push(line);
+        Object.assign(po, totalsOf(lines));
+        return reply({ status: 201, body: line });
+      }
+      return reply(odataError(405, "BadRequest_MethodNotAllowed", "Not supported by the mock."));
+    }
+
     // Purchase order lines (D-88): read an order's lines, and change what to receive and invoice.
     const poOverlay = writes.get(`${companyId}/purchaseOrderLines`) ?? [];
     writes.set(`${companyId}/purchaseOrderLines`, poOverlay);
@@ -286,7 +339,7 @@ export function mockBusinessCentral(opts: MockBusinessCentralOptions = {}): Fetc
     if (entity === "companyInformation") return reply({ status: 200, body: { value: books.info } });
     if (!ENTITIES.has(entity)) return reply(odataError(404, "BadRequest_NotFound", `Resource '${entity}' not found.`));
 
-    let rows = [...(books.data[entity] ?? []), ...(entity === "purchaseInvoices" ? drafts : [])];
+    let rows = [...(books.data[entity] ?? []), ...(entity === "purchaseInvoices" ? drafts : entity === "purchaseOrders" ? createdPos : [])];
     const filter = u.searchParams.get("$filter");
     if (filter) {
       const f = filter.match(/^(\w+) ge (\d{4}-\d{2}-\d{2}) and (\w+) le (\d{4}-\d{2}-\d{2})$/);

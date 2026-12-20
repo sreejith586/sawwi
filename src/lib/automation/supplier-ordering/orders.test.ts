@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import ExcelJS from "exceljs";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { demoConnectionId } from "@/lib/connectors/mock";
 import { startPull, stepPull } from "@/lib/connectors/open-pos";
 import { DEMO_ORG_KEY } from "@/lib/demo/demo";
@@ -19,6 +19,13 @@ import * as store from "./store";
 
 beforeAll(() => {
   process.env.SAWWI_CONNECTOR_KEY = randomBytes(32).toString("base64");
+  // The rounds are dated 17 Dec 2026, and a round takes the user's date only within a day of now:
+  // pin the clock (Date only, still ticking) so the tests don't depend on the day they run.
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2026-12-17T10:00:00Z"));
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 const line = (no: number, qty: number, location = "RUH", itemNo = `I${no}`): RfqLine => ({ no, key: `${itemNo}|${location}`, itemNo, gtin: "", description: `Item ${no}`, location, qty });
@@ -168,6 +175,7 @@ describe("picking suppliers and sending orders, end to end", () => {
     const fan = second.result.lines.find((l) => l.itemNo === "FAN-1200" && l.location === "JED")!;
     expect(fan).toMatchObject({ orderedToday: 20, toOrder: 0 });
     // ...until an open PO pull finishes after the BC workbook was downloaded.
+    vi.setSystemTime(new Date(Date.now() + 60_000));
     pull = await startPull(DEMO_ORG_KEY, demoConnectionId("business-central"), null);
     while (pull.status === "running") pull = await stepPull(DEMO_ORG_KEY, pull.id);
     const again = await service.recompute(DEMO_ORG_KEY, second.id);

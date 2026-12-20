@@ -11,12 +11,15 @@ import {
   emailOrdersAction,
   markOrderSentAction,
   moveSupplierLinesAction,
+  undoOrderSentAction,
+  previewErpPushAction,
+  pushToErpAction,
   updateFxRatesAction,
   withdrawOrderAction,
 } from "@/app/actions/supplier-ordering";
 import type { Allocation, Flag } from "@/lib/automation/supplier-ordering/allocate";
 import { fileName } from "@/lib/automation/supplier-ordering/files";
-import type { AllocationView, GroupView } from "@/lib/automation/supplier-ordering/orders";
+import type { AllocationView, GroupView, PushPreview } from "@/lib/automation/supplier-ordering/orders";
 import type { Round } from "@/lib/automation/supplier-ordering/store";
 
 // Supplier ordering, steps 3 "Pick suppliers" and 4 "Send orders" (D-109 §3.5–3.6, D-113).
@@ -385,6 +388,35 @@ export function OrdersStep(props: { round: Round; view: AllocationView; canEdit:
       if (!r.error && done) setInfo(done);
     });
 
+  const [preview, setPreview] = useState<PushPreview | null>(null);
+  const notInErp = confirmed.filter((g) => g.confirmation?.erp?.status !== "created");
+
+  // "Create in Business Central": first what would be created and what BC would refuse, then the person's click (D-116).
+  const askPush = (ids?: string[]) =>
+    start(async () => {
+      props.onError(undefined);
+      setInfo(undefined);
+      const r = await previewErpPushAction(round.id, ids);
+      if (r.error) return props.onError(r.error);
+      setPreview(r.preview ?? null);
+    });
+  const doPush = () =>
+    start(async () => {
+      if (!preview) return;
+      const go = preview.orders.filter((o) => !o.created && o.problems.length === 0);
+      const r = await pushToErpAction(round.id, go.map((o) => ({ confirmationId: o.confirmationId, hash: o.hash })));
+      if (r.error) return props.onError(r.error);
+      const res = r.results ?? [];
+      const made = res.filter((x) => x.status === "created" || x.status === "found");
+      const bad = res.filter((x) => x.status === "failed" || x.status === "skipped");
+      setInfo(
+        [made.length ? `In Business Central: ${made.map((x) => `${x.poRef} → ${x.poNumber}`).join(", ")}.` : "", bad.length ? `Not created: ${bad.map((x) => `${x.poRef} (${x.error})`).join("; ")}` : ""]
+          .filter(Boolean)
+          .join(" "),
+      );
+      setPreview(null);
+    });
+
   const email = (ids?: string[]) =>
     start(async () => {
       props.onError(undefined);
@@ -449,7 +481,7 @@ export function OrdersStep(props: { round: Round; view: AllocationView; canEdit:
 
       <div className="grid gap-3 lg:grid-cols-2">
         {view.groups.map((g) => (
-          <OrderCard key={g.key} g={g} currency={view.currency} canEdit={props.canEdit} demo={props.demo} busy={busy} onEmail={() => email([g.confirmation!.id])} onSent={() => act(() => markOrderSentAction(g.confirmation!.id))} onWithdraw={() => act(() => withdrawOrderAction(g.confirmation!.id))} onConfirm={() => act(() => confirmOrdersAction(round.id, [g.key]))} />
+          <OrderCard key={g.key} g={g} currency={view.currency} canEdit={props.canEdit} demo={props.demo} busy={busy} onEmail={() => email([g.confirmation!.id])} onSent={() => act(() => markOrderSentAction(g.confirmation!.id))} onWithdraw={() => act(() => withdrawOrderAction(g.confirmation!.id))} onConfirm={() => act(() => confirmOrdersAction(round.id, [g.key]))} onCreate={() => askPush([g.confirmation!.id])} onUndoSent={() => act(() => undoOrderSentAction(g.confirmation!.id), `${g.poRef}: back to not sent.`)} />
         ))}
       </div>
 
@@ -509,15 +541,23 @@ export function OrdersStep(props: { round: Round; view: AllocationView; canEdit:
         </div>
       </div>
 
+      {preview && <PushConfirm preview={preview} busy={busy} onCreate={doPush} onCancel={() => setPreview(null)} />}
+
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
+        <span className="text-xs text-muted">Or import the file in Business Central:</span>
         <span className="font-mono text-[11px] text-muted">{fileName("BC-PO", { date: round.roundDate, seq: round.seq })}</span>
         {confirmed.length > 0 ? (
-          <a href={`/api/automation/supplier-ordering/export?round=${round.id}&step=bc`} className={buttonClass("primary")} download>
+          <a href={`/api/automation/supplier-ordering/export?round=${round.id}&step=bc`} className={buttonClass("secondary")} download>
             Download for Business Central (.xlsx)
           </a>
         ) : (
-          <button type="button" className={buttonClass("primary")} disabled>
+          <button type="button" className={buttonClass("secondary")} disabled>
             Download for Business Central (.xlsx)
+          </button>
+        )}
+        {props.canEdit && (
+          <button type="button" className={buttonClass("primary")} disabled={busy || notInErp.length === 0} title={notInErp.length ? undefined : confirmed.length ? "Every confirmed order is in Business Central" : "Confirm orders first"} onClick={() => askPush()}>
+            {notInErp.length ? `Create ${notInErp.length} in Business Central` : "Create in Business Central"}
           </button>
         )}
       </div>
@@ -525,9 +565,69 @@ export function OrdersStep(props: { round: Round; view: AllocationView; canEdit:
   );
 }
 
-function OrderCard(props: { g: GroupView; currency: string; canEdit: boolean; demo: boolean; busy: boolean; onEmail: () => void; onSent: () => void; onWithdraw: () => void; onConfirm: () => void }) {
+function PushConfirm({ preview, busy, onCreate, onCancel }: { preview: PushPreview; busy: boolean; onCreate: () => void; onCancel: () => void }) {
+  const go = preview.orders.filter((o) => !o.created && o.problems.length === 0);
+  return (
+    <section aria-label="Create in Business Central" className="rounded-xl border-2 border-brand bg-surface p-4 shadow-sm">
+      <p className="font-medium">
+        Create {go.length} purchase order{go.length === 1 ? "" : "s"} in {preview.company}?
+      </p>
+      <p className="text-xs text-muted">
+        {preview.target}. Each order gets a Comment line with its Sawwi ref, so it&apos;s never created twice. Orders are left unreleased in Business Central; Sawwi doesn&apos;t release or post them.
+      </p>
+      <ul className="mt-2 space-y-2">
+        {preview.orders.map((o) => (
+          <li key={o.confirmationId} className={`rounded-lg border px-3 py-2 text-xs ${o.problems.length ? "border-danger/50 bg-danger-soft" : o.created ? "border-border bg-surface-muted" : "border-border"}`}>
+            <p>
+              <span className="font-mono">{o.poRef}</span> · <span className="font-medium">{o.supplier}</span> ({o.vendorNo}) · location {o.location || "none"} · {o.currency}{" "}
+              {o.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {o.lines.length} line{o.lines.length === 1 ? "" : "s"}
+            </p>
+            <p className="text-muted">{o.lines.map((l) => `${l.itemNo} × ${qty(l.qty)} at ${price(l.unitPrice)}`).join(" · ")}</p>
+            {o.created && <p className="text-success">Already in Business Central{o.created.poNumber ? ` as ${o.created.poNumber}` : ""}: not created again.</p>}
+            {o.problems.map((pr) => (
+              <p key={pr} className="text-danger">
+                {pr}
+              </p>
+            ))}
+            {o.problems.length > 0 && <p className="text-muted">Fix it in Business Central (or the supplier list), then try again. This one is left out.</p>}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" className={buttonClass("primary")} disabled={busy || go.length === 0} onClick={onCreate}>
+          {busy ? "Creating…" : `Create ${go.length} in ${preview.company}`}
+        </button>
+        <button type="button" className={buttonClass("secondary")} disabled={busy} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function ErpStatus({ erp }: { erp: NonNullable<GroupView["confirmation"]>["erp"] }) {
+  if (!erp) return <span className="text-muted">Not in Business Central yet</span>;
+  if (erp.status === "pushing") return <span className="text-muted">Creating in Business Central…</span>;
+  if (erp.status === "failed") return <span className="text-danger">Not created in Business Central: {erp.error}</span>;
+  return (
+    <span className="text-success">
+      ✓ In Business Central as{" "}
+      {erp.link ? (
+        <a href={erp.link} target="_blank" rel="noreferrer" className="font-mono underline underline-offset-2">
+          {erp.poNumber}
+        </a>
+      ) : (
+        <span className="font-mono">{erp.poNumber}</span>
+      )}
+      {erp.company ? ` (${erp.company})` : ""}
+    </span>
+  );
+}
+
+function OrderCard(props: { g: GroupView; currency: string; canEdit: boolean; demo: boolean; busy: boolean; onEmail: () => void; onSent: () => void; onWithdraw: () => void; onConfirm: () => void; onCreate: () => void; onUndoSent: () => void }) {
   const { g } = props;
   const c = g.confirmation;
+  const inErp = c?.erp?.status === "created" || c?.erp?.status === "pushing";
   const state = !c ? { label: "Not confirmed", className: "bg-surface-muted text-muted" } : !c.current ? { label: "Changed: confirm again", className: "bg-warn-soft text-warn" } : c.sentAt ? { label: c.sentVia === "email" ? "Emailed" : "Sent", className: "bg-success-soft text-success" } : { label: "Confirmed", className: "bg-info-soft text-info" };
   return (
     <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
@@ -561,6 +661,12 @@ function OrderCard(props: { g: GroupView; currency: string; canEdit: boolean; de
         {g.currency !== props.currency && <span className="text-xs text-muted"> · {props.currency} {money(g.valueLocal)}</span>}
         <span className="text-xs text-muted"> · {qty(g.units)} units</span>
       </p>
+      {c && (
+        <p className="mt-1 text-xs">
+          <ErpStatus erp={c.erp} />
+          {c.erp?.status === "created" && !c.current && <span className="text-warn"> · the allocation changed since: change the order in Business Central</span>}
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-xs">
         {c?.current ? (
           <a href={`/api/automation/supplier-ordering/export?order=${c.id}&step=po`} className="font-mono text-brand underline underline-offset-2" download>
@@ -583,9 +689,21 @@ function OrderCard(props: { g: GroupView; currency: string; canEdit: boolean; de
                     Sent it myself
                   </button>
                 )}
-                <button type="button" className="text-muted underline underline-offset-2 hover:text-danger" disabled={props.busy} onClick={props.onWithdraw}>
-                  Withdraw
-                </button>
+                {c.sentAt && c.undoable && (
+                  <button type="button" className="text-brand underline underline-offset-2" disabled={props.busy} title="Marked by mistake? Put it back to not sent." onClick={props.onUndoSent}>
+                    Undo sent
+                  </button>
+                )}
+                {!inErp && (
+                  <button type="button" className="text-brand underline underline-offset-2" disabled={props.busy} onClick={props.onCreate}>
+                    {c.erp?.status === "failed" ? "Try Business Central again" : "Create in Business Central"}
+                  </button>
+                )}
+                {!inErp && (
+                  <button type="button" className="text-muted underline underline-offset-2 hover:text-danger" disabled={props.busy} onClick={props.onWithdraw}>
+                    Withdraw
+                  </button>
+                )}
               </>
             ) : (
               <button type="button" className="text-brand underline underline-offset-2" disabled={props.busy} onClick={props.onConfirm}>
