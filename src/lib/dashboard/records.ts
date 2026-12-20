@@ -5,7 +5,7 @@ import type { SettlementDraft } from "@/lib/automation/settlements/journal";
 import type { RfqSnapshot } from "@/lib/automation/supplier-ordering/rfq";
 import type { ReconException, ReconResult } from "@/lib/recon/match";
 
-// The plain records the Dashboard and Reports are built from (D-124): one type per area, read from the
+// The plain records the Dashboard and Reports are built from (D-125): one type per area, read from the
 // existing stores (load.ts) and turned into figures by pure functions (metrics.ts, reports catalogue).
 // Nothing here is invented: every field is a stored value or a sum of stored values.
 

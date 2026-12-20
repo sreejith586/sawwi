@@ -167,8 +167,20 @@ async function pdf(spec: ReportSpec): Promise<Uint8Array> {
 
 /** Builds the file and stores it for this user; returns the download path to put in the answer. */
 export async function makeReport(orgKey: string, userId: string, input: unknown): Promise<{ href: string; fileName: string; format: ReportFormat; bytes: number }> {
-  const spec = cleanSpec(input);
-  const body = spec.format === "xlsx" ? await xlsx(spec) : spec.format === "csv" ? csv(spec) : await pdf(spec);
+  return storeReport(orgKey, userId, cleanSpec(input));
+}
+
+/**
+ * Lays a report out as its format's bytes. The Reports section (D-125) calls this directly with its
+ * own trusted tables, so the agent's cell cap (cleanSpec) doesn't apply there.
+ */
+export async function renderReport(spec: ReportSpec): Promise<Uint8Array> {
+  return spec.format === "xlsx" ? await xlsx(spec) : spec.format === "csv" ? csv(spec) : await pdf(spec);
+}
+
+/** Renders and stores a report for this user, as make_file does; returns the download path. */
+export async function storeReport(orgKey: string, userId: string, spec: ReportSpec): Promise<{ href: string; fileName: string; format: ReportFormat; bytes: number }> {
+  const body = await renderReport(spec);
   const id = randomUUID();
   const fileName = fileNameOf(spec.title, spec.format);
   await putFile(reportKey(orgKey, userId, id, spec.format), body, MIME[spec.format]);

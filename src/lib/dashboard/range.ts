@@ -1,4 +1,4 @@
-// The period the Dashboard and Reports cover (D-124): a preset (last 7, 30 or 90 days, last 12
+// The period the Dashboard and Reports cover (D-125): a preset (last 7, 30 or 90 days, last 12
 // months, all time) or a custom from–to. Dates are ISO days in UTC, both ends included. Pure.
 
 export const PRESETS = [

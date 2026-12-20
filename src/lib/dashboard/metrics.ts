@@ -3,7 +3,7 @@ import type { Bucket } from "@/lib/automation/settlements/buckets";
 import { bucketLabel, bucketOf, buckets, grainFor, type DateRange, type Grain } from "./range";
 import type { CodRec, InvoiceRec, ParcelRec, Records, RfqRec, RoundRec, RunRec, SettlementRec } from "./records";
 
-// Every figure the Dashboard shows (D-124), from the records in load.ts. Pure: no DB, no React, so
+// Every figure the Dashboard shows (D-125), from the records in load.ts. Pure: no DB, no React, so
 // tests cover the numbers. Each chart item carries its drill-down: a breakdown by a second dimension
 // and the underlying records with links, so a click goes figure → breakdown → record.
 
@@ -31,8 +31,12 @@ export type TableRow = { cells: (string | number | null)[]; href?: string };
 
 type ChartBase = { id: string; title: string; description?: string; unit: Unit; currency?: string; note?: string; wide?: boolean };
 export type Chart =
-  | (ChartBase & { kind: "bars" | "donut" | "funnel" | "columns"; items: Item[] })
-  | (ChartBase & { kind: "line" | "area"; points: Item[] })
+  | (ChartBase & { kind: "bars"; items: Item[] })
+  | (ChartBase & { kind: "donut"; items: Item[] })
+  | (ChartBase & { kind: "funnel"; items: Item[] })
+  | (ChartBase & { kind: "columns"; items: Item[] })
+  | (ChartBase & { kind: "line"; points: Item[] })
+  | (ChartBase & { kind: "area"; points: Item[] })
   | (ChartBase & { kind: "stacked"; series: { key: string; label: string; tone: Tone }[]; rows: StackRow[] })
   | (ChartBase & { kind: "table"; columns: { label: string; numeric?: boolean; unit?: Unit }[]; rows: TableRow[] });
 
