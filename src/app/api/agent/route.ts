@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     async start(controller) {
       const emit = (e: AgentEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
       try {
-        await runAgent({ orgKey, userId: session.user.id, canEdit: canRun(session.access), aiAvailable: llmAvailable(orgKey) }, history, text, emit);
+        await runAgent({ orgKey, userId: session.user.id, canEdit: canRun(session.access), aiAvailable: llmAvailable(orgKey), userName: session.user.name, workspaceName: session.org.name }, history, text, emit);
       } catch (error) {
         console.error("agent turn failed", error);
         emit({ type: "error", message: "Something went wrong. Try again." });

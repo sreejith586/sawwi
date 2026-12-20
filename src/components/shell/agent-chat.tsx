@@ -25,10 +25,10 @@ const STORE = "sawwi-agent-chat";
 
 const SUGGESTIONS = [
   "What needs my attention?",
+  "Which suppliers haven't replied with prices today?",
+  "Draft follow-ups to suppliers missing prices",
   "Approve everything that's ready",
   "Which invoices still need their PO match confirmed?",
-  "Why is invoice 4292 blocked?",
-  "Download all approved invoices as Excel",
 ];
 
 /** Just enough markdown for the agent's answers: paragraphs, bullets, bold, and links inside Sawwi. */
@@ -128,7 +128,7 @@ function ActionCard({ action, onDecided }: { action: AgentAction; onDecided: (a:
           return (
             <li key={i.id} className="flex justify-between gap-2">
               <span className="min-w-0">
-                <Link href={`/automation/purchase-invoices/${i.id}`} className="underline-offset-4 hover:underline" prefetch={false}>
+                <Link href={i.href ?? `/automation/purchase-invoices/${i.id}`} className="underline-offset-4 hover:underline" prefetch={false}>
                   {i.label}
                 </Link>
                 {i.note && !r && <span className="block text-muted">{i.note}</span>}
@@ -279,8 +279,8 @@ export function AgentChat({ fallback }: { fallback: ReactNode }) {
     <>
       <div ref={listRef} className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-4 text-sm">
         <div className="mt-auto rounded-2xl rounded-bl-md bg-surface-muted px-3.5 py-2.5 leading-relaxed">
-          Hi! I can look through your purchase invoices, explain what&apos;s blocking them, fix their PO and GRN matches, and line up approvals, pushes and
-          exports for you to confirm. What would you like to do?
+          Hi! I can help with your purchase invoices, supplier orders, COD remittances and settlements: look things up, explain what&apos;s blocking
+          them, fix what I can, draft supplier emails, and line up approvals, sends and pushes for you to confirm. What would you like to do?
           {state?.canEdit === false && <span className="mt-1 block text-xs text-muted">You have view access, so I can look things up but not change them.</span>}
         </div>
         {items.map((it, i) =>
