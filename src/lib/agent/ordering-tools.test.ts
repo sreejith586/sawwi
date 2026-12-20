@@ -138,6 +138,43 @@ describe("supplier ordering through the agent", () => {
   });
 });
 
+describe("undo 'Sent it myself' and Create in Business Central through the agent (D-117, D-116)", () => {
+  it("undoes a hand-made mark for the named supplier only, and refuses once the supplier has replied", async () => {
+    const round = await freshRound();
+    await call("ordering_ask_for_prices");
+    await call("ordering_mark_sent_myself", { supplier: "Coolbreeze", what: "price_request" });
+    const out = await call("ordering_undo_sent", { supplier: "V0001", what: "price_request" });
+    expect(out.summary).toMatch(/Coolbreeze.*back to not sent/);
+    expect((await store.listRfqs(ORG, round.id)).every((r) => !r.sentAt)).toBe(true);
+    // Nothing to undo now, and a sheet back from the supplier keeps a mark in place.
+    await expect(call("ordering_undo_sent", { supplier: "V0001", what: "price_request" })).rejects.toThrow();
+    await call("ordering_mark_sent_myself", { supplier: "V0001", what: "price_request" });
+    await pricing.loadSampleReplies(ORG, round.id);
+    await expect(call("ordering_undo_sent", { supplier: "V0001", what: "price_request" })).rejects.toThrow();
+    expect(res(await call("ordering_undo_sent", { supplier: "V0001", what: "price_request" }, { ...ctx, canEdit: false })).error).toMatch(/viewer/);
+  });
+
+  it("creates the confirmed orders in Business Central only from a confirmed card, once each", async () => {
+    const round = await freshRound();
+    await call("ordering_ask_for_prices");
+    await pricing.loadSampleReplies(ORG, round.id);
+    await expect(call("ordering_propose", { action: "create_in_business_central" })).rejects.toThrow(/Confirm the orders first/);
+    await decide(ORG, "u-agent", (await call("ordering_propose", { action: "confirm_orders" })).proposal!.id, "confirm");
+
+    const card = await call("ordering_propose", { action: "create_in_business_central" });
+    expect(card.proposal!.title).toMatch(/^Create \d+ purchase orders? in Business Central$/);
+    expect((await store.listConfirmations(ORG, round.id)).every((c) => !c.erp)).toBe(true);
+    const done = await decide(ORG, "u-agent", card.proposal!.id, "confirm");
+    expect(done.results!.every((r) => r.ok && /Created as PO-/.test(r.message))).toBe(true);
+    const confs = await store.listConfirmations(ORG, round.id);
+    expect(confs.every((c) => c.erp?.status === "created")).toBe(true);
+    // The agent sees them as created, and won't offer them again.
+    const alloc = res(await call("ordering_allocation"));
+    expect(alloc.orders.every((o: { in_business_central: { po_number?: string } }) => o.in_business_central.po_number?.startsWith("PO-"))).toBe(true);
+    await expect(call("ordering_propose", { action: "create_in_business_central" })).rejects.toThrow(/Nothing to create/);
+  });
+});
+
 describe("COD remittances and settlements through the agent", () => {
   it("lists and opens them, and approves only through a card, refusing what's blocked up front", async () => {
     await wipeOrgData(ORG);
