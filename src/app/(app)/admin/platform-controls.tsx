@@ -26,7 +26,7 @@ export function PlatformControls({ paywallEnabled, signupsOpen, trialDays }: { p
   const run = (fn: () => Promise<void>) => start(fn);
 
   return (
-    <div className="divide-y divide-border rounded-xl border border-border bg-surface">
+    <div className="divide-y divide-border rounded-xl border border-border bg-surface shadow-xs">
       <div className="flex items-start justify-between gap-6 p-5">
         <div>
           <p className="font-medium">Paywall</p>
@@ -94,7 +94,7 @@ export function UpgradeRequests({ requests }: { requests: RequestRow[] }) {
   const [pending, start] = useTransition();
   if (requests.length === 0) return <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted">No open requests.</p>;
   return (
-    <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+    <ul className="divide-y divide-border rounded-xl border border-border bg-surface shadow-xs">
       {requests.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">

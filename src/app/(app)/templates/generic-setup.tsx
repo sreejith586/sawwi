@@ -33,7 +33,7 @@ export function GenericSetup() {
   }
 
   return (
-    <form action={startGenericRun} className="rounded-xl border border-border bg-surface p-5 text-sm">
+    <form action={startGenericRun} className="rounded-xl border border-border bg-surface shadow-xs p-5 text-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-semibold">Custom reconciliation</p>

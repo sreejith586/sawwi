@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useState, useTransition } from "react";
 import { LimitText } from "@/components/billing/limit-text";
 import { money, StatusPill, type Status } from "@/components/automation/shared";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, emptyNoticeClass, segmentClass, segmentGroupClass } from "@/components/ui";
 import { refreshErpAction } from "@/app/actions/automation";
 import { track } from "@/lib/analytics/track";
 import type { Draft } from "@/lib/automation/purchase-invoices/draft";
@@ -109,7 +109,7 @@ export function Board(props: { rows: MatchRow[]; target: string | null; canEdit:
           </p>
         </section>
       ) : (
-        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4 text-sm">
+        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface shadow-xs p-4 text-sm">
           <span>
             Matching against <span className="font-medium">{props.target}</span>
           </span>
@@ -152,7 +152,7 @@ export function Board(props: { rows: MatchRow[]; target: string | null; canEdit:
             ],
           ] as const
         ).map(([label, value, tone]) => (
-          <div key={label} className="rounded-xl border border-border bg-surface p-4">
+          <div key={label} className="rounded-xl border border-border bg-surface shadow-xs p-4">
             <p className="text-xs text-muted">{label}</p>
             <p className={`mt-1 text-xl font-semibold tabular-nums ${tone}`}>{value}</p>
           </div>
@@ -160,7 +160,7 @@ export function Board(props: { rows: MatchRow[]; target: string | null; canEdit:
       </section>
 
       <section>
-        <div className="flex rounded-lg border border-border p-0.5 w-fit max-w-full overflow-x-auto" role="tablist" aria-label="Filter invoices">
+        <div className={segmentGroupClass} role="tablist" aria-label="Filter invoices">
           {FILTERS.map((f) => (
             <button
               key={f.id}
@@ -168,7 +168,7 @@ export function Board(props: { rows: MatchRow[]; target: string | null; canEdit:
               role="tab"
               aria-selected={filter === f.id}
               onClick={() => setFilter(f.id)}
-              className={`whitespace-nowrap rounded-md px-3 py-1 text-sm ${filter === f.id ? "bg-brand-soft font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+              className={segmentClass(filter === f.id)}
             >
               {f.label} <span className="text-xs text-muted">{counts[f.id]}</span>
             </button>
@@ -176,7 +176,7 @@ export function Board(props: { rows: MatchRow[]; target: string | null; canEdit:
         </div>
 
         {shown.length === 0 ? (
-          <p className="mt-6 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+          <p className={emptyNoticeClass}>
             {props.rows.length === 0 ? (
               <>
                 No supplier invoices yet.{" "}
@@ -192,7 +192,7 @@ export function Board(props: { rows: MatchRow[]; target: string | null; canEdit:
             )}
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface">
+          <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface shadow-xs">
             <table data-clarity-mask="True" className="w-full min-w-[52rem] text-sm">
               <thead className="bg-surface-muted text-left text-xs text-muted">
                 <tr>

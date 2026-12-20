@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { FilterSelect, SearchInput } from "@/components/data-table";
 import { TemplateCard } from "@/components/template-card";
+import { SectionHeader } from "@/components/ui";
 import { GROUP_LABELS, type Template, type TemplateGroup } from "@/lib/templates/types";
 
 type Sort = "relevance" | "name" | "frequency";
@@ -45,8 +46,8 @@ export function TemplateGallery({ recommended, others }: { recommended: Template
               type="button"
               onClick={() => setGroup(g)}
               className={
-                "h-8 rounded-full border px-3 text-sm transition " +
-                (group === g ? "border-foreground bg-foreground text-background" : "border-border bg-surface text-muted hover:text-foreground")
+                "h-8 rounded-full border px-3 text-sm transition-colors " +
+                (group === g ? "border-foreground bg-foreground font-medium text-background" : "border-border bg-surface text-muted shadow-xs hover:border-foreground/20 hover:text-foreground")
               }
             >
               {g === "all" ? "All" : GROUP_LABELS[g]}
@@ -76,9 +77,9 @@ export function TemplateGallery({ recommended, others }: { recommended: Template
         </div>
       </div>
 
-      <section className="mt-6">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Recommended for you · {mine.length}</h2>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="mt-8">
+        <SectionHeader title="Recommended for you" count={mine.length} />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {mine.map((t) => (
             <TemplateCard key={t.id} template={t} />
           ))}
@@ -87,10 +88,9 @@ export function TemplateGallery({ recommended, others }: { recommended: Template
       </section>
 
       {scope === "all" && (
-        <section className="mt-10">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Other templates · {rest.length}</h2>
-          <p className="mt-1 text-sm text-muted">These don&apos;t match your profile, but you can still run them.</p>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <section className="mt-12">
+          <SectionHeader title="Other templates" count={rest.length} description="These don&apos;t match your profile, but you can still run them." />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {rest.map((t) => (
               <TemplateCard key={t.id} template={t} dimmed />
             ))}

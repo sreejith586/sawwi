@@ -4,6 +4,7 @@ import { requireSuperadminPage } from "@/lib/saas/admin";
 import { userRows } from "@/lib/saas/admin-rows";
 import { listUsersForAdmin } from "@/lib/saas/store";
 import { UsersTable } from "./users-table";
+import { LoadingState } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Users · Admin" };
 
@@ -14,7 +15,7 @@ async function Users() {
 
 export default function AdminUsersPage() {
   return (
-    <Suspense fallback={<p className="text-muted">Loading users…</p>}>
+    <Suspense fallback={<LoadingState label="Loading users…" />}>
       <Users />
     </Suspense>
   );

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { LocalTime } from "@/components/local-time";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, segmentClass, segmentGroupClass } from "@/components/ui";
 import {
   addSenderToRulesAction,
   addSenderToSupplierAction,
@@ -92,7 +92,7 @@ export function InboxWorkspace(props: { view: InboxView; filter: InboxFilter; ta
   const last = view.lastPull;
   return (
     <div className="mt-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs">
         <div className="text-sm">
           <p className="font-medium">{view.source.address}</p>
           <p className="text-xs text-muted">
@@ -134,7 +134,7 @@ export function InboxWorkspace(props: { view: InboxView; filter: InboxFilter; ta
         </p>
       )}
 
-      <nav className="flex flex-wrap gap-1.5 border-b border-border pb-2" aria-label="Inbox sections">
+      <nav className={segmentGroupClass} aria-label="Inbox sections">
         {(
           [
             ["threads", "Threads"],
@@ -144,7 +144,7 @@ export function InboxWorkspace(props: { view: InboxView; filter: InboxFilter; ta
             ["rules", "Rules"],
           ] as [Tab, string][]
         ).map(([t, label]) => (
-          <Link key={t} href={`/inbox${t === "threads" ? "" : `?tab=${t}`}`} aria-current={props.tab === t ? "page" : undefined} className={`rounded-full px-3 py-1 text-sm ${props.tab === t ? "bg-foreground text-background" : "text-muted hover:bg-surface-muted hover:text-foreground"}`}>
+          <Link key={t} href={`/inbox${t === "threads" ? "" : `?tab=${t}`}`} aria-current={props.tab === t ? "page" : undefined} className={segmentClass(props.tab === t)}>
             {label}
           </Link>
         ))}
@@ -224,7 +224,7 @@ function Threads(props: { view: InboxView; filter: InboxFilter; aiDrafts: "on" |
             </button>
           </div>
         )}
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
           {view.threads.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Nothing here yet.</li>}
           {view.threads.map((x) => (
             <li key={x.threadId}>
@@ -282,7 +282,7 @@ function Threads(props: { view: InboxView; filter: InboxFilter; aiDrafts: "on" |
         {!t ? (
           <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted">Pick a thread to read it, reply, and send its files where they belong.</p>
         ) : (
-          <div className="space-y-3 rounded-xl border border-border bg-surface p-4 shadow-sm">
+          <div className="space-y-3 rounded-xl border border-border bg-surface p-4 shadow-xs">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-medium">{t.counterparty?.name || "Unknown sender"}</span>
               {t.counterparty && <span className="rounded-full bg-surface-muted px-1.5 py-0.5">{KIND[t.counterparty.kind]}</span>}
@@ -426,7 +426,7 @@ function Missed({ view, canEdit, busy, act }: { view: InboxView; canEdit: boolea
               Try all again
             </button>
           )}
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
             {view.misses.map((m) => (
               <li key={m.item} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
                 <div className="min-w-0 flex-1">
@@ -471,7 +471,7 @@ function Find({ view, canEdit, busy, act }: { view: InboxView; canEdit: boolean;
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted">If an email didn&apos;t come in, look for it in your mailbox and pull it in. This searches your mailbox live (read only) for what you type, and nothing is imported until you choose.</p>
-      <div className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-surface p-3">
+      <div className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-surface shadow-xs p-3">
         {(
           [
             ["from", "From (address or domain)", "w-56"],
@@ -524,7 +524,7 @@ function Find({ view, canEdit, busy, act }: { view: InboxView; canEdit: boolean;
       {found && (
         <div>
           <p className="font-mono text-[11px] text-muted">Searched: {found.query}</p>
-          <ul className="mt-1 divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+          <ul className="mt-1 divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
             {found.results.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Nothing matches.</li>}
             {found.results.map((r) => (
               <li key={r.threadId} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
@@ -582,7 +582,7 @@ function Find({ view, canEdit, busy, act }: { view: InboxView; canEdit: boolean;
 
 function Log({ view }: { view: InboxView }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
+    <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-xs">
       <table className="w-full min-w-[760px] text-xs">
         <thead className="bg-surface-muted text-left text-muted">
           <tr>
@@ -629,7 +629,7 @@ function Rules({ view, canEdit, busy, act }: { view: InboxView; canEdit: boolean
   const [wellKnown, setWellKnown] = useState(view.rules.wellKnown);
   return (
     <div className="space-y-3 text-sm">
-      <div className="rounded-xl border border-border bg-surface p-4 text-xs text-muted">
+      <div className="rounded-xl border border-border bg-surface shadow-xs p-4 text-xs text-muted">
         <p className="font-medium text-foreground">What comes in</p>
         <ul className="mt-1 list-disc space-y-0.5 pl-4">
           <li>Email from or to your suppliers&apos; addresses, and their own domains (never free-mail ones like gmail.com). Suppliers are on Supplier ordering → Suppliers.</li>

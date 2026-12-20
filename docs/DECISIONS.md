@@ -1719,3 +1719,25 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - Replies are allowed on threads outside a round (draft `round_id` ''), and new emails to any address.
   - The mock Gmail understands the subset of Gmail search the rules use.
   - New job kinds `mailbox_pulls` and `mailbox_pull`.
+### D-122: One set of shared UI pieces for every signed-in page; the sidebar lists each automation; breadcrumbs in the top bar
+- **Context:** The user asked to "make the whole front end more intuitive and modern like a modern saas platform". Each page had grown its own heading, back link, empty state, filter tabs and "Loading…" line, so pages looked slightly different and nothing showed where you were once inside an automation.
+- **Decision:**
+  - **Shared pieces** in `src/components/ui.tsx` (server-safe), used instead of one-off markup:
+    - `PageHeader` (back link, optional icon tile, title, badge, description at reading width, actions on the right) on every page;
+    - `cardClass` / `Card` (hairline border, soft `shadow-xs`), `SectionHeader` (title, count chip, description, action), `TextLink` ("View all →"), `StatCard`, `Tag`;
+    - `EmptyState` (icon tile, title, one line, next step) and `emptyNoticeClass` for "nothing in this tab";
+    - `LoadingState` / `Skeleton`: skeleton rows in place of every "Loading …" line, the words kept for screen readers;
+    - `segmentGroupClass` / `segmentClass` for every queue's filter tabs; `dropzoneClass` / `UploadGlyph` for upload areas;
+    - `buttonClass(variant, size)` gains `ghost` and `danger` variants and a `sm` size; existing calls are unchanged.
+  - **Link tabs** (`components/link-tabs.tsx`) for Settings and the Admin console: a brand underline on the current tab, sideways scroll on phones with the current tab scrolled into view.
+  - **Navigation** (`components/shell/nav.ts`, one map for the sidebar and the breadcrumbs):
+    - the Automate group lists each live automation (Purchase invoices, Three-way match, Supplier ordering, Settlements, COD remittances) under an Overview entry for the hub, each with its own icon; the item for a page is the longest matching path;
+    - the top bar shows breadcrumbs (Automation › Purchase invoices › Invoice); on phones only the current page, next to the logo mark;
+    - because the breadcrumbs show the way back on desktop, the "← Back" link above a title shows on phones only.
+  - **Look:** the same tokens and dark mode; cards with a soft shadow, a lifted hover on clickable cards, status pills with an inset ring, slightly larger page titles, a 15 px section heading everywhere, smaller banners on phones and 36 px nav rows on phones (touch targets).
+  - **Unchanged:** behaviour, routes, copy meaning, the full-width main area (D-95), the brand emerald for primary actions only (D-49).
+- **Rejected alternatives:** a component library (shadcn/Radix): a second styling system next to the existing tokens for little gain; a command palette (⌘K) or global search: new features, out of scope for a visual pass; a route-level `loading.tsx`: with Cache Components the page headers are already in the static shell, and a route fallback would hide them.
+- **Consequences:**
+  - New pages use `PageHeader`, `SectionHeader`, `EmptyState` and `LoadingState` rather than their own markup.
+  - New sidebar entries go in `NAV_GROUPS` in `nav.ts` (with a `SEGMENT_LABELS` entry for the breadcrumb), not in `sidebar.tsx`.
+  - The Inbox (D-121, #78) is in `nav.ts`'s Workspace group, below Home.

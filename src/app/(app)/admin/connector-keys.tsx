@@ -13,7 +13,7 @@ export function ConnectorKeys({ status }: { status: KeyringStatus }) {
   const total = status.byKey.reduce((n, k) => n + k.secrets, 0);
 
   return (
-    <div className="rounded-xl border border-border bg-surface p-5">
+    <div className="rounded-xl border border-border bg-surface shadow-xs p-5">
       {!status.activeKeyId ? (
         <p className="text-sm text-muted">
           No connector key is set, so connections are off. Set <code>SAWWI_CONNECTOR_KEYS</code> (see docs/DEPLOY.md).

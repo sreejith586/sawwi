@@ -67,8 +67,8 @@ export function QueryTable<T extends Record<string, unknown> & { id: string }>({
   const cell = dense ? "px-3 py-2" : "px-3 py-2.5";
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-surface">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border p-2.5">
+    <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
         <SearchInput value={query.q ?? ""} onChange={(q) => update({ q })} placeholder={searchPlaceholder} />
         {filters
           .filter((f) => options[f.key].length > 1)
@@ -82,7 +82,7 @@ export function QueryTable<T extends Record<string, unknown> & { id: string }>({
             />
           ))}
         {filtered && (
-          <button type="button" onClick={() => update({ q: "", filters: Object.fromEntries(filters.map((f) => [f.key, "all"])) })} className="h-8 rounded-md px-2 text-sm text-muted hover:text-foreground">
+          <button type="button" onClick={() => update({ q: "", filters: Object.fromEntries(filters.map((f) => [f.key, "all"])) })} className="h-8 rounded-lg px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground">
             Clear
           </button>
         )}
@@ -94,7 +94,7 @@ export function QueryTable<T extends Record<string, unknown> & { id: string }>({
       </div>
       <div className="overflow-x-auto">
         <table data-clarity-mask="True" className="w-full text-sm">
-          <thead className="border-b border-border bg-surface-muted/50 text-xs">
+          <thead className="border-b border-border bg-surface-muted/60 text-xs">
             <tr>
               {columns.map((c) =>
                 c.sortable === false ? (
@@ -117,7 +117,7 @@ export function QueryTable<T extends Record<string, unknown> & { id: string }>({
           </thead>
           <tbody className="divide-y divide-border">
             {shown.map((r) => (
-              <tr key={r.id} className="hover:bg-surface-muted/40">
+              <tr key={r.id} className="transition-colors hover:bg-surface-muted/50">
                 {columns.map((c) => (
                   <td key={c.key} className={`${cell} align-middle ${c.align === "right" ? "tabular whitespace-nowrap text-right" : ""} ${c.cellClass?.(r) ?? ""}`}>
                     {c.render ? c.render(r) : String(r[c.key] ?? "")}
@@ -127,7 +127,7 @@ export function QueryTable<T extends Record<string, unknown> & { id: string }>({
             ))}
             {shown.length === 0 && (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-10 text-center text-sm text-muted">
+                <td colSpan={columns.length} className="px-3 py-14 text-center text-sm text-muted">
                   {rows.length === 0 ? emptyMessage : "No rows match your filters."}
                 </td>
               </tr>
@@ -135,7 +135,7 @@ export function QueryTable<T extends Record<string, unknown> & { id: string }>({
           </tbody>
         </table>
       </div>
-      <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-xs text-muted">
+      <div className="flex items-center justify-between gap-3 border-t border-border bg-surface-muted/30 px-3 py-2 text-xs text-muted">
         <span className="tabular">{visible.length === rows.length ? `${rows.length.toLocaleString("en-US")} rows` : `${visible.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} rows`}</span>
         <Pager page={current} pages={pages} onPage={setPage} />
       </div>

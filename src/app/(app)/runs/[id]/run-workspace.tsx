@@ -16,7 +16,7 @@ import { RunOpenPos } from "@/components/connectors/run-open-pos";
 import { Pill } from "@/components/data-table";
 import { useChatPanelSlot } from "@/components/shell/chat-panel";
 import { QueryTable, type QueryColumn } from "@/components/query-table";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, PageHeader } from "@/components/ui";
 import { chatCanDock, restoreChatOpen, setChatAttention, setChatOpen } from "@/lib/chat-panel";
 import type { ImportSource } from "@/lib/connectors/sources";
 import { incomingPath, MAX_UPLOAD_BYTES, uploadContentType, uploadExtension } from "@/lib/files/upload-paths";
@@ -89,12 +89,12 @@ export function RunWorkspace({
   const open = view.openQuestions.length;
 
   return (
-    <div className="mt-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">{view.templateTitle}</h1>
-        <Pill tone={status.tone}>{status.label}</Pill>
-      </div>
-      <p className="tabular mt-1.5 text-sm text-muted">
+    <div>
+      <PageHeader
+        title={view.templateTitle}
+        badge={<Pill tone={status.tone}>{status.label}</Pill>}
+        description={
+          <span className="tabular">
         {uploaded} of {view.slots.length} files uploaded
         {needed > 0 && ` · ${needed} more needed`}
         {open > 0 && ` · ${open} question${open === 1 ? "" : "s"} open`}
@@ -106,7 +106,9 @@ export function RunWorkspace({
             </button>
           </>
         )}
-      </p>
+          </span>
+        }
+      />
       <Steps status={view.status} />
       {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"><LimitText text={error} /></p>}
       {demo && view.slots.some((s) => !s.file) && <DemoFill runId={view.id} onView={update} onError={setError} />}
@@ -136,7 +138,7 @@ export function RunWorkspace({
               busy={pending}
             />
           ))}
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface shadow-xs p-4">
             <button
               type="button"
               disabled={pending || (view.status !== "ready" && view.status !== "done")}
@@ -323,7 +325,7 @@ function SlotCard(props: {
           {slot.file ? "✓" : props.index}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">
+          <h2 className="text-[15px] font-semibold tracking-tight">
             {slot.label}
             {slot.optional && <span className="ml-2 text-xs font-normal text-muted">Optional</span>}
           </h2>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AUTOMATION_ICONS } from "@/components/shell/nav";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { currentTarget, listViews } from "@/lib/automation/purchase-invoices/service";
@@ -9,6 +9,7 @@ import { latestDone, summarise } from "@/lib/connectors/open-pos-store";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { Board, type MatchRow } from "./board";
 import { OpenPos, type LatestPull } from "./open-pos";
+import { LoadingState, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Three-way match" };
 
@@ -46,18 +47,22 @@ async function Workspace() {
 }
 
 export default function ThreeWayMatchPage() {
+  const Icon = AUTOMATION_ICONS["three-way-match"]!;
   return (
     <div>
-      <Link href="/automation" className="text-sm text-muted hover:text-foreground">
-        ← Automation
-      </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight">Three-way match</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted">
-        Pay only for what you ordered, at the PO price, and actually received. Every supplier invoice Sawwi reads is matched line by line to the vendor&apos;s
-        open purchase order lines in Business Central and the goods receipts (GRNs) on them. Exceptions come first: lines on no order, billed above the
-        quantity received, or at a different price.
-      </p>
-      <Suspense fallback={<p className="mt-6 text-muted">Loading invoices…</p>}>
+      <PageHeader
+        back={{ href: "/automation", label: "Automation" }}
+        icon={<Icon className="size-5" />}
+        title="Three-way match"
+        description={
+          <>
+          Pay only for what you ordered, at the PO price, and actually received. Every supplier invoice Sawwi reads is matched line by line to the vendor&apos;s
+          open purchase order lines in Business Central and the goods receipts (GRNs) on them. Exceptions come first: lines on no order, billed above the
+          quantity received, or at a different price.
+          </>
+        }
+      />
+      <Suspense fallback={<LoadingState label="Loading invoices…" />}>
         <Workspace />
       </Suspense>
     </div>

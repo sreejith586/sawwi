@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -10,6 +9,7 @@ import { getOwnedRun } from "@/lib/runs/access";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { buildRunView } from "@/lib/runs/view";
 import { RunWorkspace } from "./run-workspace";
+import { BackLink, LoadingState } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Reconciliation" };
 
@@ -29,10 +29,8 @@ async function Workspace({ params }: { params: Promise<{ id: string }> }) {
 export default function RunPage(props: PageProps<"/runs/[id]">) {
   return (
     <div>
-      <Link href="/runs" className="text-sm text-muted hover:text-foreground">
-        ← Reconciliations
-      </Link>
-      <Suspense fallback={<p className="mt-6 text-muted">Loading your reconciliation…</p>}>
+      <BackLink href="/runs" label="Reconciliations" className="mb-4 md:hidden" />
+      <Suspense fallback={<LoadingState label="Loading your reconciliation…" />}>
         <Workspace params={props.params} />
       </Suspense>
     </div>

@@ -122,7 +122,7 @@ export function AddConnection({ connectors }: { connectors: ConnectorOption[] })
         startSubmit(() => action(form));
       }}
       autoComplete="off"
-      className="space-y-4 rounded-xl border border-border bg-surface p-5"
+      className="space-y-4 rounded-xl border border-border bg-surface shadow-xs p-5"
     >
       <label className="block text-sm">
         <span className="font-medium">Source</span>
@@ -202,7 +202,7 @@ export function ConnectionList({ items, canManage, labels = {}, mode }: { items:
   const [pending, start] = useTransition();
   if (items.length === 0) return <p className="text-sm text-muted">No connections yet.</p>;
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
       {items.map((c) => (
         <li key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
@@ -323,7 +323,7 @@ export function PersonalMailbox(props: {
   const [pending, start] = useTransition();
   const m = props.mailbox;
   return (
-    <div className="rounded-xl border border-border bg-surface px-4 py-3">
+    <div className="rounded-xl border border-border bg-surface shadow-xs px-4 py-3">
       {m ? (
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
