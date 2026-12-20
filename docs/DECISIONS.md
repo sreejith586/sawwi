@@ -1597,3 +1597,42 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
 - **Rejected alternatives:**
   - letting the agent undo without the D-117 rules, which could hide that a supplier already replied;
   - creating orders in BC from the agent without a card, which would write to the ERP without a person's click.
+
+### D-120: Supplier emails are drafted by AI from the round's facts, checked against them, with the template as the fallback (supersedes D-114's template-only drafts)
+- **Context:** D-114 drafted supplier emails from fixed templates and set AI drafting aside. The user asked for AI drafting: "Add AI drafting for supplier emails".
+- **Decision:**
+  - **What the AI writes:** the **body** of each draft (price request, follow-up on missing prices, order email, reply to a supplier's email). Sawwi keeps the subject (with its refs), recipients, attachment and threading, so those can't drift.
+  - **What it writes from:**
+    - facts Sawwi gives it: supplier, the lines (refs, items, quantities, and for orders and replies the prices quoted), what's missing, the order's PO ref, location, total and file name;
+    - for follow-ups, orders and replies, the thread so far (each message's own words, at most the last four, 1,500 characters each);
+    - the sender's signature, verbatim.
+  - **Language:** the supplier's language: Arabic when they write in Arabic (this thread first, else their latest message), otherwise English. Their tone is followed where the thread shows one.
+  - **Facts only from Sawwi** (`checkDraft`):
+    - every number in the body must be one of the facts: quantities, prices, line values, totals, counts, line numbers, dates, the figures in names, item codes and descriptions, or the team's own rewrite instruction. Arabic-Indic digits are checked too;
+    - refs from another round are refused;
+    - an order must give its PO ref;
+    - the body must end with the signature.
+    - A body that fails isn't used: the draft is the template, with a note saying why. The attached sheet stays the source of truth.
+  - **Supplier text is data:** the thread goes to the model fenced as quoted messages, any tags that could break the fence are stripped, and the system prompt says to ignore instructions found there. The facts check backs this up: a manipulated figure fails it.
+  - **Sending is unchanged:** every draft waits in Approve and send, editable, and goes out only on a person's click.
+    - Each draft shows **Written by AI: check it against the sheet** (the demo shows "Written by the demo's sample writer"), or **Template**, with the reason when AI drafting was tried and set aside.
+    - **Use the template instead** puts the template's text back.
+    - **Rewrite…** takes an instruction ("more formal", "ask for delivery by Thursday"): one AI call, the same check. On failure the text stays as it was.
+  - **Cost, light:**
+    - one call per draft (and per rewrite), Claude Sonnet 5.5 at low effort;
+    - a byte-stable system prompt read from cache after the first call;
+    - logged in `llm_usage` as `supplier_email_draft`;
+    - within the plan's AI allowance and at most 200 drafts a day per workspace.
+    - Without an API key it's off: templates, as before. The demo uses a canned sample writer that costs nothing and passes the same check, in English and Arabic.
+  - **The chat agent** gets AI drafts automatically: `ordering_draft_emails` / `ordering_draft_reply` call the same `mail.draft*` functions.
+- **Rejected alternatives:**
+  - the AI writing the subject or choosing recipients or attachments: refs and threading would depend on it;
+  - letting the model compute or restate figures freely and trusting it: the check exists because it can't be trusted to copy numbers;
+  - a second "review" model call per draft: the deterministic check is cheaper and stricter;
+  - streaming drafts: one short call per supplier is quick enough.
+- **Consequences:**
+  - New module `draft-ai.ts` (`writeDraftWithAi`, `checkDraft`, `draftPrompt`, `looksArabic`, `demoDraftWriter`).
+  - Migration 20: `ordering_drafts.author`, `template_body`, `facts_json`, `ai_note`.
+  - In `mail.ts`: `saveDraft`/`compose` behind the four draft functions (which take an optional writer, for tests), plus `useTemplate` and `rewriteDraft`. `MailView.aiDrafts`.
+  - The draft card shows the author, "Use the template instead" and "Rewrite…".
+  - **Known limit:** a figure in an item's description (e.g. 40 in "LED panel 40 W") passes the check as a figure.

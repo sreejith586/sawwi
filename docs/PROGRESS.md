@@ -26,7 +26,7 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| The chat agent can undo "Sent it myself" and create orders in Business Central (D-119) | `feature/agent-undo-and-bc-po-tools` | this PR | Storage/ops session |
+| Supplier ordering: AI-drafted supplier emails (D-120) | `feature/supplier-ordering-ai-drafts` | this PR | Supplier ordering session |
 
 Merged on 20 Dec 2026: each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
 
@@ -46,6 +46,15 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
+- **Supplier ordering: AI-drafted supplier emails** (D-120, `feature/supplier-ordering-ai-drafts`; supersedes D-114's template-only drafts).
+  - **What's AI-written:** the body of price requests, follow-ups, order emails and replies, from the round's facts and the thread so far, in the supplier's language (Arabic or English). Subjects, recipients, attachments and threading stay Sawwi's.
+  - **Facts check:** every figure in the text must be one of the round's, refs must be this round's, an order must give its PO ref, and the signature must be there; otherwise the draft is the template, with the reason. Supplier text reaches the model as quoted data only.
+  - **Sending:** unchanged, every draft waits in Approve and send. Cards show "Written by AI: check it against the sheet" or "Template", with **Use the template instead** and **Rewrite…** (an instruction such as "more formal").
+  - **Cost:** one Sonnet 5.5 call per draft, a cached system prompt, `llm_usage` purpose `supplier_email_draft`, within the plan allowance and 200 a day. Off without a key; the demo uses a free sample writer. The chat agent's draft tools get AI drafts through the same service.
+  - **Code:** migration 20 (`ordering_drafts.author`, `template_body`, `facts_json`, `ai_note`); `draft-ai.ts`; `mail.ts` `compose`, `useTemplate` and `rewriteDraft`; draft card controls.
+  - 7 new tests (`draft-ai.test.ts`).
+  - **Checked in the browser** (live demo): Draft follow-ups wrote Gulf Lighting's reminder with the sample writer, listing the missing FAN-1200 Riyadh line (12). "Rewrite… more formal" changed the greeting; "Use the template instead" put the template back. No console errors.
+  - **Not tested:** the real model, as there's no API key locally. Tests use fake writers, including ones returning wrong figures, throwing, and Arabic.
 - **The chat agent can undo "Sent it myself" and create orders in Business Central** (D-119, `feature/agent-undo-and-bc-po-tools`).
   - **Undo:** "undo the sent mark for First Up" puts that supplier's price request (or one order) back to not sent, with the same rules as the page's Undo: only a hand-made mark, only before anything comes back.
   - **Create in Business Central:** a card for the confirmed orders, built from Business Central's own check. Orders BC would refuse or already has are named and left out. Confirming creates each once.
@@ -608,6 +617,7 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 - **Aramex, not "Remex" (supplier ordering):** if Aramex is the courier or 3PL running the warehouses, is the sleeping-orders export Aramex fulfilment's unfulfilled-orders report? Which columns does it have? (Plan §9, Q13.)
 - **Supplier ordering Phase 5 (D-116), to confirm and set up:** order date = round date, no expected receipt date, item's default unit of measure, orders left unreleased, Sawwi ref on a Comment line (API v2.0 has no Your Reference; a small AL API extension could add it); the purchase invoice target is the Business Central company. The Business Central app needs D365 PURCH DOC, EDIT next to D365 READ to create orders. A real BC write is untested.
+- **Supplier ordering AI drafts (D-120), to confirm:** Sonnet 5.5 at low effort; 200 AI drafts a day per workspace; language from the supplier's own messages (Arabic or English, English by default); figures in item descriptions pass the check.
 - **Supplier ordering Phase 4 (D-114, per user since D-115), to confirm and set up:** Gmail first (Outlook later); each user sends from their own Gmail; Check mail as a button, last 30 days; AI only for prices written in an email (Sonnet 5.5, once per message, ≤ 100/day, checked by a person); drafts are templates. For a live connection: a Google Cloud project with the Gmail API, an OAuth consent screen (restricted scopes `gmail.readonly`, `gmail.send`: test users until Google verifies the app), a Web client with redirect `APP_URL/api/connections/oauth/gmail/callback`, and `SAWWI_GOOGLE_CLIENT_ID` / `_SECRET`.
 - **Supplier ordering Phase 3 defaults (D-113), to confirm:** one PO per supplier × location (Q5); BC import as Purchase Headers/Lines with our ref as No. and Your Reference, blank UoM and Expected Receipt Date (Q6; a sample of their import would settle it); ties to the supplier with more lines, no preferred suppliers (Q8); no reply deadline (Q9); backorders via netting (Q11); USD 3.75 and other rates set by hand; carried lines not re-added to demand.
 - **Supplier ordering Phase 2 defaults (D-112), to confirm:** item no. and barcode both on the supplier sheet (Q4); every active supplier gets every line (Q7); email from sawwi@sawwiapp.ai with the sender as reply-to, replies uploaded (Q10); workspace currency SAR; codes not in BC aren't sent for pricing.

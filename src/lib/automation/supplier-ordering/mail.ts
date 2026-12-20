@@ -12,6 +12,7 @@ import { demoMailReader, installDemoSuppliers } from "./mail-demo";
 import { MailReadError, readMailWithAi, replyFromPrices, type MailReader } from "./mail-ai";
 import { allocationView, exportOrder } from "./orders";
 import { captureReply, exportRfq, rfqFileName } from "./pricing";
+import { checkDraft, demoDraftWriter, DraftWriteError, looksArabic, writeDraftWithAi, type DraftFacts, type DraftWriter } from "./draft-ai";
 import { lineRef, quotesFromReply, type RfqLine } from "./rfq";
 import { getSettings, OrderingError } from "./service";
 import * as store from "./store";
@@ -208,8 +209,66 @@ async function lastIn(orgKey: string, supplierId: string, threadId: string | nul
 
 export type DraftSender = { name: string; workspace: string; userId: string | null };
 
+// ─── AI-written text (D-120) ───────────────────────────────────────────────
+
+export const AI_DRAFT_DAILY_LIMIT = 200;
+
+/** Tests pass `writer` (or null for templates only); otherwise the demo's sample writer, the AI, or none. */
+export type DraftOptions = { writer?: DraftWriter | null };
+
+async function writerFor(orgKey: string, opts: DraftOptions): Promise<{ writer: DraftWriter | null; note: string | null }> {
+  if (opts.writer !== undefined) return { writer: opts.writer, note: null };
+  if (isDemoOrg(orgKey)) return { writer: demoDraftWriter, note: null };
+  if (!process.env.ANTHROPIC_API_KEY) return { writer: null, note: null };
+  const overPlan = await planBlock(orgKey, "ai_read");
+  if (overPlan) return { writer: null, note: overPlan.message };
+  if ((await store.aiDraftsSince(orgKey, new Date(Date.now() - 86_400_000).toISOString())) >= AI_DRAFT_DAILY_LIMIT)
+    return { writer: null, note: `This workspace had ${AI_DRAFT_DAILY_LIMIT} AI drafts in the last 24 hours, so this is the template.` };
+  return { writer: writeDraftWithAi, note: null };
+}
+
+/** One call; the AI's body only if it passes the facts check, else the template with the reason. */
+async function compose(orgKey: string, facts: DraftFacts, template: string, opts: DraftOptions): Promise<{ body: string; author: store.DraftAuthor; aiNote: string | null }> {
+  const { writer, note } = await writerFor(orgKey, opts);
+  if (!writer) return { body: template, author: "template", aiNote: note };
+  try {
+    const w = await writer({ facts, template });
+    if (w.usage) await logUsage(null, "supplier_email_draft", w.usage, orgKey);
+    const problems = checkDraft(w.body, facts);
+    if (problems.length) return { body: template, author: "template", aiNote: `The AI's draft was set aside (${problems.join(" ")}), so this is the template.` };
+    return { body: w.body, author: w.model === "demo" ? "demo" : "ai", aiNote: null };
+  } catch (error) {
+    const usage = (error as { usage?: import("@/lib/mapping/llm").LlmUsage }).usage;
+    if (usage) await logUsage(null, "supplier_email_draft", usage, orgKey);
+    if (!(error instanceof DraftWriteError)) console.error("AI drafting failed", error);
+    return { body: template, author: "template", aiNote: "The AI couldn't write this draft, so this is the template." };
+  }
+}
+
+/** The thread so far with this supplier, oldest first, each message's own words only (quoted earlier text cut off). */
+async function threadOf(orgKey: string, supplierId: string, threadId: string | null): Promise<NonNullable<DraftFacts["thread"]>> {
+  if (!threadId) return [];
+  const msgs = (await store.mailFor(orgKey, [supplierId])).filter((m) => m.threadId === threadId).sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+  return msgs.slice(-4).map((m) => ({ from: m.outgoing ? "us" : "supplier", text: ownText(m.body).slice(0, 1500) }));
+}
+
+/** Arabic when the supplier writes in Arabic (this thread first, else their latest message), else English. */
+async function languageOf(orgKey: string, supplierId: string, threadId: string | null): Promise<"en" | "ar"> {
+  const theirs = (await store.mailFor(orgKey, [supplierId], 20)).filter((m) => !m.outgoing);
+  const sample = theirs.find((m) => threadId && m.threadId === threadId) ?? theirs[0];
+  return sample && looksArabic(ownText(sample.body)) ? "ar" : "en";
+}
+
+type NewDraft = Parameters<typeof store.insertDraft>[1];
+
+/** Saves a draft with the AI's text when it passes, the template otherwise; the template and facts are kept beside it. */
+async function saveDraft(orgKey: string, d: NewDraft, facts: DraftFacts, opts: DraftOptions): Promise<Draft> {
+  const text = await compose(orgKey, facts, d.body, opts);
+  return store.insertDraft(orgKey, { ...d, body: text.body, author: text.author, aiNote: text.aiNote, templateBody: d.body, facts });
+}
+
 /** Price requests not sent yet, one draft each, with the supplier's RFQ sheet. */
-export async function draftPriceRequests(orgKey: string, roundId: string, sender: DraftSender): Promise<{ drafted: number; noEmail: string[] }> {
+export async function draftPriceRequests(orgKey: string, roundId: string, sender: DraftSender, opts: DraftOptions = {}): Promise<{ drafted: number; noEmail: string[] }> {
   const round = await roundOrFail(orgKey, roundId);
   const [rfqs, drafts] = await Promise.all([store.listRfqs(orgKey, roundId), store.listDrafts(orgKey, roundId)]);
   const units = round.rfq!.lines.reduce((a, l) => a + l.qty, 0);
@@ -221,27 +280,44 @@ export async function draftPriceRequests(orgKey: string, roundId: string, sender
       continue;
     }
     const file = rfqFileName(round, r);
-    await store.insertDraft(orgKey, {
-      roundId,
-      supplierId: r.supplierId,
-      rfqId: r.id,
-      confirmationId: null,
+    const facts: DraftFacts = {
       kind: "rfq",
-      to: r.emails,
-      subject: `Price request ${r.code} from ${sender.workspace} (${round.roundDate})`,
-      body: `Dear ${r.name},\n\nPlease send us your prices for the ${n(round.rfq!.lines.length)} lines (${n(units)} units) in the attached sheet, ${file}.\n\nFill in the yellow columns (unit price, currency, the quantity you can supply, your minimum order and until when the price holds) and reply to this email with the sheet attached. Please leave the Line ref column as it is.\n\n${sign(sender)}`,
-      attachment: { kind: "rfq", rfqId: r.id, name: file },
-      threadId: null,
-      inReplyTo: null,
-      createdBy: sender.userId,
-    });
+      workspace: sender.workspace,
+      senderName: sender.name,
+      signature: sign(sender),
+      supplier: r.name,
+      language: await languageOf(orgKey, r.supplierId, null),
+      roundDate: round.roundDate,
+      code: r.code,
+      attachment: file,
+      lines: round.rfq!.lines.map((l) => ({ ref: lineRef(r.code, l.no), itemNo: l.itemNo, description: l.description, location: l.location, qty: l.qty })),
+    };
+    await saveDraft(
+      orgKey,
+      {
+        roundId,
+        supplierId: r.supplierId,
+        rfqId: r.id,
+        confirmationId: null,
+        kind: "rfq",
+        to: r.emails,
+        subject: `Price request ${r.code} from ${sender.workspace} (${round.roundDate})`,
+        body: `Dear ${r.name},\n\nPlease send us your prices for the ${n(round.rfq!.lines.length)} lines (${n(units)} units) in the attached sheet, ${file}.\n\nFill in the yellow columns (unit price, currency, the quantity you can supply, your minimum order and until when the price holds) and reply to this email with the sheet attached. Please leave the Line ref column as it is.\n\n${sign(sender)}`,
+        attachment: { kind: "rfq", rfqId: r.id, name: file },
+        threadId: null,
+        inReplyTo: null,
+        createdBy: sender.userId,
+      },
+      facts,
+      opts,
+    );
     drafted++;
   }
   return { drafted, noEmail };
 }
 
 /** A reminder in the price request's thread for every supplier who was asked and hasn't priced every line. */
-export async function draftFollowUps(orgKey: string, roundId: string, sender: DraftSender): Promise<{ drafted: number }> {
+export async function draftFollowUps(orgKey: string, roundId: string, sender: DraftSender, opts: DraftOptions = {}): Promise<{ drafted: number }> {
   const round = await roundOrFail(orgKey, roundId);
   const [rfqs, drafts, quotes] = await Promise.all([store.listRfqs(orgKey, roundId), store.listDrafts(orgKey, roundId), store.quotesForRound(orgKey, roundId)]);
   let drafted = 0;
@@ -251,27 +327,44 @@ export async function draftFollowUps(orgKey: string, roundId: string, sender: Dr
     if (missing.length === 0) continue;
     const last = await lastIn(orgKey, r.supplierId, r.threadId);
     const list = missing.map((l) => `- ${lineRef(r.code, l.no)} ${l.itemNo} ${l.description} (${l.location || "no location"}): ${n(l.qty)}`).join("\n");
-    await store.insertDraft(orgKey, {
-      roundId,
-      supplierId: r.supplierId,
-      rfqId: r.id,
-      confirmationId: null,
+    const facts: DraftFacts = {
       kind: "follow_up",
-      to: r.emails,
-      subject: last ? (last.subject.startsWith("Re:") ? last.subject : `Re: ${last.subject}`) : `Re: Price request ${r.code} from ${sender.workspace} (${round.roundDate})`,
-      body: `Dear ${r.name},\n\n${priced.size ? "Thank you for your prices. We still need" : "We haven't had your prices yet for"} ${missing.length === 1 ? "this line" : `these ${missing.length} lines`}:\n\n${list}\n\nCould you send them today, in the sheet or in a reply to this email? If you can't supply a line, please say so.\n\n${sign(sender)}`,
-      attachment: null,
-      threadId: r.threadId,
-      inReplyTo: last?.rfcId ?? null,
-      createdBy: sender.userId,
-    });
+      workspace: sender.workspace,
+      senderName: sender.name,
+      signature: sign(sender),
+      supplier: r.name,
+      language: await languageOf(orgKey, r.supplierId, r.threadId),
+      roundDate: round.roundDate,
+      code: r.code,
+      lines: missing.map((l) => ({ ref: lineRef(r.code, l.no), itemNo: l.itemNo, description: l.description, location: l.location, qty: l.qty })),
+      thread: await threadOf(orgKey, r.supplierId, r.threadId),
+    };
+    await saveDraft(
+      orgKey,
+      {
+        roundId,
+        supplierId: r.supplierId,
+        rfqId: r.id,
+        confirmationId: null,
+        kind: "follow_up",
+        to: r.emails,
+        subject: last ? (last.subject.startsWith("Re:") ? last.subject : `Re: ${last.subject}`) : `Re: Price request ${r.code} from ${sender.workspace} (${round.roundDate})`,
+        body: `Dear ${r.name},\n\n${priced.size ? "Thank you for your prices. We still need" : "We haven't had your prices yet for"} ${missing.length === 1 ? "this line" : `these ${missing.length} lines`}:\n\n${list}\n\nCould you send them today, in the sheet or in a reply to this email? If you can't supply a line, please say so.\n\n${sign(sender)}`,
+        attachment: null,
+        threadId: r.threadId,
+        inReplyTo: last?.rfcId ?? null,
+        createdBy: sender.userId,
+      },
+      facts,
+      opts,
+    );
     drafted++;
   }
   return { drafted };
 }
 
 /** An order email for every confirmed order not sent yet, with its order sheet, in the price request's thread. */
-export async function draftOrders(orgKey: string, roundId: string, sender: DraftSender): Promise<{ drafted: number; noEmail: string[] }> {
+export async function draftOrders(orgKey: string, roundId: string, sender: DraftSender, opts: DraftOptions = {}): Promise<{ drafted: number; noEmail: string[] }> {
   const round = await roundOrFail(orgKey, roundId);
   const [view, rfqs, drafts] = await Promise.all([allocationView(orgKey, round), store.listRfqs(orgKey, roundId), store.listDrafts(orgKey, roundId)]);
   let drafted = 0;
@@ -286,46 +379,122 @@ export async function draftOrders(orgKey: string, roundId: string, sender: Draft
     }
     const last = await lastIn(orgKey, r.supplierId, r.threadId);
     const total = `${g.currency} ${g.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    await store.insertDraft(orgKey, {
-      roundId,
-      supplierId: r.supplierId,
-      rfqId: r.id,
-      confirmationId: c.id,
+    const facts: DraftFacts = {
       kind: "order",
-      to: r.emails,
-      subject: `Purchase order ${c.poRef} from ${sender.workspace}${g.location ? ` (${g.location})` : ""}`,
-      body: `Dear ${r.name},\n\nThank you for your prices. Please supply the ${g.lines.length} line${g.lines.length === 1 ? "" : "s"} in the attached order sheet, ${g.fileName}${g.location ? `, for delivery to ${g.location}` : ""}, at the prices you quoted: ${total} in all.\n\nOur PO ref is ${c.poRef}. Please quote it on your delivery note and invoice, and reply to confirm, or to tell us of any line you can't supply in full.\n\n${sign(sender)}`,
-      attachment: { kind: "po", confirmationId: c.id, hash: c.hash, name: g.fileName },
-      threadId: r.threadId,
-      inReplyTo: last?.rfcId ?? null,
-      createdBy: sender.userId,
-    });
+      workspace: sender.workspace,
+      senderName: sender.name,
+      signature: sign(sender),
+      supplier: r.name,
+      language: await languageOf(orgKey, r.supplierId, r.threadId),
+      roundDate: round.roundDate,
+      code: r.code,
+      poRef: c.poRef,
+      location: g.location,
+      attachment: g.fileName,
+      lines: g.lines.map((l) => ({ ref: lineRef(r.code, l.lineNo), itemNo: l.itemNo, description: l.description, location: g.location, qty: l.qty, unitPrice: l.unitPrice, currency: l.currency })),
+      total: { currency: g.currency, value: g.value },
+      thread: await threadOf(orgKey, r.supplierId, r.threadId),
+    };
+    await saveDraft(
+      orgKey,
+      {
+        roundId,
+        supplierId: r.supplierId,
+        rfqId: r.id,
+        confirmationId: c.id,
+        kind: "order",
+        to: r.emails,
+        subject: `Purchase order ${c.poRef} from ${sender.workspace}${g.location ? ` (${g.location})` : ""}`,
+        body: `Dear ${r.name},\n\nThank you for your prices. Please supply the ${g.lines.length} line${g.lines.length === 1 ? "" : "s"} in the attached order sheet, ${g.fileName}${g.location ? `, for delivery to ${g.location}` : ""}, at the prices you quoted: ${total} in all.\n\nOur PO ref is ${c.poRef}. Please quote it on your delivery note and invoice, and reply to confirm, or to tell us of any line you can't supply in full.\n\n${sign(sender)}`,
+        attachment: { kind: "po", confirmationId: c.id, hash: c.hash, name: g.fileName },
+        threadId: r.threadId,
+        inReplyTo: last?.rfcId ?? null,
+        createdBy: sender.userId,
+      },
+      facts,
+      opts,
+    );
     drafted++;
   }
   return { drafted, noEmail };
 }
 
-/** A reply to one message, in its thread, for the person to write. */
-export async function draftReply(orgKey: string, messageId: string, sender: DraftSender): Promise<Draft> {
+/** A reply to one message, in its thread: written by the AI from the thread and the round's facts, or a blank template. */
+export async function draftReply(orgKey: string, messageId: string, sender: DraftSender, opts: DraftOptions = {}): Promise<Draft> {
   const m = await store.getMail(orgKey, messageId);
   if (!m || !m.supplierId) throw new OrderingError("That email isn't from one of your suppliers.");
   const roundId = m.roundId;
   if (!roundId) throw new OrderingError("That email isn't part of a round; reply from Gmail.");
+  const round = await roundOrFail(orgKey, roundId);
   const rfq = (await store.listRfqs(orgKey, roundId)).find((r) => r.supplierId === m.supplierId);
-  return store.insertDraft(orgKey, {
-    roundId,
-    supplierId: m.supplierId,
-    rfqId: rfq?.id ?? null,
-    confirmationId: null,
+  const quotes = rfq ? (await store.quotesForRound(orgKey, roundId)).filter((q) => q.rfqId === rfq.id) : [];
+  const facts: DraftFacts = {
     kind: "reply",
-    to: m.outgoing ? m.to : [m.from],
-    subject: m.subject.startsWith("Re:") ? m.subject : `Re: ${m.subject}`,
-    body: `Dear ${m.fromName || rfq?.name || "Sir or Madam"},\n\n\n\n${sign(sender)}`,
-    attachment: null,
-    threadId: m.threadId,
-    inReplyTo: m.rfcId || null,
-    createdBy: sender.userId,
-  });
+    workspace: sender.workspace,
+    senderName: sender.name,
+    signature: sign(sender),
+    supplier: rfq?.name ?? m.fromName ?? m.from,
+    language: looksArabic(ownText(m.body)) ? "ar" : await languageOf(orgKey, m.supplierId, m.threadId),
+    roundDate: round.roundDate,
+    code: rfq?.code,
+    lines: rfq
+      ? round.rfq!.lines.map((l) => {
+          const q = quotes.find((x) => x.lineNo === l.no);
+          return { ref: lineRef(rfq.code, l.no), itemNo: l.itemNo, description: l.description, location: l.location, qty: l.qty, ...(q ? { unitPrice: q.unitPrice, currency: q.currency } : {}) };
+        })
+      : [],
+    thread: await threadOf(orgKey, m.supplierId, m.threadId),
+  };
+  return saveDraft(
+    orgKey,
+    {
+      roundId,
+      supplierId: m.supplierId,
+      rfqId: rfq?.id ?? null,
+      confirmationId: null,
+      kind: "reply",
+      to: m.outgoing ? m.to : [m.from],
+      subject: m.subject.startsWith("Re:") ? m.subject : `Re: ${m.subject}`,
+      body: `Dear ${m.fromName || rfq?.name || "Sir or Madam"},\n\n\n\n${sign(sender)}`,
+      attachment: null,
+      threadId: m.threadId,
+      inReplyTo: m.rfcId || null,
+      createdBy: sender.userId,
+    },
+    facts,
+    opts,
+  );
+}
+
+/** Puts the template's text back on a draft still waiting (D-120). */
+export async function useTemplate(orgKey: string, id: string) {
+  const d = await store.getDraft(orgKey, id);
+  if (!d || (d.status !== "draft" && d.status !== "failed")) throw new OrderingError("That draft can't be changed any more.");
+  if (!d.templateBody) throw new OrderingError("This draft is the template already.");
+  await store.setDraftBody(orgKey, id, d.templateBody, "template", null);
+}
+
+/** Rewrites a draft with the team's instruction ("more formal", "ask for delivery by Thursday"): one AI call, the same facts check. On failure the text stays as it was. */
+export async function rewriteDraft(orgKey: string, id: string, instruction: string, opts: DraftOptions = {}) {
+  const d = await store.getDraft(orgKey, id);
+  if (!d || (d.status !== "draft" && d.status !== "failed")) throw new OrderingError("That draft can't be changed any more.");
+  const ask = instruction.replace(/\s+/g, " ").trim().slice(0, 300);
+  if (!ask) throw new OrderingError("Say how to change it, e.g. \"more formal\".");
+  if (!d.facts) throw new OrderingError("This draft was made before AI drafting; draft it again to rewrite it.");
+  const { writer, note } = await writerFor(orgKey, opts);
+  if (!writer) throw new OrderingError(note ?? "AI drafting isn't switched on for this server.");
+  let w: Awaited<ReturnType<DraftWriter>>;
+  try {
+    w = await writer({ facts: d.facts, template: d.templateBody ?? d.body, instruction: ask, current: d.body });
+  } catch (error) {
+    const usage = (error as { usage?: import("@/lib/mapping/llm").LlmUsage }).usage;
+    if (usage) await logUsage(null, "supplier_email_draft", usage, orgKey);
+    throw new OrderingError("The AI couldn't rewrite it; the draft is unchanged.");
+  }
+  if (w.usage) await logUsage(null, "supplier_email_draft", w.usage, orgKey);
+  const problems = checkDraft(w.body, d.facts, ask);
+  if (problems.length) throw new OrderingError(`The rewrite was set aside (${problems.join(" ")}); the draft is unchanged.`);
+  await store.setDraftBody(orgKey, id, w.body, w.model === "demo" ? "demo" : "ai", null);
 }
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
@@ -398,12 +567,17 @@ export async function approveAndSend(orgKey: string, id: string, by: string | nu
 
 export type ThreadView = { threadId: string; subject: string; inRound: boolean; latest: string; messages: (Omit<StoredMail, "body"> & { body: string })[] };
 export type SupplierMail = { supplierId: string; rfqId: string; name: string; vendorNo: string; emails: string[]; threads: ThreadView[] };
-export type MailView = { source: MailSource | null; drafts: (Draft & { supplier: string; sentBy: string })[]; suppliers: SupplierMail[]; lines: RfqLine[]; codes: Record<string, string> };
+export type MailView = {
+  /** AI drafting (D-120): on, the demo's sample writer, or off (templates only). */
+  aiDrafts: "on" | "demo" | "off";
+  source: MailSource | null;
+  drafts: (Draft & { supplier: string; sentBy: string })[]; suppliers: SupplierMail[]; lines: RfqLine[]; codes: Record<string, string> };
 
 /** The round's drafts (shared by the team) and this user's own threads with its suppliers (D-115). */
 export async function mailView(orgKey: string, round: Round, userId: string | null): Promise<MailView> {
   const source = await mailSource(orgKey, userId);
-  if (!round.rfq) return { source, drafts: [], suppliers: [], lines: [], codes: {} };
+  const aiDrafts = isDemoOrg(orgKey) ? "demo" : process.env.ANTHROPIC_API_KEY ? "on" : "off";
+  if (!round.rfq) return { aiDrafts, source, drafts: [], suppliers: [], lines: [], codes: {} };
   const [rfqs, drafts] = await Promise.all([store.listRfqs(orgKey, round.id), store.listDrafts(orgKey, round.id)]);
   const mail = source ? await store.mailFor(orgKey, rfqs.map((r) => r.supplierId), 300, source.connectionId) : [];
   const suppliers = rfqs.map((r) => {
@@ -423,6 +597,7 @@ export async function mailView(orgKey: string, round: Round, userId: string | nu
   const senders = new Map<string, string>();
   for (const uid of new Set(drafts.map((d) => d.approvedBy).filter((x): x is string => Boolean(x)))) senders.set(uid, (await getUser(uid))?.name || "a teammate");
   return {
+    aiDrafts,
     source,
     drafts: drafts
       .filter((d) => d.status !== "discarded")
