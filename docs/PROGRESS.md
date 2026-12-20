@@ -44,6 +44,13 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
+- **Undo for "Sent it myself"** (D-117, `fix/supplier-ordering-undo-sent-myself`).
+  - **Step 2:** an Undo link next to "Sent by you …" puts a price request marked sent by mistake back to not sent. It's offered only for a hand-made mark (never an email Sawwi sent) and while nothing has come back (no sheet, no prices of any kind, no reply in the mailbox).
+  - **Step 4:** "Undo sent" does the same for order sheets until the supplier replies.
+  - The server enforces the same rules.
+  - **Also:** the supplier-ordering tests pin the clock; they had started failing after 17 Dec 2026 because rounds take the user's date only within a day of now.
+  - 3 new tests (`undo-sent.test.ts`).
+  - **Not checked in the browser:** it's a link on existing rows, and the tests cover both the rules and the store's own refusal.
 - **Each user connects their own Gmail** (D-115, `feature/gmail-per-user-mailbox`; supersedes D-114's one mailbox per workspace).
   - **Settings → Connections** has a **Your Gmail** card (Connect your Gmail / Connect again / Disconnect), for anyone who isn't a viewer. Owners and admins see teammates' mailboxes and can disconnect one. Personal mailboxes don't count toward the plan's connectors.
   - **Check mail** reads your own mailbox and shows your own threads.

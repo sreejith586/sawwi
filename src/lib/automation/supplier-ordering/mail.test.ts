@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { gmail, htmlToText, toMailMessage, GOOGLE_TOKEN_URL } from "@/lib/connectors/gmail";
 import { resetDemoErpWrites } from "@/lib/connectors/mock";
 import { DEMO_GMAIL_CODE, DEMO_GMAIL_CREDENTIALS, mockGmail } from "@/lib/connectors/mock/gmail";
@@ -25,6 +25,13 @@ import * as store from "./store";
 
 beforeAll(() => {
   process.env.SAWWI_CONNECTOR_KEY = randomBytes(32).toString("base64");
+  // The rounds are dated 17 Dec 2026, and a round takes the user's date only within a day of now:
+  // pin the clock (Date only, still ticking) so the tests don't depend on the day they run.
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2026-12-17T10:00:00Z"));
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 afterEach(() => {
   delete process.env.SAWWI_GOOGLE_CLIENT_ID;

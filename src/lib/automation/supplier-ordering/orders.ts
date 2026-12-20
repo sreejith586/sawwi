@@ -14,7 +14,16 @@ import type { Confirmation, Rfq, Round } from "./store";
 // hash of their lines, each supplier's order sheet (download or email), and the Business Central
 // PO workbook. Nothing is written to the ERP: the workbook is imported there (pushing is Phase 5).
 
-export type GroupView = OrderGroup & { vendorNo: string; name: string; shortName: string; emails: string[]; poRef: string | null; fileName: string; confirmation: (Confirmation & { current: boolean }) | null };
+export type GroupView = OrderGroup & {
+  vendorNo: string;
+  name: string;
+  shortName: string;
+  emails: string[];
+  poRef: string | null;
+  fileName: string;
+  /** `undoable`: its "Sent it myself" can still be undone (D-117). */
+  confirmation: (Confirmation & { current: boolean; undoable: boolean }) | null;
+};
 
 export type AllocationView = {
   currency: string;
@@ -39,7 +48,13 @@ async function roundOrFail(orgKey: string, roundId: string): Promise<Round> {
 }
 
 export async function allocationView(orgKey: string, round: Round): Promise<AllocationView> {
-  const [rfqs, quotes, settings, confirmations] = await Promise.all([store.listRfqs(orgKey, round.id), store.quotesForRound(orgKey, round.id), getSettings(orgKey), store.listConfirmations(orgKey, round.id)]);
+  const [rfqs, quotes, settings, confirmations, mail] = await Promise.all([
+    store.listRfqs(orgKey, round.id),
+    store.quotesForRound(orgKey, round.id),
+    getSettings(orgKey),
+    store.listConfirmations(orgKey, round.id),
+    store.incomingMail(orgKey, round.id),
+  ]);
   const lines = round.rfq?.lines ?? [];
   const bidders: Bidder[] = rfqs.map((r) => ({ rfqId: r.id, vendorNo: r.vendorNo, name: r.name, shortName: r.shortName, currency: r.currency, quotes: quotes.filter((q) => q.rfqId === r.id) }));
   const allocations = allocate(lines, bidders, { asOf: round.roundDate, currency: settings.currency, rates: settings.fxRates, overrides: round.overrides });
@@ -57,7 +72,7 @@ export async function allocationView(orgKey: string, round: Round): Promise<Allo
         emails: r.emails,
         poRef: c?.poRef ?? null,
         fileName: fileName("PO", { date: round.roundDate, seq: round.seq, supplier: { vendorNo: r.vendorNo, name: r.name, short: r.shortName }, location: g.location || "NoLocation" }),
-        confirmation: c ? { ...c, current: c.hash === g.hash } : null,
+        confirmation: c ? { ...c, current: c.hash === g.hash, undoable: undoOrderSentBlock(c, mail.filter((m) => m.supplierId === r.supplierId).map((m) => m.sentAt)) === null } : null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name) || a.location.localeCompare(b.location));
@@ -185,6 +200,25 @@ export async function exportBc(orgKey: string, roundId: string): Promise<Out> {
   if (orders.length === 0) throw new OrderingError("Confirm at least one order first.");
   await store.markBcExported(orgKey, roundId);
   return { name: fileName("BC-PO", { date: round.roundDate, seq: round.seq }), data: await bcWorkbook(orders, view.currency, round.id) };
+}
+
+/** Why an order's "Sent it myself" can't be undone, or null when it can (D-117): only a hand-made mark, before the supplier replies. */
+export function undoOrderSentBlock(c: Pick<Confirmation, "sentAt" | "sentVia">, supplierReplies: string[]): string | null {
+  if (!c.sentAt) return "It isn't marked as sent.";
+  if (c.sentVia !== "download") return "Sawwi emailed this order, so it can't be marked unsent.";
+  if (supplierReplies.some((at) => at >= c.sentAt!)) return "The supplier has replied since, so it stays sent.";
+  return null;
+}
+
+/** Puts an order marked "Sent it myself" by mistake back to not sent. Nothing else about it changes. */
+export async function undoOrderSent(orgKey: string, confirmationId: string) {
+  const c = await store.getConfirmation(orgKey, confirmationId);
+  if (!c) throw new OrderingError("That confirmation no longer exists.");
+  const rfq = await store.getRfq(orgKey, c.rfqId);
+  const replies = (await store.incomingMail(orgKey, c.roundId)).filter((m) => rfq && m.supplierId === rfq.supplierId).map((m) => m.sentAt);
+  const blocked = undoOrderSentBlock(c, replies);
+  if (blocked) throw new OrderingError(blocked);
+  if (!(await store.unmarkConfirmationSent(orgKey, confirmationId))) throw new OrderingError("It changed meanwhile: look again.");
 }
 
 export async function markOrderSent(orgKey: string, confirmationId: string) {
