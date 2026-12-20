@@ -269,3 +269,32 @@ export async function undoRfqSentAction(rfqId: string): Promise<Partial<Fail>> {
 export async function undoOrderSentAction(confirmationId: string): Promise<Partial<Fail>> {
   return run((orgKey) => orders.undoOrderSent(orgKey, confirmationId));
 }
+
+// ─── Creating the orders in Business Central (D-116): a preview, then a person's click ─
+
+export async function previewErpPushAction(roundId: string, confirmationIds?: string[]): Promise<{ preview?: orders.PushPreview } & Partial<Fail>> {
+  const session = await editor();
+  if (!session) return { error: "Viewers can't change this." };
+  try {
+    return { preview: await orders.previewErpPush(session.org.key, roundId, confirmationIds) };
+  } catch (error) {
+    if (!(error instanceof service.OrderingError || error instanceof ConnectorError)) console.error("Checking orders against Business Central failed", error);
+    return { error: message(error) };
+  }
+}
+
+/** The approval: these orders, as shown (their hashes), are created in Business Central now. */
+export async function pushToErpAction(roundId: string, approved: { confirmationId: string; hash: string }[]): Promise<{ results?: orders.PushResult[] } & Partial<Fail>> {
+  const blocked = await runBlocker("work");
+  if (blocked) return { error: blocked.message };
+  const session = await editor();
+  if (!session) return { error: "Viewers can't change this." };
+  try {
+    const results = await orders.pushToErp(session.org.key, roundId, approved, session.user.id);
+    refresh();
+    return { results };
+  } catch (error) {
+    if (!(error instanceof service.OrderingError || error instanceof ConnectorError)) console.error("Creating orders in Business Central failed", error);
+    return { error: message(error) };
+  }
+}

@@ -86,11 +86,39 @@ export type Connector<C extends Record<string, string> = Record<string, string>>
   openPurchaseOrders?: OpenPurchaseOrderReader<C>;
   /** Sales order lines not yet shipped (D-111): the demand for supplier ordering. */
   openSalesOrders?: OpenSalesOrderReader<C>;
+  /** Creating purchase orders a person confirmed and chose to create (D-116). Never releases or posts. */
+  purchaseOrders?: PurchaseOrderWriter<C>;
   /**
    * A mailbox (D-114): reading supplier threads and sending approved messages. Mailbox connections
    * aren't an ERP, so they're used whatever the workspace's Sandbox/Production mode (D-104).
    */
   mailbox?: Mailbox<C>;
+};
+
+// ─── Purchase orders (D-116) ─────────────────────────────────────────────────
+
+/** A purchase order to create: one supplier, one location (D-113), our reference on it. */
+export type ErpPurchaseOrder = {
+  vendorNumber: string;
+  orderDate: string;
+  /** The supplier's currency; the company's own currency is sent as none. */
+  currency: string;
+  /** Sawwi's PO ref, written on the order so it's found again and never created twice. */
+  reference: string;
+  locationCode: string;
+  lines: { itemNumber: string; quantity: number; directUnitCost: number }[];
+};
+
+export type PurchaseOrderWriter<C> = {
+  /**
+   * What the ERP would refuse, per order, before anything is created: an unknown or blocked
+   * vendor or item, a location or currency the company doesn't have. Read-only.
+   */
+  check(credentials: C, orders: Pick<ErpPurchaseOrder, "vendorNumber" | "currency" | "locationCode" | "lines">[], deps: ConnectorDeps): Promise<{ company: string; lcy: string; problems: string[][] }>;
+  /** An order of this vendor and date that carries our reference: created before (a retry after a lost answer). */
+  findByReference(credentials: C, po: Pick<ErpPurchaseOrder, "vendorNumber" | "orderDate" | "reference">, deps: ConnectorDeps): Promise<ErpDocumentRef | undefined>;
+  /** Creates the order and its lines; deletes it again if a line fails. Never releases it. */
+  create(credentials: C, po: ErpPurchaseOrder, deps: ConnectorDeps): Promise<ErpDocumentRef & { company: string; link: string | null }>;
 };
 
 // ─── Mailboxes (D-114) ───────────────────────────────────────────────────────
