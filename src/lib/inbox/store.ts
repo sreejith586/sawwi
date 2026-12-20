@@ -73,6 +73,22 @@ export async function linkToRound(orgKey: string, messageId: string, roundId: st
   await getDb().run("UPDATE ordering_mail SET round_id = ?, rfq_id = ? WHERE org_key = ? AND message_id = ?", roundId, rfqId, orgKey, messageId);
 }
 
+/** Unread incoming messages in this mailbox's Inbox (not dismissed). */
+export async function unreadCount(orgKey: string, connectionId: string): Promise<number> {
+  const r = await getDb().get<Row>(
+    "SELECT COUNT(*) AS n FROM ordering_mail WHERE org_key = ? AND connection_id = ? AND outgoing = FALSE AND read_at IS NULL AND match_reason IS NOT NULL AND match_reason <> 'dismissed'",
+    orgKey,
+    connectionId,
+  );
+  return Number(r?.n ?? 0);
+}
+
+/** Emails and files Sawwi sent on to an automation on its own since `since`. */
+export async function autoRoutedSince(orgKey: string, connectionId: string, since: string): Promise<number> {
+  const r = await getDb().get<Row>("SELECT COUNT(*) AS n FROM inbox_routes WHERE org_key = ? AND connection_id = ? AND auto = TRUE AND status = 'done' AND created_at >= ?", orgKey, connectionId, since);
+  return Number(r?.n ?? 0);
+}
+
 // ─── The pull log ──────────────────────────────────────────────────────────
 
 /** auto: the cron; manual: Check mail; retry: Try again; pull_in: Pull this in (neither of the last two moves the window). */
@@ -203,6 +219,17 @@ export async function listMisses(orgKey: string, connectionId: string): Promise<
 export async function getMiss(orgKey: string, connectionId: string, item: string): Promise<Miss | undefined> {
   const r = await getDb().get<Row>("SELECT * FROM mailbox_misses WHERE org_key = ? AND connection_id = ? AND item = ? AND resolved_at IS NULL", orgKey, connectionId, item);
   return r ? toMiss(r) : undefined;
+}
+
+/** The email a record came from (sent there from an Inbox, by Sawwi or a person), newest first. */
+export async function routesToRecord(orgKey: string, destination: string, recordId: string): Promise<(Route & { connectionId: string })[]> {
+  const rows = await getDb().all<Row>(
+    "SELECT * FROM inbox_routes WHERE org_key = ? AND destination = ? AND status IN ('done', 'linked') AND records_json LIKE ? ORDER BY created_at DESC LIMIT 5",
+    orgKey,
+    destination,
+    `%"id":${JSON.stringify(recordId)}%`,
+  );
+  return rows.map((r) => ({ ...toRoute(r), connectionId: String(r.connection_id) }));
 }
 
 // ─── What the rules look for ───────────────────────────────────────────────

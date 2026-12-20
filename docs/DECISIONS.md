@@ -1694,6 +1694,13 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
     - a thread that fails its first read;
     - a new supplier for Find an email;
     - a personal email that's never fetched.
+  - **One journey across the app:**
+    - **Record pages:** a purchase invoice, COD remittance or settlement made from an email says so ("Came in by email", with sender, subject and date). Only the mailbox's owner gets the link to the thread in their Inbox.
+    - **Home:** an Inbox card (unread, sent on this week, didn't come in, last pulled), or a nudge to connect Gmail.
+    - **Sidebar:** the Inbox entry shows the unread count.
+    - **Capture pages:** Purchase invoices, COD and Settlements say files emailed to you arrive through the Inbox.
+    - **Connections:** describes what Gmail feeds.
+    - **Agent:** can propose a card to send Inbox drafts (`inbox_propose_send`, action kind `inbox_send`): only your own drafts, sent on your Confirm, then the Inbox is pulled for replies.
 - **Defaults, to confirm:**
   - every 15 minutes;
   - a 30-day first window, a 2-day overlap, refs of the last 60 days, up to 100 threads per search;

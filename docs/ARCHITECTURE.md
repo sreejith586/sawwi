@@ -548,7 +548,11 @@ Each user's own mailbox (D-115), with only the email about the workspace's work.
   - **Pull log;**
   - **Rules.**
   - Actions are in `actions/inbox.ts`.
-- **Agent:** `agent/inbox-tools.ts` (`inbox_*`).
+- **Agent:** `agent/inbox-tools.ts` (`inbox_*`); `actions.proposeInboxSend` makes an `inbox_send` card.
+- **Elsewhere in the app:**
+  - `components/email-source.tsx` on the record pages (`emailSourceOf`, from `inbox_routes`);
+  - Home's Inbox card (`inboxSummary`);
+  - the sidebar's unread count (`inboxUnread`, via the layout's `CountedNavItems`).
 
 ## 11. Chat agent (D-96, D-118)
 

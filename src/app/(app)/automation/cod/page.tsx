@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AUTOMATION_ICONS } from "@/components/shell/nav";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -65,6 +66,13 @@ export default function CodPage() {
           Upload your couriers&apos; cash-on-delivery remittance reports (Aramex, SMSA, J&amp;T, Quiqup, iMile or any other). Sawwi matches every parcel to its
           sales invoice and applies the cash, flags parcels collected short, never invoiced or already paid, and books the courier&apos;s fees. Review, approve,
           then download CSV or add the payments and journal to Business Central, unposted.
+            <span className="mt-2 block text-xs">
+              ✉ Couriers&apos; remittance files that reach your connected Gmail come here on their own through your{" "}
+              <Link href="/inbox" className="text-brand underline underline-offset-2">
+                Inbox
+              </Link>
+              , or send them here from it in one click.
+            </span>
           </>
         }
       />

@@ -3,6 +3,7 @@ import * as mail from "@/lib/automation/supplier-ordering/mail";
 import { listSuppliers } from "@/lib/automation/supplier-ordering/pricing";
 import * as inbox from "@/lib/inbox/inbox";
 import { InboxError } from "@/lib/inbox/mailbox";
+import { proposeInboxSend } from "./actions";
 import type { ToolContext, ToolOutcome } from "./tools";
 
 // The chat agent's Inbox tools (D-121), on the user's own mailbox only:
@@ -39,13 +40,18 @@ export const INBOX_TOOLS: Anthropic.Beta.BetaTool[] = [
     input_schema: obj({ what: { type: "string", enum: ["check", "retry", "find", "pull_in"] }, thread_id: { type: "string" }, supplier: { type: "string" }, as: { type: "string", enum: ["courier", "marketplace", "contact"] }, from: { type: "string" }, subject: { type: "string" }, text: { type: "string" } }, ["what"]),
   },
   {
+    name: "inbox_propose_send",
+    description: "Ask the user to confirm sending drafts from their Inbox (replies in a thread, new emails; ids from inbox_thread or inbox_threads) from their own Gmail. You can't send yourself: the user gets a card with each email and a Confirm button. Say what it will send and wait.",
+    input_schema: obj({ drafts: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 } }, ["drafts"]),
+  },
+  {
     name: "inbox_draft_reply",
-    description: "Edit: write a reply draft to one email in an Inbox thread (message_id from inbox_thread), from the thread and what Sawwi made of it. It waits in the thread for the user to Approve and send; you can't send it.",
+    description: "Edit: write a reply draft to one email in an Inbox thread (message_id from inbox_thread), from the thread and what Sawwi made of it. It waits in the thread for the user to Approve and send (or propose a card with inbox_propose_send); you can't send it.",
     input_schema: obj({ message_id: { type: "string" } }, ["message_id"]),
   },
 ];
 
-export const INBOX_EDITS = new Set(["inbox_send_to", "inbox_pull", "inbox_draft_reply"]);
+export const INBOX_EDITS = new Set(["inbox_send_to", "inbox_pull", "inbox_draft_reply", "inbox_propose_send"]);
 export const isInboxTool = (name: string) => name.startsWith("inbox_");
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9؀-ۿ]+/g, " ").trim();
@@ -88,7 +94,7 @@ export async function runInboxTool(ctx: ToolContext, name: string, input: Record
             sent_to: t.routing[m.messageId]?.routes.map((r) => ({ destination: r.destination, file: r.attachment || "the email", status: r.status, by: r.auto ? "Sawwi, on its own" : "a person", records: r.records.map((x) => x.label), error: r.error })),
             prices_read_by_ai: m.ai?.status === "read" ? { prices: m.ai.quotes.length, used: Boolean(m.ai.appliedAt) } : undefined,
           })),
-          drafts: t.drafts.map((d) => ({ id: d.id, kind: d.kind, status: d.status, subject: d.subject, author: d.author })),
+          drafts: t.drafts.map((d) => ({ id: d.id, kind: d.kind, status: d.status, to: d.to, subject: d.subject, author: d.author, body: d.body.slice(0, 1500) })),
           page: `/inbox?thread=${encodeURIComponent(t.threadId)}`,
         },
       };
@@ -124,9 +130,14 @@ export async function runInboxTool(ctx: ToolContext, name: string, input: Record
       }
       throw new InboxError("Say what: check, retry, find or pull_in.");
     }
+    case "inbox_propose_send": {
+      const ids = Array.isArray(input.drafts) ? (input.drafts as unknown[]).filter((x): x is string => typeof x === "string") : [];
+      const proposal = await proposeInboxSend(ctx.orgKey, ctx.userId, ids);
+      return { proposal, summary: `Proposed sending ${proposal.invoices.length} email${proposal.invoices.length === 1 ? "" : "s"}`, result: { card: proposal.title, emails: proposal.invoices.map((i) => ({ subject: i.label, to: i.total })), waits_for: "the user's Confirm" } };
+    }
     case "inbox_draft_reply": {
       const d = await mail.draftReply(ctx.orgKey, s("message_id"), { name: ctx.userName ?? "", workspace: ctx.workspaceName ?? "", userId: ctx.userId });
-      return { changed: true, summary: "Wrote a reply draft", result: { draft: d.id, to: d.to, subject: d.subject, author: d.author, body: d.body, waits_for: "the user's Approve and send in the Inbox" } };
+      return { changed: true, summary: "Wrote a reply draft", result: { draft: d.id, to: d.to, subject: d.subject, author: d.author, body: d.body, waits_for: "the user's Approve and send in the Inbox, or a card from inbox_propose_send" } };
     }
   }
   throw new InboxError(`Unknown tool ${name}.`);

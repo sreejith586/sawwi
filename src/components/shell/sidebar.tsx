@@ -34,7 +34,7 @@ const itemClass =
   "group/item relative flex h-9 items-center gap-2.5 md:h-8 rounded-lg px-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 collapsed:h-9 collapsed:justify-center collapsed:px-0";
 
 /** Plain markup, so it can render as the Suspense fallback before the pathname is known. */
-export function NavItems({ active }: { active?: string | null }) {
+export function NavItems({ active, counts }: { active?: string | null; counts?: Record<string, number> }) {
   return (
     <div className="space-y-5 collapsed:space-y-3">
       {NAV_GROUPS.map((group) => (
@@ -43,6 +43,7 @@ export function NavItems({ active }: { active?: string | null }) {
           <ul className="space-y-0.5">
             {group.items.map(({ href, label, icon: Icon }) => {
               const on = active === href;
+              const n = counts?.[href] ?? 0;
               return (
                 <li key={href}>
                   <Link
@@ -52,7 +53,12 @@ export function NavItems({ active }: { active?: string | null }) {
                   >
                     <Icon />
                     <span className="truncate collapsed:sr-only">{label}</span>
-                    <RailTip>{label}</RailTip>
+                    {n > 0 && (
+                      <span className="ml-auto rounded-full bg-brand px-1.5 text-[10px] font-semibold leading-4 text-on-brand tabular-nums collapsed:absolute collapsed:right-0.5 collapsed:top-0.5 collapsed:ml-0" aria-label={`${n} unread`}>
+                        {n > 99 ? "99+" : n}
+                      </span>
+                    )}
+                    <RailTip>{n > 0 ? `${label} · ${n} unread` : label}</RailTip>
                   </Link>
                 </li>
               );
@@ -65,8 +71,8 @@ export function NavItems({ active }: { active?: string | null }) {
 }
 
 /** usePathname() is request data, so this sits in <Suspense> with <NavItems /> as the fallback. */
-export function ActiveNavItems() {
-  return <NavItems active={activeHref(usePathname())} />;
+export function ActiveNavItems({ counts }: { counts?: Record<string, number> }) {
+  return <NavItems active={activeHref(usePathname())} counts={counts} />;
 }
 
 export function Sidebar({ nav, footer }: { nav: ReactNode; footer: ReactNode }) {
