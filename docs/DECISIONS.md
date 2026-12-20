@@ -1583,4 +1583,17 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - separate agents per automation, which split one conversation and make "what needs my attention?" partial;
   - letting the agent send email or confirm orders itself, which would reach suppliers without a person's click;
   - generic "call any server action" tools, which can't say up front what would fail or keep the hash checks.
-- **Follow-ups:** agent tools for "Undo Sent it myself" (D-117, #73) and "Create in Business Central" (D-116, #75), now merged.
+- **Follow-ups:** agent tools for "Undo Sent it myself" (D-117, #73) and "Create in Business Central" (D-116, #75): done in D-119.
+
+### D-119: The chat agent can undo "Sent it myself" and create confirmed orders in Business Central
+- **Context:** D-118's follow-ups, once D-117 (Undo) and D-116 (Phase 5) merged. The user: "Yes, add them".
+- **Decision:**
+  - **`ordering_undo_sent`** (edit, run at once): undoes a "Sent it myself" mark on a supplier's price request, or on one confirmed order with a location. It goes through `pricing.undoSent` / `orders.undoOrderSent`, so D-117's rules hold: only a hand-made mark, only while nothing has come back, never an email Sawwi sent. A refusal comes back as the service's own reason.
+  - **`create_in_business_central`** (an `ordering_propose` card), for the named suppliers' confirmed orders or all of them:
+    - **Building the card:** it runs Business Central's own check first (`previewErpPush`, which writes nothing). Orders BC would refuse, or that already exist, are named on the card and left out. If nothing is left, there's no card.
+    - **Confirming:** it calls `pushToErp` with each order's hash as shown. Each is claimed and created once; a changed order is refused.
+  - **Visible state:** the overview and allocation show each order's state in Business Central: not created, PO number with link, or failed with the reason.
+  - **Instructions:** they say orders are created in BC only after a person confirms, and that a mistaken mark can be undone while nothing has come back.
+- **Rejected alternatives:**
+  - letting the agent undo without the D-117 rules, which could hide that a supplier already replied;
+  - creating orders in BC from the agent without a card, which would write to the ERP without a person's click.
