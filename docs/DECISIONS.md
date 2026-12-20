@@ -1642,7 +1642,7 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - The user asked for "an inbox and threads section" where everything fetched from the mail connector shows up, AI drafts can be sent from, and replies come in. It needs controls so that only relevant email is pulled, nothing is missed, and anything the automatic pull missed can be pulled on a second attempt.
   - The first brief framed it around procurement. The user corrected that: it's for Sawwi as a whole, covering email about any of the workspace's work, not only supplier ordering.
 - **Decision:**
-  - **The Inbox:** `/inbox`, its own sidebar entry, showing the signed-in user's own connected mailbox only (D-115); admins don't read anyone else's.
+  - **The Inbox:** `/inbox`, in the sidebar under Workspace, below Home, showing the signed-in user's own connected mailbox only (D-115); admins don't read anyone else's.
     - **Thread list:** who it's with (supplier, courier, marketplace or payment provider, contact), subject, unread, files waiting to be sent on, and where its emails went.
     - **Filters:** all, unread, to send on, possibly relevant.
     - **Thread view:** supplier ordering's thread renderer, a "Where it goes" panel, Reply and its drafts, sent with Approve and send in the thread from the user's Gmail.

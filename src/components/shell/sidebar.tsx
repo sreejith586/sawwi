@@ -20,7 +20,13 @@ type NavItem = { href: string; label: string; icon: (p: { className?: string }) 
 
 // Reconcile and Automate are peers (D-60): each has its own group.
 const GROUPS: { heading: string; items: NavItem[] }[] = [
-  { heading: "Workspace", items: [{ href: "/home", label: "Home", icon: HomeIcon }] },
+  {
+    heading: "Workspace",
+    items: [
+      { href: "/home", label: "Home", icon: HomeIcon },
+      { href: "/inbox", label: "Inbox", icon: InboxIcon },
+    ],
+  },
   {
     heading: "Reconcile",
     items: [
@@ -31,10 +37,7 @@ const GROUPS: { heading: string; items: NavItem[] }[] = [
   },
   {
     heading: "Automate",
-    items: [
-      { href: "/automation", label: "Automation", icon: AutomationIcon },
-      { href: "/inbox", label: "Inbox", icon: InboxIcon },
-    ],
+    items: [{ href: "/automation", label: "Automation", icon: AutomationIcon }],
   },
 ];
 const NAV = GROUPS.flatMap((g) => g.items);
