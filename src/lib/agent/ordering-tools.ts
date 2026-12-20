@@ -12,9 +12,10 @@ import type { ToolContext, ToolOutcome } from "./tools";
 // - read: today's round, what to order, prices, the allocation, mail and drafts, download links.
 // - edit: changes that stay inside Sawwi (ask for prices, pick a supplier for a line, rates, type
 //   prices, check mail, write/edit/discard drafts, use prices read from an email, mark "sent it
-//   myself", withdraw an order's confirmation). Run at once.
+//   myself" or undo that mark (D-117), withdraw an order's confirmation). Run at once.
 // - act: anything that reaches a supplier or signs off an order (send drafts from the user's Gmail,
-//   email price requests or orders from Sawwi, confirm orders). Never run by the agent: each becomes
+//   email price requests or orders from Sawwi, confirm orders, create them in Business Central
+//   (D-116)). Never run by the agent: each becomes
 //   a card the user confirms (actions.ts).
 
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object" as const, properties, required, additionalProperties: false });
@@ -130,6 +131,12 @@ export const ORDERING_TOOLS: Anthropic.Beta.BetaTool[] = [
     input_schema: obj({ round: roundRef, supplier: supplierRef, what: { type: "string", enum: ["price_request", "order"] }, location: { type: "string" } }, ["supplier", "what"]),
   },
   {
+    name: "ordering_undo_sent",
+    description:
+      "Edit: undo a 'Sent it myself' mark made by mistake, on a supplier's price request or on one confirmed order (with location), putting it back to not sent. Only a mark made by hand, and only while nothing has come back from that supplier; the tool says why when it can't. It never undoes an email Sawwi sent.",
+    input_schema: obj({ round: roundRef, supplier: supplierRef, what: { type: "string", enum: ["price_request", "order"] }, location: { type: "string" } }, ["supplier", "what"]),
+  },
+  {
     name: "ordering_withdraw_order",
     description: "Edit: withdraw the confirmation of one supplier's order (at a location), so it can be changed and confirmed again.",
     input_schema: obj({ round: roundRef, supplier: supplierRef, location: { type: "string" } }, ["supplier"]),
@@ -137,8 +144,8 @@ export const ORDERING_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "ordering_propose",
     description:
-      "Ask the user to confirm something that reaches a supplier or signs off orders; you can't run these yourself. send_drafts: approve and send drafts (ids from ordering_mail) from the user's own Gmail. email_price_requests: email suppliers' price requests from Sawwi (replies go to the user). email_orders: email confirmed orders from Sawwi. confirm_orders: confirm the orders for the named suppliers (all orders when none named). The user sees a card and a Confirm button; say what it will do and wait.",
-    input_schema: obj({ round: roundRef, action: { type: "string", enum: ["send_drafts", "email_price_requests", "email_orders", "confirm_orders"] }, drafts: { type: "array", items: { type: "string" }, maxItems: 50 }, suppliers: supplierRefs }, ["action"]),
+      "Ask the user to confirm something that reaches a supplier or signs off orders; you can't run these yourself. send_drafts: approve and send drafts (ids from ordering_mail) from the user's own Gmail. email_price_requests: email suppliers' price requests from Sawwi (replies go to the user). email_orders: email confirmed orders from Sawwi. confirm_orders: confirm the orders for the named suppliers (all orders when none named). create_in_business_central: create the confirmed orders (for the named suppliers, or all) as purchase orders in Business Central; anything Business Central would refuse is named and left out. The user sees a card and a Confirm button; say what it will do and wait.",
+    input_schema: obj({ round: roundRef, action: { type: "string", enum: ["send_drafts", "email_price_requests", "email_orders", "confirm_orders", "create_in_business_central"] }, drafts: { type: "array", items: { type: "string" }, maxItems: 50 }, suppliers: supplierRefs }, ["action"]),
   },
 ];
 
@@ -155,6 +162,7 @@ export const ORDERING_EDITS = new Set([
   "ordering_edit_draft",
   "ordering_discard_draft",
   "ordering_mark_sent_myself",
+  "ordering_undo_sent",
   "ordering_withdraw_order",
   "ordering_propose",
 ]);
@@ -205,6 +213,9 @@ function rfqState(r: Rfq, priced: number, lines: number) {
   };
 }
 
+const bcState = (erp: store.Confirmation["erp"]) =>
+  !erp ? "not created" : erp.status === "created" ? { po_number: erp.poNumber, company: erp.company, link: erp.link, at: erp.pushedAt } : erp.status === "failed" ? { failed: erp.error } : "being created";
+
 async function groupFor(orgKey: string, round: Round, supplier: string, location: string) {
   const rfq = await findRfq(orgKey, round, supplier);
   const view = await orders.allocationView(orgKey, round);
@@ -244,7 +255,7 @@ export async function runOrderingTool(ctx: ToolContext, name: string, input: Rec
           price_requests: view.rfqs.map((x) => rfqState(x, x.quotes.length, lines)),
           drafts_waiting_for_approval: drafts.filter((d) => d.status === "draft").map((d) => ({ id: d.id, kind: d.kind, to: d.to, subject: d.subject })),
           drafts_failed: drafts.filter((d) => d.status === "failed").map((d) => ({ id: d.id, subject: d.subject, error: d.error })),
-          confirmed_orders: confirmations.map((c) => ({ po_ref: c.poRef, supplier: view.rfqs.find((x) => x.id === c.rfqId)?.name, location: c.location, value: `${c.currency} ${c.value.toFixed(2)}`, sent: c.sentAt ? (c.sentVia === "email" ? "emailed" : "marked 'Sent it myself'") : "not sent" })),
+          confirmed_orders: confirmations.map((c) => ({ po_ref: c.poRef, supplier: view.rfqs.find((x) => x.id === c.rfqId)?.name, location: c.location, value: `${c.currency} ${c.value.toFixed(2)}`, sent: c.sentAt ? (c.sentVia === "email" ? "emailed" : "marked 'Sent it myself'") : "not sent", in_business_central: bcState(c.erp) })),
           pages: { prices: page(r, "prices"), pick: page(r, "pick"), orders: page(r, "orders") },
         },
       };
@@ -297,7 +308,7 @@ export async function runOrderingTool(ctx: ToolContext, name: string, input: Rec
             short: a.short || undefined,
             flags: a.flags.length ? a.flags : undefined,
           })),
-          orders: v.groups.map((g) => ({ supplier: g.name, vendor_no: g.vendorNo, location: g.location || "no location", lines: g.lines.length, units: g.units, value: `${g.currency} ${g.value.toFixed(2)}`, po_ref: g.poRef, confirmed: g.confirmation ? (g.confirmation.current ? "yes" : "changed since it was confirmed: confirm again") : "no", sent: g.confirmation?.sentAt ? (g.confirmation.sentVia === "email" ? "emailed" : "marked 'Sent it myself'") : "not sent", sheet: g.fileName })),
+          orders: v.groups.map((g) => ({ supplier: g.name, vendor_no: g.vendorNo, location: g.location || "no location", lines: g.lines.length, units: g.units, value: `${g.currency} ${g.value.toFixed(2)}`, po_ref: g.poRef, confirmed: g.confirmation ? (g.confirmation.current ? "yes" : "changed since it was confirmed: confirm again") : "no", sent: g.confirmation?.sentAt ? (g.confirmation.sentVia === "email" ? "emailed" : "marked 'Sent it myself'") : "not sent", in_business_central: bcState(g.confirmation?.erp ?? null), sheet: g.fileName })),
           not_ordered_today: v.carried.map((c) => ({ line: c.line.no, item: c.line.itemNo, qty: c.qty, why: c.why })),
           bc_workbook_downloaded: v.bcExportedAt,
           pages: { pick: page(r, "pick"), orders: page(r, "orders") },
@@ -410,6 +421,17 @@ export async function runOrderingTool(ctx: ToolContext, name: string, input: Rec
       const rfq = await findRfq(ctx.orgKey, round!, s("supplier"));
       await pricing.markSent(ctx.orgKey, rfq.id);
       return { changed: true, summary: `Marked ${rfq.name}'s price request as sent by you`, result: { ok: true } };
+    }
+    case "ordering_undo_sent": {
+      if (s("what") === "order") {
+        const { rfq, group } = await groupFor(ctx.orgKey, round!, s("supplier"), s("location"));
+        if (!group.confirmation) throw new OrderingError(`${rfq.name}'s order isn't confirmed.`);
+        await orders.undoOrderSent(ctx.orgKey, group.confirmation.id);
+        return { changed: true, summary: `${rfq.name}'s order is back to not sent`, result: { ok: true, page: page(round!, "orders") } };
+      }
+      const rfq = await findRfq(ctx.orgKey, round!, s("supplier"));
+      await pricing.undoSent(ctx.orgKey, rfq.id);
+      return { changed: true, summary: `${rfq.name}'s price request is back to not sent`, result: { ok: true, page: page(round!, "prices") } };
     }
     case "ordering_withdraw_order": {
       const { rfq, group } = await groupFor(ctx.orgKey, round!, s("supplier"), s("location"));
