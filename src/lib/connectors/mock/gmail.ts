@@ -29,7 +29,7 @@ const reply = (status: number, body: unknown) => ({ ok: status >= 200 && status 
 const b64url = (b: Uint8Array | string) => Buffer.from(b).toString("base64url");
 
 type SeedMessage = Omit<Stored, "id" | "rfcId" | "attachments" | "sent" | "threadId"> & { thread: string; attachments?: { name: string; mime: string; data: Uint8Array }[] };
-export type MockGmailOptions = { address?: string; seed?: SeedMessage[]; responder?: Responder; now?: () => number };
+export type MockGmailOptions = { address?: string; seed?: SeedMessage[]; responder?: Responder; now?: () => number; /** Keeps two mock mailboxes' ids apart, like two real ones. */ idPrefix?: string };
 
 /** A mock mailbox. `sent` lists what was sent through it, for tests. */
 export function mockGmail(opts: MockGmailOptions = {}) {
@@ -38,7 +38,7 @@ export function mockGmail(opts: MockGmailOptions = {}) {
   let n = 0;
   const messages: Stored[] = [];
   const sent: SentMail[] = [];
-  const nextId = (p: string) => `${p}${(++n).toString(16).padStart(8, "0")}`;
+  const nextId = (p: string) => `${opts.idPrefix ?? ""}${p}${(++n).toString(16).padStart(8, "0")}`;
   const add = (m: Omit<Stored, "id" | "rfcId">) => {
     const id = nextId("m");
     const s = { ...m, id, rfcId: `<${id}@mock.sawwi>` };

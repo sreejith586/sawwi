@@ -200,7 +200,7 @@ export async function syncMailAction(roundId: string): Promise<{ result?: mail.S
   const session = await editor();
   if (!session) return { error: "Viewers can't change this." };
   try {
-    const result = await mail.syncMail(session.org.key, roundId);
+    const result = await mail.syncMail(session.org.key, roundId, session.user.id);
     refresh();
     return { result };
   } catch (error) {
@@ -246,7 +246,7 @@ export async function approveDraftAction(id: string): Promise<Partial<Fail>> {
     const d = await store.getDraft(session.org.key, id);
     await mail.approveAndSend(session.org.key, id, session.user.id);
     // Replies often come straight back (the demo's always do): look for them now.
-    if (d) await mail.syncMail(session.org.key, d.roundId).catch(() => undefined);
+    if (d) await mail.syncMail(session.org.key, d.roundId, session.user.id).catch(() => undefined);
     refresh();
     return {};
   } catch (error) {

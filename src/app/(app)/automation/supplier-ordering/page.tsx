@@ -41,7 +41,7 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
   const shown = round?.rfq && (step === "prices" || step === "pick" || step === "orders") ? step : "needs";
   const view = round?.rfq ? await pricingView(orgKey, round) : undefined;
   const allocation = round?.rfq && (shown === "pick" || shown === "orders") ? await allocationView(orgKey, round) : undefined;
-  const mail = round?.rfq && (shown === "prices" || shown === "orders") ? await mailView(orgKey, round) : undefined;
+  const mail = round?.rfq && (shown === "prices" || shown === "orders") ? await mailView(orgKey, round, session.user.id) : undefined;
   return (
     <OrderingWorkspace
       round={round ?? null}

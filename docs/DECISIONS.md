@@ -1467,3 +1467,40 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - Mock Gmail in `connectors/mock/gmail.ts`. Quote source `ai`.
   - The step 2 and step 4 mail panel (`mail.tsx`).
   - Google Cloud setup for a live sign-in (see DEPLOY.md): the Gmail API enabled, an OAuth consent screen with the two restricted scopes, and a Web client with the callback URI. `gmail.readonly` is a restricted scope, so a public app needs Google's verification and a security assessment; until then only test users (or an Internal app in a Google Workspace organisation) can connect.
+
+### D-115: Each user connects their own Gmail (supersedes D-114's one mailbox per workspace)
+- **Context:** D-114 used the workspace's first Gmail connection for everyone. The user decided: "let each user connect their own Gmail". Each person should read their own supplier threads and send from their own address.
+- **Decision:**
+  - **Ownership:** a mailbox connection belongs to one user: `connections.owner_user_id` (migration 18).
+    - "Connect with Gmail" saves it against the signed-in user and workspace, encrypted as before.
+    - Signing in again replaces that user's own tokens, never a teammate's.
+    - It never sets the workspace's Sandbox/Production mode.
+  - **Who can connect:** anyone who can work (not a viewer) connects their own Gmail. Workspace connections stay owner/admin only.
+  - **Plan limit:** personal mailboxes don't count toward the plan's connector limit (D-99).
+  - **Access:** `openConnection` opens a mailbox for its owner only. Everyone else gets "That mailbox belongs to someone else".
+  - **Settings → Connections:** a **Your Gmail** card shows the user's own address, with Connect again and Disconnect, or Connect your Gmail.
+    - Personal mailboxes are left out of the workspace's connection list.
+    - Owners and admins see teammates' mailboxes (name and address) and can disconnect one, e.g. when someone leaves. Disconnecting affects only that mailbox.
+  - **Check mail** reads the signed-in user's mailbox. The supplier threads shown are their own (mail is filtered by the mailbox it came from).
+    - Returned sheets a teammate's Check mail read in are already in the round's quotes.
+    - Drafts belong to the round, so the whole team sees them.
+  - **Approve and send** goes from the approver's Gmail:
+    - **In the supplier's thread** when that thread is in the approver's mailbox (seen there, or sent from it).
+    - **Otherwise as a new thread** whose In-Reply-To/References still answer the supplier's message, so the supplier's mail client keeps the conversation together.
+    - **Without Gmail:** the approver is told so. Approve is disabled, with "Connect your Gmail", Email N suppliers (Resend) and Sent it myself offered instead, and nothing is sent.
+    - **Records:** each sent draft records who approved it, the mailbox (`sent_connection_id`) and the address (`sent_from`). The panel shows "sent by you / <name> from <address>".
+  - **Existing workspace Gmail connections:** migration 18 gives each one to the user who connected it (`created_by`). Their tokens are that person's Google account, so nothing changes for them and nobody else can use it.
+    - A connection with no recorded creator stays unowned and unusable.
+    - It's listed on Connections with a note to connect your own Gmail and remove it.
+    - This was simpler and safer than asking everyone to reconnect.
+  - **Demo:** the demo's visitor (one user) keeps the mock mailbox.
+- **Rejected alternatives:**
+  - asking every user to reconnect, which drops the existing connection for no gain;
+  - letting admins send from a teammate's mailbox, which would be sending as someone else;
+  - a shared team mailbox, which could come later as a workspace connection alongside personal ones.
+- **Consequences:**
+  - `Connection.ownerUserId`; `store.personalConnection`; `reconnect` scoped to the owner.
+  - `openConnection(…, userId)`; `mailSource`, `syncMail` and `mailView` take the user.
+  - `ordering_drafts.sent_connection_id` and `sent_from`.
+  - The OAuth start and callback routes allow editors for a mailbox.
+  - The Your Gmail card on Connections; the mail panel without a mailbox.

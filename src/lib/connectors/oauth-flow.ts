@@ -19,11 +19,15 @@ export const redirectUriFor = (provider: string) => `${appUrl()}${OAUTH_COOKIE_P
 
 type Pending = { provider: string; orgKey: string; state: string };
 
-/** Who may start a connection, and where to send them. Throws ConnectorError with a message for them. */
+/**
+ * Who may start a connection, and where to send them. Throws ConnectorError with a message for them.
+ * `canManage`: an owner or admin for a workspace connection; anyone who can work (not a viewer) for
+ * their own mailbox (D-115).
+ */
 export function startOAuth(provider: string, orgKey: string, canManage: boolean): { url: string; cookie: string } {
   const connector = connectorById(provider);
   if (!connector?.oauth) throw new ConnectorError("Unknown source.");
-  if (!canManage) throw new ConnectorError("Only workspace owners and admins can add connections.");
+  if (!canManage) throw new ConnectorError(connector.mailbox ? "Viewers can't connect a mailbox." : "Only workspace owners and admins can add connections.");
   if (isDemoOrg(orgKey)) throw new ConnectorError("The live demo uses its built-in sources only.");
   if (!connectorsEnabled()) throw new ConnectorError("Connections aren't switched on for this server yet (SAWWI_CONNECTOR_KEYS).");
   const app = connector.oauth.app();

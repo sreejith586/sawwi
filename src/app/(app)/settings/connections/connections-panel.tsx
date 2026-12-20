@@ -308,3 +308,87 @@ export function SyncHistory({ rows }: { rows: SyncRow[] }) {
     />
   );
 }
+
+/**
+ * Your own mailbox (D-115): each user connects their own Gmail; supplier ordering reads their
+ * threads and sends what they approve from it. Disconnecting affects only them.
+ */
+export function PersonalMailbox(props: {
+  mailbox: { id: string; address: string; status: string; lastError: string | null; createdAt: string } | null;
+  ready: boolean;
+  envVars: string[];
+  /** For owners and admins: teammates' mailboxes, to disconnect one when someone leaves. */
+  teammates: { id: string; address: string; owner: string }[] | null;
+}) {
+  const [pending, start] = useTransition();
+  const m = props.mailbox;
+  return (
+    <div className="rounded-xl border border-border bg-surface px-4 py-3">
+      {m ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{m.address}</p>
+            <p className="text-xs text-muted">Your Gmail · connected {when(m.createdAt)} · only you read and send through it</p>
+            {m.lastError && <p className="mt-1 text-xs text-danger">{m.lastError}</p>}
+          </div>
+          <Pill tone={m.status === "connected" ? "ok" : "high"}>{m.status === "connected" ? "Connected" : "Needs attention"}</Pill>
+          {props.ready && (
+            <a href="/api/connections/oauth/gmail/start" className="text-sm text-muted hover:text-foreground">
+              Connect again
+            </a>
+          )}
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              if (confirm("Disconnect your Gmail? Sawwi deletes your stored sign-in. Drafts stay; you can send them another way or connect again.")) {
+                track("connector_disconnect", { provider: "gmail" });
+                start(() => removeConnectionAction(m.id));
+              }
+            }}
+            className="text-sm text-muted hover:text-danger disabled:opacity-40"
+          >
+            Disconnect
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="min-w-0 flex-1 text-sm text-muted">
+            Connect your own Gmail for supplier ordering: Sawwi shows your threads with suppliers, reads the price sheets they send back, and sends price requests and orders from your address, each only after you approve it.
+          </p>
+          {props.ready ? (
+            <a href="/api/connections/oauth/gmail/start" className={buttonClass("primary")}>
+              Connect your Gmail
+            </a>
+          ) : (
+            <p className="text-xs text-muted">
+              Gmail isn&rsquo;t set up on this server yet: it needs Sawwi&rsquo;s Google app keys ({props.envVars.map((v) => <code key={v} className="mx-0.5">{v}</code>)}).
+            </p>
+          )}
+        </div>
+      )}
+      {props.teammates && props.teammates.length > 0 && (
+        <div className="mt-3 border-t border-border pt-2 text-xs text-muted">
+          <p>Teammates&rsquo; Gmail (each private to its owner; you can disconnect one, e.g. when someone leaves):</p>
+          <ul className="mt-1 space-y-0.5">
+            {props.teammates.map((t) => (
+              <li key={t.id} className="flex items-center gap-2">
+                <span className="text-foreground">{t.owner}</span> · {t.address}
+                <button
+                  type="button"
+                  disabled={pending}
+                  className="ml-auto hover:text-danger disabled:opacity-40"
+                  onClick={() => {
+                    if (confirm(`Disconnect ${t.owner}'s Gmail? Their stored sign-in is deleted; they can connect again.`)) start(() => removeConnectionAction(t.id));
+                  }}
+                >
+                  Disconnect
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
