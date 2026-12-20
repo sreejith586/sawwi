@@ -1773,6 +1773,23 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - the cleanup job's result adds `agentFiles`;
   - an Arabic-capable PDF needs a shaping library later.
 
+### D-124: A transfer package for Golden Scent: history, source, schema and Claude context, with no data and no secrets
+- **Context:** the user is handing a copy of Sawwi to Golden Scent, to import into their own Claude and continue for their own requirements. They must be able to carry on without losing the context, decisions, architecture and roadmap that live in this repository and in the previous Claude Code setup, and the handover must not leak keys or customer data.
+- **Decision:**
+  - **One guide,** `docs/HANDOVER.md`, kept in the repository like the other living docs, so it is versioned and rebuilt into every package. It points at the existing docs instead of repeating them, and gives a pruned view of the roadmap and open items as of the handover date (PROGRESS's Next and Open questions accumulate).
+  - **A built package,** never hand-assembled: `scripts/handover/build-package.sh` writes `sawwi-handover-<date>/` and a zip from a clean checkout. It holds a Git bundle (`main` plus any branch with commits not on `main`, so history, authorship and dates survive), the source tree from `git archive`, a generated `db/schema.sql`, the Claude context (`CLAUDE.md`, `AGENTS.md`, `.claude/launch.json`, `.claude/settings.local.json`, the project's Claude Code memory notes), `.env.example`, and a manifest with SHA-256 sums.
+  - **The schema is generated,** not copied from `db.ts`: `scripts/handover/dump-schema.mts` runs every migration on an in-memory PGlite (as the tests do) and prints the tables, constraints, indexes and the applied-migrations list, so the file shows the schema as it really is.
+  - **No data.** Production data stays in the owner's Neon project. `scripts/handover/export-production-db.sh` wraps `pg_dump` for the owner to run and hand over separately, with notes on what a dump cannot carry (Blob files, connection secrets sealed under the old key ring). The local `.data/` folder is excluded: it is developer test data and one client invoice.
+  - **No secrets, enforced.** The build fails on any key-shaped string (Anthropic, Stripe, Resend, GitHub, AWS, private keys, connection strings with passwords) in the package or in the Git history.
+- **Rejected alternatives:**
+  - giving access to the GitHub repository: it ties Golden Scent to the owner's account and transfers nothing of the Claude context or the setup knowledge;
+  - including the production dump in the package: it is customer data and would be copied with every rebuild;
+  - a bundle of every local branch: 42 branches are merged and their commits are already on `main`; only unmerged ones add information;
+  - writing the handover guide as a separate document outside the repo: it would drift from the code at once.
+- **Consequences:**
+  - `docs/HANDOVER.md` is updated like the other docs when the state it describes changes (at least its date, commit and §2 table before a new package is built).
+  - Rebuilding is one command (`scripts/handover/build-package.sh ../sawwi-handover`) from `main`.
+  - `tsconfig.json` includes `**/*.mts`, so `dump-schema.mts` is typechecked with the app.
 
 ### D-125: A Dashboard and a Reports section
 - **Context:** the user asked for a dashboard with every important metric as cards with charts that drill down visually, using simple, varied visuals, and a Reports section with the standard reports downloadable in shareable formats. (D-124 is the Golden Scent handover package, in its own PR.)
