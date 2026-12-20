@@ -567,6 +567,8 @@ Each user's own mailbox (D-115), with only the email about the workspace's work.
 - **Limits:** `SAWWI_AGENT_CALLS_PER_DAY` per workspace (default 400, counted from `llm_usage` purpose `agent_chat`); conversations over 600,000 characters end.
 
 
+- **Files on request (D-123):** the `make_file` tool calls `agent/reports.ts`, which checks the spec and lays out xlsx (exceljs), csv (papaparse) or pdf (pdf-lib). It stores the file at `agent-reports/<org>/<user>/<id>.<ext>`, and `/api/agent/files/[file]` serves it to that user only. The cleanup job deletes these files after 7 days.
+
 ## 12. Analytics (D-97)
 
 Google Analytics 4 and Microsoft Clarity, each switched on by its env var (`NEXT_PUBLIC_GA_MEASUREMENT_ID`, `NEXT_PUBLIC_CLARITY_PROJECT_ID`). With neither, nothing loads: no script, cookie, banner or flash cookie.
