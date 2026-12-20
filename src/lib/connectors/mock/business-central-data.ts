@@ -179,4 +179,6 @@ const MASTER: Record<string, Doc[]> = {
     ["8110", "Bank charges"],
   ].map(([number, displayName]) => ({ id: guid("9992"), number, displayName, category: "Expense", accountType: "Posting", directPosting: true, blocked: false })),
 };
-Object.assign(DEMO_DATA, MASTER, { locations: LOCATIONS });
+// Currencies the company has besides its own (AED), for supplier ordering's purchase orders (D-116).
+const CURRENCIES = ["SAR", "USD", "EUR"].map((code) => ({ id: guid("9993"), code, displayName: code }));
+Object.assign(DEMO_DATA, MASTER, { locations: LOCATIONS, currencies: CURRENCIES });

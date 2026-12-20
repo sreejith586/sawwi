@@ -658,6 +658,20 @@ UPDATE connections SET owner_user_id = created_by WHERE provider = 'gmail' AND o
 ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS sent_connection_id TEXT;
 ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS sent_from TEXT;`,
   },
+  {
+    id: 19,
+    name: "supplier ordering: purchase orders created in Business Central (D-116)",
+    sql: `
+ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_status TEXT;
+ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_connection_id TEXT;
+ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_po_id TEXT;
+ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_po_number TEXT;
+ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_company TEXT;
+ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_link TEXT;
+ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_error TEXT;
+ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_pushed_at TEXT;
+ALTER TABLE ordering_confirmations ADD COLUMN IF NOT EXISTS erp_pushed_by TEXT;`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];
