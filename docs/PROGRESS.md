@@ -26,11 +26,9 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| Supplier ordering: AI-drafted supplier emails (D-120) | `feature/supplier-ordering-ai-drafts` | #77 (merged) | Supplier ordering session |
-| Inbox: work email by rule, routed to the automations, Didn't come in, Find an email (D-121) | `feature/inbox` (stacked on #77) | #78 (merged) | Supplier ordering session |
-| Modern UI across the signed-in app (D-122) | `feature/modern-ui` | this PR | Modern UI session |
+| The Inbox across the app (D-121) and agent files (D-123) | `feature/inbox-journey-agent-files` | this PR | Supplier ordering session |
 
-Merged on 20 Dec 2026: each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
+Merged on 20 Dec 2026: modern UI (D-122, #79); AI-drafted supplier emails (D-120, #77); the Inbox (D-121, #78); each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
 
 Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67); demand from BC sales orders and the Aramex correction (D-111, #68); price requests and returned sheets (D-112, #69); pick suppliers, confirm, order sheets and BC PO workbook (D-113, #70); supplier mail through Gmail (D-114, #71); each user's own Gmail (D-115, #72).
 
@@ -48,6 +46,11 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 
 ## Recent changes
 
+- **The chat agent makes files** (D-123).
+  - `make_file` turns a report or answer into a downloadable Excel workbook, CSV or PDF, from figures its read tools returned. The agent links the download in its answer.
+  - Files are kept 7 days and only the person who asked can download them. PDFs show Latin text only; Excel and CSV handle Arabic.
+  - Tests: 3 new (`src/lib/agent/reports.test.ts`).
+  - **Not tested:** a live chat turn with a real key (the demo has the assistant off).
 - **Modern UI across the signed-in app** (D-122, `feature/modern-ui`). Look and navigation only: no behaviour, route or copy-meaning changes.
   - **Shared pieces** (`components/ui.tsx`, `components/link-tabs.tsx`): one page header, card, section header, stat tile, empty state, skeleton loading state, segmented filter tabs, drop zone and button set, used on every page instead of one-off markup.
   - **Navigation:** the sidebar lists each live automation under Automate (Overview, Purchase invoices, Three-way match, Supplier ordering, Settlements, COD remittances); the top bar shows breadcrumbs; the back link above a title is phone-only. One map for both in `components/shell/nav.ts`.
@@ -79,7 +82,12 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
     - **Pull log;**
     - **Didn't come in,** with Try again and Try all again;
     - **Find an email** and **Pull this in,** with an offer to add the sender to the supplier or the rules.
-  - **Agent:** `inbox_threads`, `inbox_thread`, `inbox_send_to`, `inbox_pull` and `inbox_draft_reply`.
+  - **Agent:** `inbox_threads`, `inbox_thread`, `inbox_send_to`, `inbox_pull`, `inbox_draft_reply`, and `inbox_propose_send` (a card to send Inbox drafts on your Confirm).
+  - **Across the app:**
+    - records made from an email show "Came in by email" (thread link for its owner);
+    - Home has an Inbox card;
+    - the sidebar shows unread;
+    - capture pages and Connections point to the Inbox.
   - **Defaults to confirm:** listed in D-121.
   - **Code:**
     - migration 21;

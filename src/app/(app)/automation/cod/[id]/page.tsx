@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getView } from "@/lib/automation/cod/service";
+import { EmailSource } from "@/components/email-source";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { RemittanceReviewPage } from "./review";
 import { BackLink, LoadingState } from "@/components/ui";
@@ -18,12 +19,15 @@ async function Workspace({ params }: { params: Promise<{ id: string }> }) {
   if (!found) notFound();
   const { view, target } = found;
   return (
-    <RemittanceReviewPage
-      key={view.updatedAt}
-      view={{ id: view.id, courier: view.courier, batchId: view.batchId, fileName: view.fileName, status: view.status, draft: view.draft, review: view.review, hash: view.hash, erp: view.erp, approvedAt: view.approvedAt }}
-      target={target ?? null}
-      canEdit={canRun(session.access)}
-    />
+    <>
+      <EmailSource orgKey={session.org.key} userId={session.user.id} destination="cod" recordId={view.id} />
+      <RemittanceReviewPage
+        key={view.updatedAt}
+        view={{ id: view.id, courier: view.courier, batchId: view.batchId, fileName: view.fileName, status: view.status, draft: view.draft, review: view.review, hash: view.hash, erp: view.erp, approvedAt: view.approvedAt }}
+        target={target ?? null}
+        canEdit={canRun(session.access)}
+      />
+    </>
   );
 }
 

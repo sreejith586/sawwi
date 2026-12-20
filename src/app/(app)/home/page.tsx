@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { LocalTime } from "@/components/local-time";
+import { inboxSummary } from "@/lib/inbox/inbox";
 import { Pill } from "@/components/data-table";
 import { PlusIcon, RunsIcon } from "@/components/icons";
 import { DueList } from "@/components/schedules/due-list";
@@ -48,9 +50,53 @@ async function Home() {
         }
       />
 
+      <InboxGlance />
       <DueNow />
       {runs.length === 0 ? <FirstRun profile={profile} /> : <Overview runs={runs} profile={profile} />}
     </div>
+  );
+}
+
+/** The user's own Inbox at a glance (D-121): unread, what Sawwi sent on, what didn't come in. A nudge to connect when there's no mailbox. */
+async function InboxGlance() {
+  const session = await getCurrentSession();
+  if (!session) return null;
+  const g = await inboxSummary(session.org.key, session.user.id);
+  if (!g)
+    return (
+      <p className="mt-6 rounded-xl border border-dashed border-border px-4 py-3 text-sm text-muted">
+        <Link href="/settings/connections" className="text-brand underline underline-offset-2">
+          Connect your Gmail
+        </Link>{" "}
+        and suppliers&apos; invoices, couriers&apos; remittances and marketplaces&apos; settlements come into your Inbox and on to their automations on their own.
+      </p>
+    );
+  const parts = [`${g.unread} unread`, g.sentOn ? `${g.sentOn} sent on to an automation this week` : "", g.missed ? `${g.missed} didn't come in` : ""].filter(Boolean);
+  return (
+    <section className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-sm">
+      <div className="min-w-0 text-sm">
+        <p className="font-medium">Inbox</p>
+        <p className="text-xs text-muted">
+          {parts.join(" · ")}
+          {g.lastPull && (
+            <>
+              {" · last pulled "}
+              <LocalTime iso={g.lastPull.finishedAt ?? g.lastPull.startedAt} />
+            </>
+          )}
+        </p>
+      </div>
+      <span className="flex gap-2">
+        {g.missed > 0 && (
+          <Link href="/inbox?tab=missed" className={buttonClass("secondary")}>
+            See what didn&apos;t come in
+          </Link>
+        )}
+        <Link href="/inbox" className={buttonClass(g.unread ? "primary" : "secondary")}>
+          Open Inbox
+        </Link>
+      </span>
+    </section>
   );
 }
 

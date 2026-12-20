@@ -1694,6 +1694,13 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
     - a thread that fails its first read;
     - a new supplier for Find an email;
     - a personal email that's never fetched.
+  - **One journey across the app:**
+    - **Record pages:** a purchase invoice, COD remittance or settlement made from an email says so ("Came in by email", with sender, subject and date). Only the mailbox's owner gets the link to the thread in their Inbox.
+    - **Home:** an Inbox card (unread, sent on this week, didn't come in, last pulled), or a nudge to connect Gmail.
+    - **Sidebar:** the Inbox entry shows the unread count.
+    - **Capture pages:** Purchase invoices, COD and Settlements say files emailed to you arrive through the Inbox.
+    - **Connections:** describes what Gmail feeds.
+    - **Agent:** can propose a card to send Inbox drafts (`inbox_propose_send`, action kind `inbox_send`): only your own drafts, sent on your Confirm, then the Inbox is pulled for replies.
 - **Defaults, to confirm:**
   - every 15 minutes;
   - a 30-day first window, a 2-day overlap, refs of the last 60 days, up to 100 threads per search;
@@ -1741,3 +1748,28 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - New pages use `PageHeader`, `SectionHeader`, `EmptyState` and `LoadingState` rather than their own markup.
   - New sidebar entries go in `NAV_GROUPS` in `nav.ts` (with a `SEGMENT_LABELS` entry for the breadcrumb), not in `sidebar.tsx`.
   - The Inbox (D-121, #78) is in `nav.ts`'s Workspace group, below Home.
+
+
+### D-123: The chat agent makes reports as downloadable Excel, CSV or PDF files
+- **Context:** the user asked to equip the agent so it can return reports, or any answer, as a downloadable Excel, CSV or PDF file.
+- **Decision:**
+  - **The tool:** `make_file`. The agent gathers figures with its read tools, then gives a format (`xlsx`, `csv`, `pdf`), a title, an optional summary and up to 10 tables (name, columns, rows of cells). The prompt and the tool forbid figures the tools didn't return.
+  - **Layout** (`src/lib/agent/reports.ts`):
+    - **Excel:** a Summary sheet, then one sheet per table, with a bold frozen header, filters, sized columns and numbers as numbers.
+    - **CSV:** with a byte-order mark, so Excel shows Arabic; several tables are stacked under their names.
+    - **PDF:** A4 landscape, with pagination that repeats the header.
+  - **Limits:**
+    - at most 100,000 cells and 40 columns;
+    - PDFs use pdf-lib's standard fonts, so they show Latin text only (anything else becomes "?"), and the agent is told to use Excel or CSV for Arabic.
+  - **Storage:**
+    - files go under `agent-reports/<workspace>/<user>/` and are served only to the person who asked (`/api/agent/files/<id>.<ext>`);
+    - they're deleted after 7 days by the hourly cleanup job;
+    - viewers can use the tool too, since it changes nothing.
+- **Rejected alternatives:**
+  - an Arabic PDF font: pdf-lib doesn't shape right-to-left text, so it would print garbled Arabic;
+  - letting the model write the file's bytes (e.g. code execution): the layout belongs in Sawwi, so the files look the same every time.
+- **Consequences:**
+  - new: `reports.ts`, its tests and the download route;
+  - the cleanup job's result adds `agentFiles`;
+  - an Arabic-capable PDF needs a shaping library later.
+

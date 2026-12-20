@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { currentTarget, matchDataFor, getView, masterData } from "@/lib/automation/purchase-invoices/service";
 import { getMasterData } from "@/lib/automation/purchase-invoices/store";
 import { llmAvailable } from "@/lib/mapping/llm";
+import { EmailSource } from "@/components/email-source";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { Review } from "./review";
 import { BackLink, LoadingState } from "@/components/ui";
@@ -28,29 +29,32 @@ async function Workspace({ params }: { params: Promise<{ id: string }> }) {
   // Open purchase order lines for the side-by-side PO match (D-88). Null: the target can't read orders.
   const match = target && view.status !== "failed" ? await matchDataFor(orgKey, view.draft).catch(() => ({ lines: [], receipts: [] })) : null;
   return (
-    <Review
-      orderLines={match?.lines ?? null}
-      receipts={match?.receipts ?? []}
-      key={view.updatedAt}
-      view={{
-        id: view.id,
-        fileName: view.fileName,
-        status: view.status,
-        draft: view.draft,
-        hash: view.hash,
-        duplicates: view.duplicates,
-        source: view.source,
-        erp: view.erp,
-        failure: view.failure,
-        approvedAt: view.approvedAt,
-        serverBlockers: view.review.blockers.filter((b) => b.includes("already pushed")),
-        serverWarnings: view.review.warnings.filter((w) => /duplicate|same supplier and invoice/i.test(w)),
-      }}
-      target={target ?? null}
-      master={md ? { company: md.company, vendors: md.vendors, items: md.items, accounts: md.accounts } : null}
-      canEdit={canRun(session.access)}
-      aiAvailable={llmAvailable(orgKey)}
-    />
+    <>
+      <EmailSource orgKey={orgKey} userId={session.user.id} destination="purchase_invoices" recordId={view.id} />
+      <Review
+        orderLines={match?.lines ?? null}
+        receipts={match?.receipts ?? []}
+        key={view.updatedAt}
+        view={{
+          id: view.id,
+          fileName: view.fileName,
+          status: view.status,
+          draft: view.draft,
+          hash: view.hash,
+          duplicates: view.duplicates,
+          source: view.source,
+          erp: view.erp,
+          failure: view.failure,
+          approvedAt: view.approvedAt,
+          serverBlockers: view.review.blockers.filter((b) => b.includes("already pushed")),
+          serverWarnings: view.review.warnings.filter((w) => /duplicate|same supplier and invoice/i.test(w)),
+        }}
+        target={target ?? null}
+        master={md ? { company: md.company, vendors: md.vendors, items: md.items, accounts: md.accounts } : null}
+        canEdit={canRun(session.access)}
+        aiAvailable={llmAvailable(orgKey)}
+      />
+    </>
   );
 }
 

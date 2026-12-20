@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BUCKETS } from "@/lib/automation/settlements/buckets";
 import { getView } from "@/lib/automation/settlements/service";
+import { EmailSource } from "@/components/email-source";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { SettlementReview } from "./review";
 import { BackLink, LoadingState } from "@/components/ui";
@@ -19,24 +20,27 @@ async function Workspace({ params }: { params: Promise<{ id: string }> }) {
   if (!found) notFound();
   const { view, target } = found;
   return (
-    <SettlementReview
-      key={view.updatedAt}
-      view={{
-        id: view.id,
-        marketplace: view.marketplace,
-        settlementId: view.settlementId,
-        fileName: view.fileName,
-        status: view.status,
-        draft: view.draft,
-        journal: view.journal,
-        hash: view.hash,
-        erp: view.erp,
-        approvedAt: view.approvedAt,
-      }}
-      buckets={BUCKETS.map(({ id, label, hint }) => ({ id, label, hint }))}
-      target={target ?? null}
-      canEdit={canRun(session.access)}
-    />
+    <>
+      <EmailSource orgKey={session.org.key} userId={session.user.id} destination="settlements" recordId={view.id} />
+      <SettlementReview
+        key={view.updatedAt}
+        view={{
+          id: view.id,
+          marketplace: view.marketplace,
+          settlementId: view.settlementId,
+          fileName: view.fileName,
+          status: view.status,
+          draft: view.draft,
+          journal: view.journal,
+          hash: view.hash,
+          erp: view.erp,
+          approvedAt: view.approvedAt,
+        }}
+        buckets={BUCKETS.map(({ id, label, hint }) => ({ id, label, hint }))}
+        target={target ?? null}
+        canEdit={canRun(session.access)}
+      />
+    </>
   );
 }
 
