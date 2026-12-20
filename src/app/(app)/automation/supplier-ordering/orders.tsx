@@ -11,6 +11,7 @@ import {
   emailOrdersAction,
   markOrderSentAction,
   moveSupplierLinesAction,
+  undoOrderSentAction,
   updateFxRatesAction,
   withdrawOrderAction,
 } from "@/app/actions/supplier-ordering";
@@ -449,7 +450,7 @@ export function OrdersStep(props: { round: Round; view: AllocationView; canEdit:
 
       <div className="grid gap-3 lg:grid-cols-2">
         {view.groups.map((g) => (
-          <OrderCard key={g.key} g={g} currency={view.currency} canEdit={props.canEdit} demo={props.demo} busy={busy} onEmail={() => email([g.confirmation!.id])} onSent={() => act(() => markOrderSentAction(g.confirmation!.id))} onWithdraw={() => act(() => withdrawOrderAction(g.confirmation!.id))} onConfirm={() => act(() => confirmOrdersAction(round.id, [g.key]))} />
+          <OrderCard key={g.key} g={g} currency={view.currency} canEdit={props.canEdit} demo={props.demo} busy={busy} onEmail={() => email([g.confirmation!.id])} onSent={() => act(() => markOrderSentAction(g.confirmation!.id))} onWithdraw={() => act(() => withdrawOrderAction(g.confirmation!.id))} onConfirm={() => act(() => confirmOrdersAction(round.id, [g.key]))} onUndoSent={() => act(() => undoOrderSentAction(g.confirmation!.id), `${g.poRef}: back to not sent.`)} />
         ))}
       </div>
 
@@ -525,7 +526,7 @@ export function OrdersStep(props: { round: Round; view: AllocationView; canEdit:
   );
 }
 
-function OrderCard(props: { g: GroupView; currency: string; canEdit: boolean; demo: boolean; busy: boolean; onEmail: () => void; onSent: () => void; onWithdraw: () => void; onConfirm: () => void }) {
+function OrderCard(props: { g: GroupView; currency: string; canEdit: boolean; demo: boolean; busy: boolean; onEmail: () => void; onSent: () => void; onWithdraw: () => void; onConfirm: () => void; onUndoSent: () => void }) {
   const { g } = props;
   const c = g.confirmation;
   const state = !c ? { label: "Not confirmed", className: "bg-surface-muted text-muted" } : !c.current ? { label: "Changed: confirm again", className: "bg-warn-soft text-warn" } : c.sentAt ? { label: c.sentVia === "email" ? "Emailed" : "Sent", className: "bg-success-soft text-success" } : { label: "Confirmed", className: "bg-info-soft text-info" };
@@ -581,6 +582,11 @@ function OrderCard(props: { g: GroupView; currency: string; canEdit: boolean; de
                 {!c.sentAt && (
                   <button type="button" className="text-brand underline underline-offset-2" disabled={props.busy} onClick={props.onSent}>
                     Sent it myself
+                  </button>
+                )}
+                {c.sentAt && c.undoable && (
+                  <button type="button" className="text-brand underline underline-offset-2" disabled={props.busy} title="Marked by mistake? Put it back to not sent." onClick={props.onUndoSent}>
+                    Undo sent
                   </button>
                 )}
                 <button type="button" className="text-muted underline underline-offset-2 hover:text-danger" disabled={props.busy} onClick={props.onWithdraw}>

@@ -259,3 +259,13 @@ export async function applyEmailPricesAction(messageId: string): Promise<Partial
   const session = await editor();
   return run((orgKey) => mail.useEmailPrices(orgKey, messageId, session?.user.id ?? null));
 }
+
+// ─── Undo "Sent it myself" (D-117): only a hand-made mark, before anything has come back ─
+
+export async function undoRfqSentAction(rfqId: string): Promise<Partial<Fail>> {
+  return run((orgKey) => pricing.undoSent(orgKey, rfqId));
+}
+
+export async function undoOrderSentAction(confirmationId: string): Promise<Partial<Fail>> {
+  return run((orgKey) => orders.undoOrderSent(orgKey, confirmationId));
+}
