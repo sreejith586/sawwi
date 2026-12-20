@@ -5,6 +5,7 @@ import { useState } from "react";
 import { QueryTable, type QueryColumn } from "@/components/query-table";
 import { niceTicks, RANGES, type RangeId, type RunStats, type UsageRow, type UsageTotals, type UsageView } from "@/lib/usage/aggregate";
 import { USAGE_SEARCH } from "@/lib/usage/columns";
+import { segmentClass, segmentGroupClass } from "@/components/ui";
 
 // The usage/cost dashboard, shared by Settings → Usage (one workspace) and the admin
 // console (every workspace). All numbers are computed on the server; this only shows them.
@@ -41,13 +42,13 @@ export function UsageDashboard(props: UsageDashboardProps) {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Period" className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-sm">
+        <nav aria-label="Period" className={segmentGroupClass}>
           {RANGES.map((r) => (
             <Link
               key={r.id}
               href={`${basePath}?range=${r.id}`}
               aria-current={r.id === range ? "page" : undefined}
-              className={`rounded-md px-2.5 py-1 ${r.id === range ? "bg-surface-muted font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+              className={segmentClass(r.id === range)}
             >
               {r.label}
             </Link>
@@ -69,16 +70,16 @@ export function UsageDashboard(props: UsageDashboardProps) {
       </div>
 
       <section>
-        <h2 className="text-sm font-semibold">Estimated cost per day</h2>
-        <div className="mt-3 rounded-xl border border-border bg-surface p-4">
+        <h2 className="text-[15px] font-semibold tracking-tight">Estimated cost per day</h2>
+        <div className="mt-3 rounded-xl border border-border bg-surface shadow-xs p-4">
           <CostChart daily={props.daily} />
         </div>
       </section>
 
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold">Breakdown</h2>
-          <div role="tablist" aria-label="Breakdown" className="inline-flex rounded-lg border border-border bg-surface p-0.5 text-sm">
+          <h2 className="text-[15px] font-semibold tracking-tight">Breakdown</h2>
+          <div role="tablist" aria-label="Breakdown" className={segmentGroupClass}>
             {views.map((v) => (
               <button
                 key={v}
@@ -86,7 +87,7 @@ export function UsageDashboard(props: UsageDashboardProps) {
                 role="tab"
                 aria-selected={v === view}
                 onClick={() => setView(v)}
-                className={`rounded-md px-2.5 py-1 ${v === view ? "bg-surface-muted font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+                className={segmentClass(v === view)}
               >
                 {VIEW_LABELS[v]}
               </button>
@@ -99,11 +100,11 @@ export function UsageDashboard(props: UsageDashboardProps) {
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold">Prices used</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Prices used</h2>
         <p className="mt-0.5 text-sm text-muted">
           US dollars per million tokens. {props.prices.source}. Updated {dayLabel(props.prices.asOf)}.
         </p>
-        <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface">
+        <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface shadow-xs">
           <table data-clarity-mask="True" className="w-full text-sm">
             <thead className="border-b border-border bg-surface-muted/50 text-xs text-muted">
               <tr>
@@ -137,7 +138,7 @@ export function UsageDashboard(props: UsageDashboardProps) {
 
 function Stat({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="rounded-xl border border-border bg-surface shadow-xs p-4">
       <p className="text-xs text-muted">{label}</p>
       <p className={`tabular mt-1.5 text-xl font-semibold tracking-tight ${tone ?? ""}`}>{value}</p>
       {note && <p className="mt-1 text-xs text-muted">{note}</p>}

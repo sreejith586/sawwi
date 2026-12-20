@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ConfirmPushDialog, money, ResultList, StatusPill, type Status } from "@/components/automation/shared";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, PageHeader } from "@/components/ui";
 import { approveSettlementsAction, discardSettlementAction, pushSettlementsAction, saveSettlementAction, unapproveSettlementAction } from "@/app/actions/settlements";
 import type { JournalReview, SettlementDraft } from "@/lib/automation/settlements/journal";
 
@@ -82,18 +82,26 @@ export function SettlementReview({ view, buckets, target, canEdit }: { view: Vie
     });
 
   return (
-    <div className="mt-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {view.marketplace} · {view.settlementId}
-        </h1>
-        <StatusPill status={view.status} />
-        {dirty && <span className="text-xs text-warn">Unsaved changes</span>}
-      </div>
-      <p className="mt-1 text-sm text-muted">
+    <div>
+      <PageHeader
+        title={
+          <>
+            {view.marketplace} · {view.settlementId}
+          </>
+        }
+        badge={
+          <>
+            <StatusPill status={view.status} />
+            {dirty && <span className="text-xs font-medium text-warn">Unsaved changes</span>}
+          </>
+        }
+        description={
+          <>
         {view.draft.periodStart && view.draft.periodEnd ? `${view.draft.periodStart} to ${view.draft.periodEnd}` : ""} · {view.draft.rows} rows
         {view.draft.orders ? `, ${view.draft.orders} orders` : ""} · from {view.fileName}
-      </p>
+          </>
+        }
+      />
 
       {view.erp && (
         <p className="mt-4 rounded-lg bg-brand-soft px-4 py-3 text-sm">
@@ -140,7 +148,7 @@ export function SettlementReview({ view, buckets, target, canEdit }: { view: Vie
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="min-w-0">
-          <h2 className="text-sm font-semibold">Amount types in the report</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">Amount types in the report</h2>
           <div className="mt-2 overflow-x-auto rounded-xl border border-border">
             <table data-clarity-mask="True" className="w-full min-w-[28rem] text-sm">
               <thead className="bg-surface-muted text-left text-xs text-muted">
@@ -194,7 +202,7 @@ export function SettlementReview({ view, buckets, target, canEdit }: { view: Vie
 
         <section className="min-w-0">
           <div className="flex items-end justify-between gap-3">
-            <h2 className="text-sm font-semibold">Journal entry</h2>
+            <h2 className="text-[15px] font-semibold tracking-tight">Journal entry</h2>
             <label className="text-xs text-muted">
               Posting date{" "}
               <input type="date" className="ml-1 h-8 rounded-md border border-border bg-surface px-2 text-sm" value={postingDate} disabled={locked} onChange={(e) => setPostingDate(e.target.value)} />

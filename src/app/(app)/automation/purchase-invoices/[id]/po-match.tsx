@@ -104,7 +104,7 @@ export function PoMatch(props: {
   return (
     <section className="min-w-0 rounded-xl border border-border p-3 text-sm" aria-label="Purchase order and GRN match">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-sm font-semibold">GRN and purchase order</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">GRN and purchase order</h2>
         {status === "confirmed" && <span className="rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">Match confirmed</span>}
         {status === "suggested" && <span className="rounded-full bg-warn-soft px-2 py-0.5 text-xs font-medium text-warn">Suggested: check and confirm</span>}
         {!linked && !withGrn && <span className="text-xs text-muted">No GRN or open purchase order line matches these lines.</span>}

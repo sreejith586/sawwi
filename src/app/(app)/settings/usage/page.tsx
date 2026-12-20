@@ -4,6 +4,7 @@ import { UsageDashboard } from "@/components/usage/usage-dashboard";
 import { getCurrentSession } from "@/lib/saas/session";
 import { parseRange } from "@/lib/usage/aggregate";
 import { dashboardData } from "@/lib/usage/report";
+import { LoadingState } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Usage & cost" };
 
@@ -26,7 +27,7 @@ async function Usage({ searchParams }: { searchParams: Promise<{ range?: string 
 
 export default function UsagePage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   return (
-    <Suspense fallback={<p className="text-muted">Loading usage…</p>}>
+    <Suspense fallback={<LoadingState label="Loading usage…" />}>
       <Usage searchParams={searchParams} />
     </Suspense>
   );

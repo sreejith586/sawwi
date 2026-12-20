@@ -214,7 +214,7 @@ export function ChatPanel() {
         <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
           <ChatIcon className="size-4 shrink-0 text-muted" />
           <div className="min-w-0 flex-1 leading-tight">
-            <h2 className="text-sm font-semibold">Ask Sawwi</h2>
+            <h2 className="text-[15px] font-semibold tracking-tight">Ask Sawwi</h2>
             {/* A page's chat puts its status here ("Ask about this result", "AI off"…), so there's one header. */}
             <div ref={registerHeader} className="empty:hidden" />
           </div>

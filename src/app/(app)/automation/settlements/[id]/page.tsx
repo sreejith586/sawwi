@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -7,6 +6,7 @@ import { BUCKETS } from "@/lib/automation/settlements/buckets";
 import { getView } from "@/lib/automation/settlements/service";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { SettlementReview } from "./review";
+import { BackLink, LoadingState } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Review settlement" };
 
@@ -43,10 +43,8 @@ async function Workspace({ params }: { params: Promise<{ id: string }> }) {
 export default function SettlementPage(props: PageProps<"/automation/settlements/[id]">) {
   return (
     <div>
-      <Link href="/automation/settlements" className="text-sm text-muted hover:text-foreground">
-        ← Marketplace settlements
-      </Link>
-      <Suspense fallback={<p className="mt-6 text-muted">Loading the settlement…</p>}>
+      <BackLink href="/automation/settlements" label="Marketplace settlements" className="mb-4 md:hidden" />
+      <Suspense fallback={<LoadingState label="Loading the settlement…" />}>
         <Workspace params={props.params} />
       </Suspense>
     </div>

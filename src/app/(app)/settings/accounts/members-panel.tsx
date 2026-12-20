@@ -103,10 +103,10 @@ export function MembersPanel({ rows, teams, canManage }: { rows: MemberRow[]; te
       {canManage ? (
         <InviteForm teams={teams} />
       ) : (
-        <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">Only workspace owners and admins can invite or change teammates.</p>
+        <p className="rounded-xl border border-border bg-surface shadow-xs p-4 text-sm text-muted">Only workspace owners and admins can invite or change teammates.</p>
       )}
       <section>
-        <h2 className="text-sm font-semibold">Team · {rows.length}</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Team · {rows.length}</h2>
         <div className="mt-3">
           <QueryTable
             rows={rows}
@@ -123,7 +123,7 @@ export function MembersPanel({ rows, teams, canManage }: { rows: MemberRow[]; te
       </section>
       <section className="grid gap-3 sm:grid-cols-3">
         {ACCESS.map((a) => (
-          <div key={a.value} className="rounded-xl border border-border bg-surface p-4">
+          <div key={a.value} className="rounded-xl border border-border bg-surface shadow-xs p-4">
             <p className="text-sm font-medium">{a.label}</p>
             <p className="mt-1 text-sm text-muted">{a.hint}</p>
           </div>
@@ -146,8 +146,8 @@ function InviteForm({ teams }: { teams: { value: string; label: string }[] }) {
       // Remount with the returned values: React's post-submit reset doesn't restore <select> defaults.
       key={v ? JSON.stringify(v) : "blank"}
       id="invite-form"
-      action={action} className="rounded-xl border border-border bg-surface p-5">
-      <h2 className="text-sm font-semibold">Invite a teammate</h2>
+      action={action} className="rounded-xl border border-border bg-surface shadow-xs p-5">
+      <h2 className="text-[15px] font-semibold tracking-tight">Invite a teammate</h2>
       <p className="mt-0.5 text-sm text-muted">They sign up with this email and land straight in this workspace.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.3fr_0.9fr_1fr_auto] lg:items-start">
         <label className="block">

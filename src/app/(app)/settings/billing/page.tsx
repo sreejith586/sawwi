@@ -5,7 +5,7 @@ import { LimitText } from "@/components/billing/limit-text";
 import { canManageTeam, getCurrentSession } from "@/lib/saas/session";
 import { billingState, getSettings, openRequestForOrg } from "@/lib/saas/store";
 import { openBillingPortal } from "@/app/actions/checkout";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, LoadingState } from "@/components/ui";
 import { PAID_PLANS, SUBSCRIPTION_LABELS } from "@/lib/stripe/plans";
 import { checkoutReady, getStripe } from "@/lib/stripe/server";
 import { PlanPicker } from "./plan-picker";
@@ -58,7 +58,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ blocked?: str
         </p>
       )}
 
-      <section className="rounded-xl border border-border bg-surface p-5">
+      <section className="rounded-xl border border-border bg-surface shadow-xs p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs text-muted">Current plan</p>
@@ -105,7 +105,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ blocked?: str
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold">Plans</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Plans</h2>
         <p className="mt-0.5 text-sm text-muted">
           {!settings.paywallEnabled
             ? "Paid plans aren't live yet. You can tell us which one you'd want."
@@ -147,7 +147,7 @@ function Usage({ label, used, limit }: { label: string; used: number; limit: num
 
 export default function BillingPage(props: PageProps<"/settings/billing">) {
   return (
-    <Suspense fallback={<p className="text-muted">Loading plan…</p>}>
+    <Suspense fallback={<LoadingState label="Loading plan…" />}>
       <Billing searchParams={props.searchParams as Promise<{ blocked?: string }>} />
     </Suspense>
   );
