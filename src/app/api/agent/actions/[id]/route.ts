@@ -19,7 +19,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agent/actio
     if (blocked) return Response.json({ error: blocked.message }, { status: 403 });
   }
   try {
-    const action = await decide(session.org.key, session.user.id, id, decision, { countries: (await getProfile())?.countries });
+    const action = await decide(session.org.key, session.user.id, id, decision, { countries: (await getProfile())?.countries, sender: { name: session.user.name, email: session.user.email, workspace: session.org.name } });
     return Response.json({ action });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "That didn't work." }, { status: 400 });

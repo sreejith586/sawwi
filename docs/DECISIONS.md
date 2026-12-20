@@ -1565,3 +1565,22 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - `pricing.undoSent` / `undoSentBlock` and `orders.undoOrderSent` / `undoOrderSentBlock`;
   - `undoable` on the step 2 and step 4 views.
   - The supplier-ordering tests now pin the clock to 17 Dec 2026 (Date only). Rounds take the user's date only within a day of now, so the tests had started failing once that day passed.
+
+### D-118: The chat agent covers every automation: supplier ordering, COD remittances and settlements, beside purchase invoices
+- **Context:** "Ask Sawwi" (D-96) only had purchase-invoice tools. Asked in production to undo a supplier ordering "Sent it myself", it had no tool for that, so it undid the approval on a purchase invoice instead. The user asked to "equip the sawwi agent to handle everything built so far".
+- **Decision:**
+  - **Supplier ordering tools** (`lib/agent/ordering-tools.ts`), over the existing services, with nothing new in them:
+    - **Read:** `ordering_overview` (a round's step, each supplier's price request: sent and how, replied, lines priced; drafts waiting; confirmed orders), `ordering_needs`, `ordering_prices`, `ordering_allocation`, `ordering_mail` (the user's own mailbox, drafts, threads, AI-read prices waiting) and `ordering_download_link`.
+    - **Edit, run at once because nothing leaves Sawwi:** ask for prices; choose a supplier for a line; move one supplier's lines to another; set an exchange rate; record prices the user gives; check mail; use prices AI read from an email; write, edit or discard drafts; mark "Sent it myself" when the user says they sent it; withdraw an order's confirmation.
+    - **Suppliers and rounds by name:** a supplier is found by name, short name or vendor no. An unclear or unknown one is answered with the choices, never guessed. A round is found by id or date; the latest is the default.
+  - **COD remittances and settlements** (`lib/agent/posting-tools.ts`): list, open, CSV link, and approve or push as a card.
+  - **Cards for anything that reaches a supplier or signs off:** `ordering_propose` covers send_drafts (from the user's own Gmail), email_price_requests and email_orders (Resend), and confirm_orders. `postings_propose` covers cod/settlement approve and push. All are stored in `agent_actions` like invoice actions (proposer only, once, 30 minutes, `runBlocker`).
+    - Each item keeps what it was shown with: a draft's or price request's `updatedAt`, or an order's line hash. Anything changed before the click is refused, not run as it now stands.
+    - Items carry an `href`, so the card links to the right page.
+  - **Instructions:** they now describe every automation and connection, including each person's own Gmail. A new rule: do exactly what was asked, on the thing named. With no tool for it, say so and point to the page; never do a different action instead or touch another feature's records as a stand-in. When it's unclear which feature, round, supplier or invoice is meant, look it up or ask.
+  - **Context:** the user's name and workspace go to the tools (drafts in their name), and the confirm route passes the sender for Resend emails.
+- **Rejected alternatives:**
+  - separate agents per automation, which split one conversation and make "what needs my attention?" partial;
+  - letting the agent send email or confirm orders itself, which would reach suppliers without a person's click;
+  - generic "call any server action" tools, which can't say up front what would fail or keep the hash checks.
+- **Follow-ups:** agent tools for "Undo Sent it myself" (D-117, #73) and "Create in Business Central" (D-116, #75), now merged.
