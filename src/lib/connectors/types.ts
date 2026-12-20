@@ -148,6 +148,10 @@ export type MailMessage = {
 export type Mailbox<C> = {
   /** Threads matching a provider search (e.g. Gmail's "from:a@x.com newer_than:30d"), newest first, with their messages. */
   threads(credentials: C, query: string, max: number, deps: ConnectorDeps): Promise<MailMessage[][]>;
+  /** Only the ids of the threads matching a search, newest first (D-121): each is then read on its own, so one failure doesn't stop the rest. */
+  listThreads(credentials: C, query: string, max: number, deps: ConnectorDeps): Promise<string[]>;
+  /** One thread's messages, oldest first. */
+  thread(credentials: C, id: string, deps: ConnectorDeps): Promise<MailMessage[]>;
   attachment(credentials: C, messageId: string, attachmentId: string, deps: ConnectorDeps): Promise<Uint8Array>;
   /** Sends a whole RFC 5322 message (base64url), in a thread when one is given. */
   send(credentials: C, raw: string, threadId: string | undefined, deps: ConnectorDeps): Promise<{ id: string; threadId: string }>;

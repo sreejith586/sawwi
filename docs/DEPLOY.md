@@ -157,6 +157,7 @@ deployment keeps serving until the new one is promoted, against the same databas
   Run it by hand (Actions → Delete preview database → Run workflow) for a branch closed before it existed,
   or delete old `preview/…` branches in the Neon console. More than 9 PRs open at once still fills the plan.
 - Background jobs (D-42) run every 15 minutes from Vercel Cron, on production deployments only (Vercel
-  doesn't run cron on previews). Admin → Background jobs shows the last runs. To run one by hand:
+  doesn't run cron on previews). Since D-121 they include the Inbox's pulls: one job per
+  personal Gmail mailbox each 15 minutes (the schedule is unchanged). Admin → Background jobs shows the last runs. To run one by hand:
   `curl -H "Authorization: Bearer $CRON_SECRET" https://sawwiapp.ai/api/cron/tick`.
 - Cron more often than daily needs Vercel Pro: on Hobby, a deploy with this schedule fails.

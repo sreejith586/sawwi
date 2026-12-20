@@ -681,6 +681,71 @@ ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS template_body TEXT;
 ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS facts_json TEXT;
 ALTER TABLE ordering_drafts ADD COLUMN IF NOT EXISTS ai_note TEXT;`,
   },
+  {
+    id: 21,
+    name: "inbox: why each message came in and who with, read state, the pull log, what didn't come in, where each email was sent, the rules (D-121)",
+    sql: `
+ALTER TABLE ordering_mail ADD COLUMN IF NOT EXISTS match_reason TEXT;
+ALTER TABLE ordering_mail ADD COLUMN IF NOT EXISTS read_at TEXT;
+ALTER TABLE ordering_mail ADD COLUMN IF NOT EXISTS counterparty_kind TEXT;
+ALTER TABLE ordering_mail ADD COLUMN IF NOT EXISTS counterparty_name TEXT;
+CREATE INDEX IF NOT EXISTS ordering_mail_box ON ordering_mail (org_key, connection_id, sent_at);
+CREATE TABLE IF NOT EXISTS mailbox_syncs (
+  id TEXT PRIMARY KEY,
+  org_key TEXT NOT NULL,
+  connection_id TEXT NOT NULL,
+  trigger TEXT NOT NULL,
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  window_from TEXT NOT NULL,
+  queries_json TEXT NOT NULL,
+  threads INTEGER NOT NULL DEFAULT 0,
+  fetched INTEGER NOT NULL DEFAULT 0,
+  imported INTEGER NOT NULL DEFAULT 0,
+  skipped INTEGER NOT NULL DEFAULT 0,
+  failed INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,
+  error TEXT
+);
+CREATE INDEX IF NOT EXISTS mailbox_syncs_box ON mailbox_syncs (org_key, connection_id, started_at);
+CREATE TABLE IF NOT EXISTS mailbox_misses (
+  org_key TEXT NOT NULL,
+  connection_id TEXT NOT NULL,
+  item TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  thread_id TEXT NOT NULL,
+  message_id TEXT,
+  label TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 1,
+  first_at TEXT NOT NULL,
+  last_at TEXT NOT NULL,
+  resolved_at TEXT,
+  PRIMARY KEY (org_key, connection_id, item)
+);
+CREATE TABLE IF NOT EXISTS inbox_routes (
+  id TEXT PRIMARY KEY,
+  org_key TEXT NOT NULL,
+  connection_id TEXT NOT NULL,
+  thread_id TEXT NOT NULL,
+  message_id TEXT NOT NULL,
+  attachment TEXT NOT NULL DEFAULT '',
+  destination TEXT NOT NULL,
+  status TEXT NOT NULL,
+  auto BOOLEAN NOT NULL DEFAULT FALSE,
+  records_json TEXT NOT NULL DEFAULT '[]',
+  error TEXT,
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE (org_key, message_id, attachment, destination)
+);
+CREATE INDEX IF NOT EXISTS inbox_routes_thread ON inbox_routes (org_key, thread_id);
+CREATE TABLE IF NOT EXISTS inbox_settings (
+  org_key TEXT PRIMARY KEY,
+  rules_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];
