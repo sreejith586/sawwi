@@ -47,7 +47,7 @@ export function KpiTile({ kpi, active, onOpen, href }: { kpi: Kpi; active?: bool
     <>
       <p className="text-[13px] font-medium text-muted">{kpi.label}</p>
       <p className="tabular mt-1.5 truncate text-2xl font-semibold tracking-tight" title={fmt(kpi.value, kpi.unit, kpi.currency)}>
-        {fmt(kpi.value, kpi.unit, kpi.currency, (kpi.value ?? 0) >= 1_000_000)}
+        {fmt(kpi.value, kpi.unit, kpi.currency, Math.abs(kpi.value ?? 0) >= 100_000)}
       </p>
       {kpi.hint && <p className="mt-0.5 truncate text-xs text-muted" title={kpi.hint}>{kpi.hint}</p>}
       {kpi.spark && kpi.spark.some((v) => v !== 0) && <Sparkline values={kpi.spark} tone={kpi.tone} className="mt-2" />}
@@ -122,7 +122,7 @@ export function DrillPanel({ drill, onClose }: { drill: Drill; onClose: () => vo
           <thead>
             <tr className="border-b border-border text-left text-muted">
               <th className="py-1.5 pr-3 font-medium">Record</th>
-              <th className="hidden py-1.5 pr-3 font-medium sm:table-cell">Date</th>
+              <th className="hidden py-1.5 pr-3 font-medium @md:table-cell">Date</th>
               {showAmount && <th className="py-1.5 text-right font-medium">{drill.unit === "percent" ? "%" : drill.unit === "money" ? drill.currency || "Amount" : "Count"}</th>}
             </tr>
           </thead>
@@ -139,7 +139,7 @@ export function DrillPanel({ drill, onClose }: { drill: Drill; onClose: () => vo
                   )}
                   {r.sub && <span className="block truncate text-muted" title={r.sub}>{r.sub}</span>}
                 </td>
-                <td className="hidden whitespace-nowrap py-1.5 pr-3 align-top text-muted sm:table-cell">{r.date ?? ""}</td>
+                <td className="hidden whitespace-nowrap py-1.5 pr-3 align-top text-muted @md:table-cell">{r.date ?? ""}</td>
                 {showAmount && <td className="tabular whitespace-nowrap py-1.5 text-right align-top">{r.amount === undefined ? "" : fmt(r.amount, drill.unit, undefined)}</td>}
               </tr>
             ))}
@@ -169,7 +169,7 @@ function Bars({ chart, selected, onPick }: { chart: Extract<Chart, { kind: "bars
     <ul className="space-y-1.5">
       {chart.items.map((i) => (
         <li key={i.key}>
-          <MarkButton item={i} selected={selected === i.key} onPick={onPick} className="grid w-full grid-cols-[minmax(0,40%)_1fr] items-center gap-3 rounded-md px-1.5 py-1 text-left">
+          <MarkButton item={i} selected={selected === i.key} onPick={onPick} className="grid w-full grid-cols-[minmax(0,48%)_1fr] items-center gap-3 rounded-md px-1.5 py-1 text-left">
             <span className="min-w-0">
               <span className="block truncate text-[13px]" title={i.label}>{i.label}</span>
               {i.sub && <span className="block truncate text-[11px] text-muted">{i.sub}</span>}
@@ -213,7 +213,7 @@ function Donut({ chart, selected, onPick }: { chart: Extract<Chart, { kind: "don
   });
   const sel = chart.items.find((i) => i.key === selected);
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+    <div className="flex w-full flex-col items-center gap-4 @md:flex-row">
       <svg viewBox="0 0 128 128" className="size-36 shrink-0" role="img" aria-label={`${chart.title}: ${chart.items.map((i) => `${i.label} ${fmt(i.value, chart.unit, chart.currency)}`).join(", ")}`}>
         {arcs.map(({ i, d }) =>
           d ? (
@@ -236,7 +236,7 @@ function Donut({ chart, selected, onPick }: { chart: Extract<Chart, { kind: "don
           {sel ? `${Math.round((sel.value / total) * 100)}%` : chart.unit === "money" ? (chart.currency ?? "total") : "total"}
         </text>
       </svg>
-      <ul className="w-full min-w-0 space-y-0.5">
+      <ul className="w-full min-w-0 space-y-0.5 @md:w-auto @md:flex-1">
         {chart.items.map((i) => (
           <li key={i.key}>
             <MarkButton item={i} selected={selected === i.key} onPick={onPick} className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-[13px]">
@@ -330,19 +330,20 @@ function TimeChart({ chart, selected, onPick }: { chart: Extract<Chart, { kind: 
   const [hover, setHover] = useState<number | null>(null);
   const clipId = useId();
   if (!points.length) return <p className="py-6 text-center text-sm text-muted">Nothing in this period.</p>;
-  const W = 600, H = 180, L = 0, B = 22, T = 8;
+  const W = 600, H = 160, L = 0, B = 2, T = 8;
   const max = Math.max(...points.map((p) => p.value), 0) || 1;
   const n = points.length;
   const step = (W - L) / n;
   const x = (i: number) => L + step * i + step / 2;
   const y = (v: number) => T + (H - T - B) * (1 - v / max);
-  const labelEvery = Math.ceil(n / 7);
+  const labelEvery = Math.ceil(n / 5);
   const line = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
   const color = toneColor(chart.kind === "area" ? 3 : 1);
   const h = hover !== null ? points[hover] : null;
   return (
     <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-44 w-full" role="img" aria-label={`${chart.title}, ${n} periods, highest ${fmt(max, chart.unit, chart.currency)}`} onMouseLeave={() => setHover(null)}>
+      <p className="tabular mb-1 text-[11px] text-muted">{fmt(max, chart.unit, chart.currency, true)}</p>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-40 w-full" role="img" aria-label={`${chart.title}, ${n} periods, highest ${fmt(max, chart.unit, chart.currency)}`} onMouseLeave={() => setHover(null)}>
         <clipPath id={clipId}>
           <rect x={0} y={0} width={W} height={H - B} />
         </clipPath>
@@ -350,7 +351,6 @@ function TimeChart({ chart, selected, onPick }: { chart: Extract<Chart, { kind: 
           <line key={f} x1={0} x2={W} y1={y(max * f)} y2={y(max * f)} stroke="var(--border)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
         ))}
         <line x1={0} x2={W} y1={H - B} y2={H - B} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
-        <text x={2} y={y(max) - 2} className="fill-muted text-[10px]">{fmt(max, chart.unit, chart.currency, true)}</text>
         {chart.kind === "columns" &&
           points.map((p, i) => {
             const bw = Math.max(2, Math.min(28, step * 0.62));
@@ -373,16 +373,7 @@ function TimeChart({ chart, selected, onPick }: { chart: Extract<Chart, { kind: 
             <path d={line} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
           </g>
         )}
-        {chart.kind !== "columns" &&
-          points.map((p, i) => (n <= 40 || hover === i || selected === p.key) && p.value > 0 ? <circle key={p.key} cx={x(i)} cy={y(p.value)} r={selected === p.key || hover === i ? 4.5 : 3} fill={color} stroke="var(--surface)" strokeWidth={2} vectorEffect="non-scaling-stroke" /> : null)}
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="var(--muted)" strokeOpacity={0.4} vectorEffect="non-scaling-stroke" />}
-        {points.map((p, i) =>
-          i % labelEvery === 0 ? (
-            <text key={p.key} x={x(i)} y={H - 6} textAnchor="middle" className="fill-muted text-[10px]">
-              {p.label}
-            </text>
-          ) : null,
-        )}
         {/* Hit targets: a full-height strip per period, bigger than the mark. */}
         {points.map((p, i) => (
           <rect
@@ -398,8 +389,31 @@ function TimeChart({ chart, selected, onPick }: { chart: Extract<Chart, { kind: 
           />
         ))}
       </svg>
+      {/* Point markers in HTML, so they stay round however wide the chart is drawn. */}
+      {chart.kind !== "columns" && (
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-5 h-40">
+          {points.map((p, i) =>
+            (n <= 40 || hover === i || selected === p.key) && p.value > 0 ? (
+              <span
+                key={p.key}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface ${selected === p.key || hover === i ? "size-3" : "size-2"}`}
+                style={{ left: `${(x(i) / W) * 100}%`, top: `${(y(p.value) / H) * 100}%`, background: color }}
+              />
+            ) : null,
+          )}
+        </div>
+      )}
+      <div className="relative mt-1 h-4 text-[11px] text-muted">
+        {points.map((p, i) =>
+          i % labelEvery === 0 ? (
+            <span key={p.key} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${(x(i) / W) * 100}%` }}>
+              {p.label.replace(/^w\/c /, "")}
+            </span>
+          ) : null,
+        )}
+      </div>
       {h && (
-        <div className="pointer-events-none absolute top-0 rounded-md border border-border bg-surface px-2 py-1 text-xs shadow-sm" style={{ left: `clamp(0px, calc(${(x(hover!) / W) * 100}% - 4rem), calc(100% - 8rem))` }}>
+        <div className="pointer-events-none absolute top-4 rounded-md border border-border bg-surface px-2 py-1 text-xs shadow-sm" style={{ left: `clamp(0px, calc(${(x(hover!) / W) * 100}% - 4rem), calc(100% - 8rem))` }}>
           <p className="text-muted">{h.label}</p>
           <p className="tabular font-semibold">{fmt(h.value, chart.unit, chart.currency)}</p>
         </div>
@@ -473,7 +487,7 @@ export function ChartCard({ chart }: { chart: Chart }) {
     ((chart.kind === "line" || chart.kind === "area") && !chart.points.some((p) => p.value)) ||
     (chart.kind === "columns" && !chart.items.some((p) => p.value));
   return (
-    <div className={`${cardClass} flex min-w-0 flex-col p-4 sm:p-5 ${chart.wide || chart.kind === "table" ? "lg:col-span-2" : ""}`}>
+    <div className={`${cardClass} @container flex min-w-0 flex-col p-4 sm:p-5 ${chart.wide || chart.kind === "table" ? "lg:col-span-2" : ""}`}>
       <div className="mb-3">
         <h3 className="text-[15px] font-semibold tracking-tight">{chart.title}</h3>
         {chart.description && <p className="mt-0.5 text-xs text-muted">{chart.description}</p>}
@@ -531,7 +545,7 @@ export function SectionBlock({ section, icon }: { section: Section; icon?: React
             ))}
           </div>
           {kpi?.drill && (
-            <div className={`${cardClass} mt-3 px-4 pb-4`}>
+            <div className={`${cardClass} @container mt-3 px-4 pb-4`}>
               <DrillPanel key={kpi.id} drill={kpi.drill} onClose={() => setOpen(null)} />
             </div>
           )}

@@ -1,3 +1,4 @@
+import { getSettings as orderingSettings } from "@/lib/automation/supplier-ordering/service";
 import { getDb } from "@/lib/db";
 import { demoConnectionId } from "@/lib/connectors/mock";
 import { DEMO_ORG_KEY, isDemoOrg } from "@/lib/demo/demo";
@@ -45,6 +46,8 @@ export async function seedDemoActivity(orgKey: string, now = Date.now()): Promis
   const dayAgo = (n: number) => addDays(end, -n);
   const at = (d: string, h = 9) => `${d}T${String(h).padStart(2, "0")}:${String(Math.floor(rand() * 60)).padStart(2, "0")}:00.000Z`;
   const db = getDb();
+  // Supplier orders are valued in the workspace's ordering currency, so the history uses it too.
+  const lcy = ((await orderingSettings(orgKey).catch(() => null))?.currency || "AED").replace(/[^A-Z]/g, "").slice(0, 3) || "AED";
 
   await db.tx(async (t) => {
     // ── Reconciliation runs ──
@@ -103,10 +106,10 @@ export async function seedDemoActivity(orgKey: string, now = Date.now()): Promis
       );
     }
 
-    // ── Supplier ordering ──
+    // ── Supplier ordering, in the workspace's ordering currency (orders are valued in it) ──
     const vendors = suppliers.slice(0, 5);
     for (const [k, v] of vendors.entries()) {
-      await t.run("INSERT INTO ordering_suppliers (id, org_key, vendor_no, name, short_name, emails, currency, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'AED', TRUE, ?, ?) ON CONFLICT DO NOTHING", `${PREFIX}sup-${k}`, orgKey, v.no, v.name, v.name.split(" ")[0], `orders@${v.name.split(" ")[0].toLowerCase()}.example`, at(dayAgo(HISTORY_DAYS)), at(dayAgo(HISTORY_DAYS)));
+      await t.run(`INSERT INTO ordering_suppliers (id, org_key, vendor_no, name, short_name, emails, currency, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, '${lcy}', TRUE, ?, ?) ON CONFLICT DO NOTHING`, `${PREFIX}sup-${k}`, orgKey, v.no, v.name, v.name.split(" ")[0], `orders@${v.name.split(" ")[0].toLowerCase()}.example`, at(dayAgo(HISTORY_DAYS)), at(dayAgo(HISTORY_DAYS)));
     }
     const items = [
       ["LED-40", "LED panel 40W 60x60"],
@@ -132,20 +135,20 @@ export async function seedDemoActivity(orgKey: string, now = Date.now()): Promis
         const replied = sent && rand() < [0.9, 0.8, 0.6, 0.75, 0.4][vendors.indexOf(v)];
         await t.run(
           `INSERT INTO ordering_rfqs (id, org_key, round_id, supplier_id, vendor_no, name, short_name, emails, currency, code, status, sent_at, sent_via, replied_at, reply_file, reply_source, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, '', 'AED', ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, '', '${lcy}', ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
           rfqId, orgKey, roundId, `${PREFIX}sup-${vendors.indexOf(v)}`, v.no, v.name, v.name.split(" ")[0], `H${d.replace(/-/g, "")}${k}`, replied ? "replied" : sent ? "sent" : "draft", sent ? at(d, 9) : null, sent ? "email" : null, replied ? at(addDays(d, 1), 12) : null, replied ? "prices.xlsx" : null, replied ? "sheet" : null, at(d), at(d),
         );
         if (!replied) continue;
         for (const l of lines) {
           if (rand() < 0.15) continue;
-          await t.run("INSERT INTO ordering_quotes (org_key, rfq_id, line_no, unit_price, currency, source, updated_at) VALUES (?, ?, ?, ?, 'AED', 'sheet', ?) ON CONFLICT DO NOTHING", orgKey, rfqId, l.no, r2(basePrice[l.no - 1] * between(0.88, 1.15)), at(d));
+          await t.run(`INSERT INTO ordering_quotes (org_key, rfq_id, line_no, unit_price, currency, source, updated_at) VALUES (?, ?, ?, ?, '${lcy}', 'sheet', ?) ON CONFLICT DO NOTHING`, orgKey, rfqId, l.no, r2(basePrice[l.no - 1] * between(0.88, 1.15)), at(d));
         }
         if (rand() < 0.65) {
           const value = r2(between(2500, 26000));
           const created = rand() < 0.7;
           await t.run(
             `INSERT INTO ordering_confirmations (id, org_key, round_id, rfq_id, location, po_ref, hash, lines_json, currency, value, value_local, confirmed_at, sent_at, sent_via, erp_status, erp_po_number)
-             VALUES (?, ?, ?, ?, 'DXB', ?, '', ?, 'AED', ?, ?, ?, ?, 'email', ?, ?) ON CONFLICT DO NOTHING`,
+             VALUES (?, ?, ?, ?, 'DXB', ?, '', ?, '${lcy}', ?, ?, ?, ?, 'email', ?, ?) ON CONFLICT DO NOTHING`,
             `${PREFIX}po-${n}-${k}`, orgKey, roundId, rfqId, `PO-${d.replace(/-/g, "").slice(2)}-${k + 1}`, JSON.stringify(lines.slice(0, 3 + (k % 3))), value, value, at(addDays(d, 1), 15), at(addDays(d, 1), 16), created ? "created" : null, created ? `106${String(n * 10 + k).padStart(3, "0")}` : null,
           );
         }

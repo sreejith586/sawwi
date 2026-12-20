@@ -121,7 +121,8 @@ async function pdf(spec: ReportSpec): Promise<Uint8Array> {
   const ensure = (h: number) => { if (y - h < M) newPage(); };
   const wrap = (text: string, f: PDFFont, size: number, width: number) => {
     const out: string[] = [];
-    for (const para of latin(f, text).split("\n")) {
+    // Split lines before encoding: a line break isn't a glyph, so encoding first would print it as "?".
+    for (const para of text.split("\n").map((t) => latin(f, t))) {
       let line = "";
       for (const word of para.split(/\s+/)) {
         const next = line ? `${line} ${word}` : word;
@@ -146,15 +147,25 @@ async function pdf(spec: ReportSpec): Promise<Uint8Array> {
     ensure(40);
     page.drawText(fit(t.name, bold, 12, W - 2 * M), { x: M, y: y - 12, size: 12, font: bold });
     y -= 20;
-    const width = (W - 2 * M) / t.columns.length;
-    const size = t.columns.length > 10 ? 7 : 8.5;
+    // Columns as wide as their contents (header and the first rows), shrunk together to fit the page;
+    // the font gets smaller first, down to 6 pt, so numbers are cut as rarely as possible.
+    const show = (v: Cell) => (typeof v === "number" ? v.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }) : v == null ? "" : String(v));
+    const sample = t.rows.slice(0, 200);
+    const natural = (sz: number) => t.columns.map((c, k) => Math.min(220, Math.max(Math.min(bold.widthOfTextAtSize(latin(bold, c), sz), 70), ...sample.map((r) => font.widthOfTextAtSize(latin(font, show(r[k])), sz))) + 8));
+    const avail = W - 2 * M;
+    let size = 8.5;
+    while (size > 6 && natural(size).reduce((a, b) => a + b, 0) > avail) size -= 0.5;
+    const nat = natural(size);
+    const total = nat.reduce((a, b) => a + b, 0);
+    const widths = nat.map((w) => (total > avail ? (w * avail) / total : w));
+    const lefts = widths.map((_, k) => M + widths.slice(0, k).reduce((a, b) => a + b, 0));
+    const rowW = Math.min(avail, total);
     const row = (cells: Cell[], f: PDFFont, shade: boolean) => {
       ensure(14);
-      if (shade) page.drawRectangle({ x: M, y: y - 12, width: W - 2 * M, height: 14, color: rgb(0.94, 0.95, 0.95) });
+      if (shade) page.drawRectangle({ x: M, y: y - 12, width: rowW, height: 14, color: rgb(0.94, 0.95, 0.95) });
       cells.forEach((v, k) => {
-        const s = typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: 2 }) : v == null ? "" : String(v);
-        const text = fit(s, f, size, width - 6);
-        const x = typeof v === "number" ? M + width * (k + 1) - 3 - f.widthOfTextAtSize(text, size) : M + width * k + 3;
+        const text = fit(show(v), f, size, widths[k] - 6);
+        const x = typeof v === "number" ? lefts[k] + widths[k] - 3 - f.widthOfTextAtSize(text, size) : lefts[k] + 3;
         page.drawText(text, { x, y: y - 9, size, font: f });
       });
       y -= 14;

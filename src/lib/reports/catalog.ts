@@ -34,6 +34,7 @@ const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "");
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
 const pick = (v: string | undefined, actual: string) => !v || v === actual;
+const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const INVOICE_STATUS: Record<string, string> = { failed: "Couldn't read", needs_review: "Needs review", ready: "Ready to approve", approved: "Approved", pushing: "Being sent", pushed: "In the ERP" };
 const invoiceStatus = (i: InvoiceRec) => INVOICE_STATUS[i.status] ?? i.status;
@@ -323,10 +324,10 @@ export const REPORTS: ReportDef[] = [
         tables: [
           {
             name: "Parcels",
-            columns: ["Remittance date", "Courier", "Batch", "AWB", "Order", "Invoice", "Currency", "Collected", "Open on invoice", "Short (+) / over (−)", "Issue"],
+            columns: ["Remittance date", "Courier", "Batch", "AWB", "Order", "Invoice", "Currency", "Collected", "Open on invoice", "Short (+) / over (-)", "Issue"],
             rows: xs.map((x) => [x.b.postingDate, x.b.courier, x.b.batchId, x.awb, x.orderRef, x.invoiceNumber, x.b.currency, x.collected, x.openAmount, x.gap, x.issue]),
           },
-          { name: "By issue", columns: ["Courier", "Issue", "Currency", "Parcels", "Collected", "Short (+) / over (−)"], rows: groups.map(([, ys]) => [ys[0].b.courier, ys[0].issue, ys[0].b.currency, ys.length, sum(ys, (y) => y.collected), sum(ys, (y) => y.gap)]) },
+          { name: "By issue", columns: ["Courier", "Issue", "Currency", "Parcels", "Collected", "Short (+) / over (-)"], rows: groups.map(([, ys]) => [ys[0].b.courier, ys[0].issue, ys[0].b.currency, ys.length, sum(ys, (y) => y.collected), sum(ys, (y) => y.gap)]) },
         ],
       };
     },
@@ -341,14 +342,16 @@ export const REPORTS: ReportDef[] = [
     filters: [F.marketplace],
     build(r, p) {
       const xs = r.settlements.filter((s) => pick(p.filters.marketplace, s.marketplace));
-      const keys: (Bucket | "unclassified")[] = ["sales", "shipping", "promotions", "refunds", "commission", "fulfilment", "storage", "advertising", "other_fees", "fee_vat", "sales_vat", "reimbursements", "reserve", "unclassified"];
+      const ALL: (Bucket | "unclassified")[] = ["sales", "shipping", "promotions", "refunds", "commission", "fulfilment", "storage", "advertising", "other_fees", "fee_vat", "sales_vat", "reimbursements", "reserve", "unclassified"];
+      // Only the kinds of amount these settlements have, so the file isn't columns of zeros.
+      const keys = ALL.filter((k) => k === "sales" || xs.some((s) => (s.buckets[k] ?? 0) !== 0));
       const label = (k: string) => (k === "unclassified" ? "Not sorted yet" : bucketName(k as Bucket));
       const amounts = (ys: typeof xs) => keys.map((k) => sum(ys, (s) => s.buckets[k]));
       return {
         title: "Settlement summary by marketplace",
         summary: heading(p, [
-          `${xs.length} settlements. Amounts are from the seller's side: + paid to you, − deducted. Payout is what the marketplace paid.`,
-          `Sales ${sum(xs, salesOf)}, refunds and promotions ${sum(xs, refundsOf)}, fees ${sum(xs, feesOf)} (as positive amounts).`,
+          `${xs.length} settlements. Amounts are from the seller's side: + paid to you, - deducted. Payout is what the marketplace paid.`,
+          `Sales ${money(sum(xs, salesOf))}, refunds and promotions ${money(sum(xs, refundsOf))}, fees ${money(sum(xs, feesOf))} (as positive amounts).`,
           ccyNote(xs.map((s) => s.currency)),
         ]),
         tables: [

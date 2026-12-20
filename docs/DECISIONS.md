@@ -1773,3 +1773,33 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - the cleanup job's result adds `agentFiles`;
   - an Arabic-capable PDF needs a shaping library later.
 
+
+### D-125: A Dashboard and a Reports section
+- **Context:** the user asked for a dashboard with every important metric as cards with charts that drill down visually, using simple, varied visuals, and a Reports section with the standard reports downloadable in shareable formats. (D-124 is the Golden Scent handover package, in its own PR.)
+- **Decision:**
+  - **Two pages,** in the sidebar's Workspace group under the Inbox: **Dashboard** (`/dashboard`) and **Reports** (`/reports`). Read-only, so viewers see them too.
+  - **One set of records** for both (`lib/dashboard/load.ts`): every area's store read for a period, scoped by workspace; the Inbox part is the user's own mailbox only, as everywhere else (D-115, D-121). Figures are pure functions of those records (`metrics.ts`, `reports/catalog.ts`), so tests cover them.
+  - **Areas and figures:**
+    - reconciliations: runs, match rate (matched ÷ records over the links), exceptions, value at risk; exceptions by check, value at risk by kind (money, timing, planning), exceptions over time, a table per reconciliation;
+    - purchase invoices: captured, value, to review, in the ERP; the PDF-to-ERP funnel, status donut, value by supplier, how they were read (AI or rules), captured per period;
+    - supplier ordering: rounds, price requests sent, reply rate, ordered; the request-to-PO funnel, spend by supplier, reply rate by supplier, spend over time;
+    - COD remittances: cash collected, net, fees, short or unmatched parcels; cash by courier (net + fee + VAT), parcels by issue, fees by courier, cash over time;
+    - settlements: sales, fees, refunds and promotions, payouts; fees by marketplace and kind, fees by kind, payout by marketplace, payouts over time, a summary table;
+    - Inbox: emails pulled, sent on to automations, didn't come in; who it's from, sent on to (on its own, by hand, failed), emails per period, what didn't come in.
+  - **Drill-down:** every mark with records opens a panel under it: a breakdown by a second dimension (click to filter), then up to 25 records with links to their pages and "Open the full list".
+  - **Charts:** plain SVG and HTML, no chart library (none was in `package.json`, and the forms needed are simple). A validated categorical palette (`--viz-1…8`, light and dark) in a fixed order; status colours only for status. Labels on bars and donut legends, so colour never carries meaning alone.
+  - **Money:** summed in one currency per area (the most common); records in other currencies are named in a note, never added in. Reports total per currency.
+  - **Period:** presets (7, 30, 90 days, 12 months, all time) or custom from–to, UTC days.
+  - **Reports:** ten standard reports (listed in ARCHITECTURE §13), each with filters drawn from the period's records, as Excel, CSV or PDF through the agent's writer (D-123) without its 100,000-cell cap, made per request and not stored. PDFs: first 2,000 rows per table.
+  - **The agent:** `list_reports` and `make_report`, preferred over `make_file` when a standard report fits; files kept 7 days for the asker.
+  - **Demo:** the demo store is empty each morning (D-32), so the Dashboard offers "Load sample activity": 90 days of invented history written into the real stores, demo only, wiped by the reset.
+- **Also fixed:** the shared PDF writer printed line breaks as "?" (it encoded text before splitting lines), which also affected `make_file` PDFs; its table columns are now sized to their contents, with the font shrunk to fit before anything is cut.
+- **Rejected alternatives:**
+  - a chart library (Recharts, Chart.js): a dependency and a second styling system for forms SVG draws in a few lines;
+  - a stored "metrics" table updated by jobs: the stores are small enough per workspace to read on request, and a second copy of the numbers could disagree;
+  - adding currencies together, or converting at a rate Sawwi doesn't have: wrong numbers;
+  - storing report files: they're cheap to make again, and nothing to clean up.
+- **Consequences:**
+  - new: `lib/dashboard/`, `lib/reports/`, `components/dashboard/`, the two pages, `GET /api/reports/{id}`, `app/actions/dashboard.ts`, the `--viz-*` tokens;
+  - a new store or automation adds its records to `load.ts`, a section to `metrics.ts` and its reports to the catalogue;
+  - each page load reads up to 5,000 records per area; a much bigger workspace would want pre-aggregation.
