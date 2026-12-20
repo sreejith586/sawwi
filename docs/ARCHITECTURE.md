@@ -185,6 +185,8 @@ _Current:_ Next.js 16, TypeScript, Tailwind v4, Postgres (Neon in production via
 
 **Dates and numbers on screen (D-107):** the server renders in UTC and the browser in the viewer's zone, so a client component never formats a date with `toLocaleString()`: it uses `<LocalTime iso=... />` (`components/local-time.tsx`), which renders UTC (`lib/time.ts`) on the server and while hydrating, then local time. Numbers are formatted with `"en-US"`. Either mismatch fails React's hydration (error #418).
 
+**Signed-in UI (D-122):** every page under `src/app/(app)/` is built from the shared pieces in `components/ui.tsx` (`PageHeader`, `cardClass`/`Card`, `SectionHeader`, `StatCard`, `EmptyState`, `LoadingState`/`Skeleton`, `segmentClass`, `dropzoneClass`, `buttonClass`) and `components/link-tabs.tsx` (Settings and Admin tabs), on the colour tokens in `globals.css` (light and dark). The sidebar groups and the top bar's breadcrumbs both come from `components/shell/nav.ts`; each live automation has its own sidebar entry.
+
 ## 6a. Accounts, workspaces and paywall (SaaS groundwork)
 
 - **Public:** `/` intro page, `/signup`, `/login`, `/forgot-password`, `/reset-password` (D-46), and the SEO pages `/reconciliation/*` and `/reconciliation-templates/*` with `sitemap.xml`, `robots.txt` and `opengraph-image` (D-47). `src/proxy.ts` guards only the routes in its matcher, so these need no change there. Everything else needs a session (`src/proxy.ts` does an optimistic cookie check; `src/lib/saas/session.ts` re-validates against the DB in every page, action and route).

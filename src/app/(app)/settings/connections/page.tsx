@@ -9,6 +9,7 @@ import { isDemoOrg } from "@/lib/demo/demo";
 import { getUser } from "@/lib/saas/store";
 import { canManageTeam, canRun, getCurrentSession } from "@/lib/saas/session";
 import { AddConnection, ConnectionList, ModeSwitch, OAuthResult, PersonalMailbox, SyncHistory } from "./connections-panel";
+import { LoadingState } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Connections" };
 
@@ -60,7 +61,7 @@ async function Connections() {
       <OAuthResult />
       {canRun(session.access) && (
         <section>
-          <h2 className="text-sm font-semibold">Your Gmail</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">Your Gmail</h2>
           <div className="mt-3">
             <PersonalMailbox
               mailbox={mine ? { id: mine.id, address: mine.accountLabel, status: mine.status, lastError: mine.lastError, createdAt: mine.createdAt } : null}
@@ -79,7 +80,7 @@ async function Connections() {
       </p>
 
       <section>
-        <h2 className="text-sm font-semibold">Your connections</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Your connections</h2>
         <div className="mt-3">
           <ConnectionList items={items} canManage={canManage} labels={labels} mode={mode} />
           <p className="mt-2 text-xs text-muted">
@@ -91,7 +92,7 @@ async function Connections() {
 
       {canManage && (
         <section>
-          <h2 className="text-sm font-semibold">Add a connection</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">Add a connection</h2>
           <div className="mt-3">
             {enabled ? (
               <AddConnection connectors={connectors} />
@@ -107,7 +108,7 @@ async function Connections() {
       )}
 
       <section>
-        <h2 className="text-sm font-semibold">Import history</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Import history</h2>
         <div className="mt-3">
           <SyncHistory rows={await syncRows(orgKey)} />
         </div>
@@ -126,8 +127,8 @@ function DemoConnections({ labels, history }: { labels: Record<string, string>; 
         “Import from a connection” on a file. In your own workspace you connect your real systems here.
       </p>
       <section>
-        <h2 className="text-sm font-semibold">Demo sources</h2>
-        <ul className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+        <h2 className="text-[15px] font-semibold tracking-tight">Demo sources</h2>
+        <ul className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
           {DEMO_SOURCES.map((d) => (
             <li key={d.id} className="px-4 py-3">
               <p className="text-sm font-medium">{d.accountLabel}</p>
@@ -137,7 +138,7 @@ function DemoConnections({ labels, history }: { labels: Record<string, string>; 
         </ul>
       </section>
       <section>
-        <h2 className="text-sm font-semibold">Import history</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Import history</h2>
         <div className="mt-3">
           <SyncHistory rows={history} />
         </div>
@@ -148,7 +149,7 @@ function DemoConnections({ labels, history }: { labels: Record<string, string>; 
 
 export default function ConnectionsPage() {
   return (
-    <Suspense fallback={<p className="text-muted">Loading connections…</p>}>
+    <Suspense fallback={<LoadingState label="Loading connections…" />}>
       <Connections />
     </Suspense>
   );

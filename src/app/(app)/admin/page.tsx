@@ -8,6 +8,7 @@ import { keyringStatus } from "@/lib/connectors/keyring";
 import { listRecentJobs } from "@/lib/jobs/store";
 import { ConnectorKeys } from "./connector-keys";
 import { PlatformControls, UpgradeRequests } from "./platform-controls";
+import { LoadingState } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -37,14 +38,14 @@ async function Overview() {
       </div>
 
       <section>
-        <h2 className="text-sm font-semibold">Platform</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Platform</h2>
         <div className="mt-3">
           <PlatformControls paywallEnabled={settings.paywallEnabled} signupsOpen={settings.signupsOpen} trialDays={settings.trialDays} />
         </div>
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold">Plan requests · {requests.length}</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Plan requests · {requests.length}</h2>
         <p className="mt-0.5 text-sm text-muted">No payment provider is connected yet, so plans are switched here once payment is arranged.</p>
         <div className="mt-3">
           <UpgradeRequests requests={requests.map((r) => ({ id: r.id, org: r.orgName, requester: r.requester, plan: planById(r.plan).name, createdAt: day(r.createdAt) }))} />
@@ -52,7 +53,7 @@ async function Overview() {
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold">Connection secrets</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Connection secrets</h2>
         <p className="mt-0.5 text-sm text-muted">Connection tokens are encrypted at rest under a named key; rotate it here.</p>
         <div className="mt-3">
           <ConnectorKeys status={keys} />
@@ -60,9 +61,9 @@ async function Overview() {
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold">Background jobs</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Background jobs</h2>
         <p className="mt-0.5 text-sm text-muted">Run every 15 minutes by Vercel Cron: the demo reset, cleanup of abandoned uploads (D-42).</p>
-        <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface">
+        <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface shadow-xs">
           {jobs.length === 0 ? (
             <p className="p-5 text-sm text-muted">Nothing has run yet. On Vercel this needs CRON_SECRET (docs/DEPLOY.md).</p>
           ) : (
@@ -97,7 +98,7 @@ async function Overview() {
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="rounded-xl border border-border bg-surface shadow-xs p-4">
       <p className="text-xs text-muted">{label}</p>
       <p className={`tabular mt-1.5 text-xl font-semibold tracking-tight ${tone ?? ""}`}>{value.toLocaleString("en-US")}</p>
     </div>
@@ -106,7 +107,7 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: str
 
 export default function AdminPage() {
   return (
-    <Suspense fallback={<p className="text-muted">Loading…</p>}>
+    <Suspense fallback={<LoadingState label="Loading…" />}>
       <Overview />
     </Suspense>
   );

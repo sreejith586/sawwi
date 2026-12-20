@@ -11,7 +11,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "r
 import { PhotoPages } from "@/components/automation/photo-pages";
 import { UploadProgress, type UploadItem } from "@/components/automation/upload-progress";
 import { MATCHED_BY, money, PushDialog, ResultList, StatusPill, type Status } from "@/components/automation/shared";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, dropzoneClass, emptyNoticeClass, segmentClass, segmentGroupClass, UploadGlyph } from "@/components/ui";
 import { approveAction, captureSampleAction, pushAction, refreshErpAction, rereadManyAction, retryReadAction, setTargetAction } from "@/app/actions/automation";
 import type { Draft } from "@/lib/automation/purchase-invoices/draft";
 
@@ -286,7 +286,7 @@ export function Queue(props: Props) {
   return (
     <div className="mt-6 space-y-6">
       {/* Where approved invoices go. */}
-      <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4 text-sm">
+      <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface shadow-xs p-4 text-sm">
         <label htmlFor="pi-target" className="font-medium">
           Push to
         </label>
@@ -365,9 +365,10 @@ export function Queue(props: Props) {
                 e.preventDefault();
                 void upload([...e.dataTransfer.files]);
               }}
-              className="flex cursor-pointer flex-col items-center rounded-xl border border-dashed border-border p-8 text-center hover:bg-surface-muted/50"
+              className={dropzoneClass}
             >
               <input ref={fileRef} type="file" accept="application/pdf,.pdf" multiple className="sr-only" disabled={Boolean(uploading || progress)} onChange={(e) => void upload([...(e.target.files ?? [])])} />
+              <UploadGlyph />
               <span className="font-medium">Drop supplier invoice PDFs here, or click to choose</span>
               <span className="mt-1 text-sm text-muted">One invoice per PDF, up to 50 at a time. Text PDFs, scans and ZATCA e-invoices.</span>
             </label>
@@ -402,7 +403,7 @@ export function Queue(props: Props) {
       {/* The queue. */}
       <section>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-border p-0.5" role="tablist" aria-label="Filter invoices">
+          <div className={segmentGroupClass} role="tablist" aria-label="Filter invoices">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
@@ -410,7 +411,7 @@ export function Queue(props: Props) {
                 role="tab"
                 aria-selected={filter === f.id}
                 onClick={() => setFilter(f.id)}
-                className={`rounded-md px-3 py-1 text-sm ${filter === f.id ? "bg-brand-soft font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+                className={segmentClass(filter === f.id)}
               >
                 {f.label} <span className="text-xs text-muted">{counts[f.id]}</span>
               </button>
@@ -468,7 +469,7 @@ export function Queue(props: Props) {
         )}
 
         {shown.length === 0 ? (
-          <p className="mt-6 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">
+          <p className={emptyNoticeClass}>
             {props.rows.length === 0
               ? "No invoices yet. Upload supplier invoice PDFs above."
               : filter === "failed"
@@ -476,7 +477,7 @@ export function Queue(props: Props) {
                 : "Nothing here."}
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface">
+          <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface shadow-xs">
             <table data-clarity-mask="True" className="w-full min-w-[56rem] text-sm">
               <thead className="bg-surface-muted text-left text-xs text-muted">
                 <tr>

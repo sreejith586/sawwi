@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PlusIcon } from "@/components/icons";
-import { buttonClass } from "@/components/ui";
+import { PlusIcon, RunsIcon } from "@/components/icons";
+import { buttonClass, EmptyState, LoadingState, PageHeader } from "@/components/ui";
 import { getProfile } from "@/lib/profile/session";
 import { orgKeyFor } from "@/lib/runs/access";
 import { listRuns } from "@/lib/runs/store";
@@ -17,36 +17,37 @@ async function History() {
   const rows = await runRows(await listRuns(orgKeyFor(profile)));
   if (rows.length === 0) {
     return (
-      <div className="mt-8 rounded-xl border border-dashed border-border p-10 text-center">
-        <p className="font-medium">No reconciliations yet</p>
-        <p className="mt-1 text-sm text-muted">Pick a template, upload two files and Sawwi does the matching.</p>
-        <Link href="/templates" className={`${buttonClass("primary")} mt-5`}>
-          Browse templates
-        </Link>
-      </div>
+      <EmptyState
+        icon={<RunsIcon className="size-5" />}
+        title="No reconciliations yet"
+        description="Pick a template, upload two files and Sawwi does the matching."
+        action={
+          <Link href="/templates" className={buttonClass("primary")}>
+            Browse templates
+          </Link>
+        }
+      />
     );
   }
   return (
-    <div className="mt-6">
-      <RunsTable rows={rows} />
-    </div>
+    <RunsTable rows={rows} />
   );
 }
 
 export default function RunsPage() {
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Reconciliations</h1>
-          <p className="mt-1 text-sm text-muted">Every reconciliation you&apos;ve started, newest first.</p>
-        </div>
-        <Link href="/templates" className={buttonClass("primary")}>
-          <PlusIcon className="size-4" />
-          New reconciliation
-        </Link>
-      </div>
-      <Suspense fallback={<p className="mt-6 text-muted">Loading reconciliations…</p>}>
+      <PageHeader
+        title="Reconciliations"
+        description="Every reconciliation you&apos;ve started, newest first."
+        actions={
+          <Link href="/templates" className={buttonClass("primary")}>
+            <PlusIcon className="size-4" />
+            New reconciliation
+          </Link>
+        }
+      />
+      <Suspense fallback={<LoadingState label="Loading reconciliations…" />}>
         <History />
       </Suspense>
     </div>

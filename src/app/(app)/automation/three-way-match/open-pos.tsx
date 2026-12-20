@@ -7,6 +7,7 @@ import { PullOpenPos, type OpenPoSourceOption } from "@/components/connectors/pu
 import { LimitText } from "@/components/billing/limit-text";
 import type { LineFilter, PullSummary } from "@/lib/connectors/open-pos-store";
 import type { OpenPoLine } from "@/lib/connectors/types";
+import { segmentClass, segmentGroupClass } from "@/components/ui";
 
 // Open purchase orders on the three-way match workspace (D-103): "Pull open POs" reads every open
 // PO line from the ERP, then the lines are searched, filtered and paged on the server, so a pull
@@ -87,7 +88,7 @@ export function OpenPos(props: { sources: OpenPoSourceOption[]; defaultConnectio
   const loading = Boolean(key) && page?.key !== key;
 
   return (
-    <section className="rounded-xl border border-border bg-surface p-4 text-sm">
+    <section className="rounded-xl border border-border bg-surface shadow-xs p-4 text-sm">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="font-medium">Open purchase orders</h2>
@@ -145,7 +146,7 @@ export function OpenPos(props: { sources: OpenPoSourceOption[]; defaultConnectio
       {s && open && (
         <div className="mt-3">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex w-fit max-w-full overflow-x-auto rounded-lg border border-border p-0.5" role="tablist" aria-label="Filter open PO lines">
+            <div className={segmentGroupClass} role="tablist" aria-label="Filter open PO lines">
               {FILTERS.filter((f) => f.id === "all" || s.toInvoice !== null).map((f) => (
                 <button
                   key={f.id}
@@ -157,7 +158,7 @@ export function OpenPos(props: { sources: OpenPoSourceOption[]; defaultConnectio
                     setFilter(f.id);
                     setOffset(0);
                   }}
-                  className={`whitespace-nowrap rounded-md px-3 py-1 ${filter === f.id ? "bg-brand-soft font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+                  className={segmentClass(filter === f.id)}
                 >
                   {f.label}
                 </button>

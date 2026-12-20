@@ -67,6 +67,50 @@ export const MatchIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** Supplier ordering: a cart. */
+export const CartIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M2.5 3.5h2l1.8 9h9l1.7-6.5H5.6" />
+    <circle cx="7.5" cy="16" r="1.1" />
+    <circle cx="14" cy="16" r="1.1" />
+  </Icon>
+);
+
+/** Marketplace settlements: a storefront. */
+export const StoreIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 8.2V16.5h13V8.2" />
+    <path d="M2.8 4h14.4l.8 3a2.25 2.25 0 0 1-4.3 1 2.3 2.3 0 0 1-4.2 0 2.3 2.3 0 0 1-4.2 0A2.25 2.25 0 0 1 2 7l.8-3Z" />
+    <path d="M8 16.5v-4h4v4" />
+  </Icon>
+);
+
+/** Cash on delivery remittances: a banknote. */
+export const CashIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="2.5" y="5" width="15" height="10" rx="1.6" />
+    <circle cx="10" cy="10" r="2.2" />
+    <path d="M5.5 8v4M14.5 8v4" />
+  </Icon>
+);
+
+/** Overview: four tiles, the first highlighted. */
+export const OverviewIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3" y="3" width="6" height="8" rx="1.3" />
+    <rect x="11" y="3" width="6" height="5" rx="1.3" />
+    <rect x="3" y="13" width="6" height="4" rx="1.3" />
+    <rect x="11" y="10" width="6" height="7" rx="1.3" />
+  </Icon>
+);
+
+/** A small right chevron, for breadcrumbs. */
+export const ChevronRightIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m8 5 5 5-5 5" />
+  </Icon>
+);
+
 export const PlusIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M10 4.5v11M4.5 10h11" />
@@ -118,3 +162,4 @@ export const ChevronsIcon = (p: IconProps) => (
     <path d="m6.5 8 3.5-3.5L13.5 8M6.5 12l3.5 3.5 3.5-3.5" />
   </Icon>
 );
+

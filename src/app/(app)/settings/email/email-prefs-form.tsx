@@ -20,7 +20,7 @@ export function EmailPrefsForm({ initial, disabled }: { initial: EmailPrefs; dis
   const prefs = state.prefs ?? initial;
   return (
     <form action={action} className="space-y-4">
-      <fieldset disabled={disabled} className="divide-y divide-border rounded-xl border border-border bg-surface">
+      <fieldset disabled={disabled} className="divide-y divide-border rounded-xl border border-border bg-surface shadow-xs">
         <legend className="sr-only">Emails you get</legend>
         {TOPICS.map((t) => (
           <label key={t.name} className="flex cursor-pointer items-start gap-3 p-4">

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AUTOMATION_ICONS } from "@/components/shell/nav";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getRound, latestRound, listRounds } from "@/lib/automation/supplier-ordering/store";
@@ -12,6 +12,7 @@ import { currentTarget } from "@/lib/automation/purchase-invoices/service";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { OrderingWorkspace } from "./workspace";
+import { LoadingState, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Supplier ordering" };
 export const maxDuration = 60;
@@ -66,17 +67,21 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
 }
 
 export default function SupplierOrderingPage({ searchParams }: { searchParams: Promise<{ round?: string; step?: string }> }) {
+  const Icon = AUTOMATION_ICONS["supplier-ordering"]!;
   return (
     <div>
-      <Link href="/automation" className="text-sm text-muted hover:text-foreground">
-        ← Automation
-      </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight">Supplier ordering</h1>
-      <p className="mt-1 max-w-2xl text-sm text-muted">
-        Pull today&apos;s open sales orders from Business Central, or upload the sleeping orders file. Sawwi takes off what is already in stock, invoiced by suppliers and on open purchase orders in Business Central,
-        and shows what is left to order, item by item and location by location. Then ask your suppliers for prices on it. Nothing is written to the ERP.
-      </p>
-      <Suspense fallback={<p className="mt-6 text-muted">Loading today&apos;s order…</p>}>
+      <PageHeader
+        back={{ href: "/automation", label: "Automation" }}
+        icon={<Icon className="size-5" />}
+        title="Supplier ordering"
+        description={
+          <>
+          Pull today&apos;s open sales orders from Business Central, or upload the sleeping orders file. Sawwi takes off what is already in stock, invoiced by suppliers and on open purchase orders in Business Central,
+          and shows what is left to order, item by item and location by location. Then ask your suppliers for prices on it. Nothing is written to the ERP.
+          </>
+        }
+      />
+      <Suspense fallback={<LoadingState label="Loading today’s order…" />}>
         <Workspace searchParams={searchParams} />
       </Suspense>
     </div>

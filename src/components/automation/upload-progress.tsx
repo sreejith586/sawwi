@@ -51,7 +51,7 @@ export function UploadProgress({ items, startedAt, parallel }: { items: UploadIt
   const [open, setOpen] = useState(items.length <= 5);
 
   return (
-    <div className="mt-3 rounded-xl border border-border bg-surface p-4 text-sm" role="status" aria-live="polite">
+    <div className="mt-3 rounded-xl border border-border bg-surface shadow-xs p-4 text-sm" role="status" aria-live="polite">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-medium">
           {done} of {items.length} invoice{items.length === 1 ? "" : "s"} read

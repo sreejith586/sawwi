@@ -9,6 +9,7 @@ import { listCustomTemplates } from "@/lib/runs/store";
 import { CustomTemplates } from "./custom-templates";
 import { GenericSetup } from "./generic-setup";
 import { TemplateGallery } from "./template-gallery";
+import { LoadingState, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Templates" };
 
@@ -17,7 +18,7 @@ async function Gallery() {
   // src/proxy.ts sends visitors without a profile to onboarding; this is the fallback.
   if (!profile) {
     return (
-      <p className="mt-4 text-muted">
+      <p className="text-muted">
         <Link href="/onboarding" className="font-medium underline decoration-border underline-offset-4 hover:decoration-foreground">
           Set up your profile
         </Link>{" "}
@@ -35,10 +36,12 @@ async function Gallery() {
 
   return (
     <>
-      <p className="mt-1 text-muted">
-        Pick a reconciliation to start. {recommended.length} fit {profile.company}: selling via {sellsOn.join(", ")} in{" "}
-        {profile.countries.map((c) => labelOf(COUNTRIES, c)).join(", ")}.{" "}
-        <Link href="/onboarding" className="font-medium underline decoration-border underline-offset-4 hover:decoration-foreground">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-brand/15 bg-brand-soft/60 px-4 py-2.5 text-sm">
+        <span>
+          <strong className="font-semibold">{recommended.length}</strong> fit {profile.company}: selling via {sellsOn.join(", ")} in{" "}
+          {profile.countries.map((c) => labelOf(COUNTRIES, c)).join(", ")}.
+        </span>
+        <Link href="/onboarding" className="font-medium text-brand underline decoration-brand/30 underline-offset-4 hover:decoration-brand">
           Edit profile
         </Link>
       </p>
@@ -57,8 +60,8 @@ async function Gallery() {
 export default function TemplatesPage() {
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">Templates</h1>
-      <Suspense fallback={<p className="mt-4 text-muted">Loading your templates…</p>}>
+      <PageHeader title="Templates" description="Pick a reconciliation to start." />
+      <Suspense fallback={<LoadingState label="Loading your templates…" />}>
         <Gallery />
       </Suspense>
     </div>

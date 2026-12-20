@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -8,6 +7,7 @@ import { getMasterData } from "@/lib/automation/purchase-invoices/store";
 import { llmAvailable } from "@/lib/mapping/llm";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { Review } from "./review";
+import { BackLink, LoadingState } from "@/components/ui";
 
 /** OCR of a scan plus an AI reading (D-69) can take a while; this covers the server actions on the page too. */
 export const maxDuration = 300;
@@ -57,10 +57,8 @@ async function Workspace({ params }: { params: Promise<{ id: string }> }) {
 export default function PurchaseInvoicePage(props: PageProps<"/automation/purchase-invoices/[id]">) {
   return (
     <div>
-      <Link href="/automation/purchase-invoices" className="text-sm text-muted hover:text-foreground">
-        ← Purchase invoices
-      </Link>
-      <Suspense fallback={<p className="mt-6 text-muted">Loading the invoice…</p>}>
+      <BackLink href="/automation/purchase-invoices" label="Purchase invoices" className="mb-4 md:hidden" />
+      <Suspense fallback={<LoadingState label="Loading the invoice…" />}>
         <Workspace params={props.params} />
       </Suspense>
     </div>

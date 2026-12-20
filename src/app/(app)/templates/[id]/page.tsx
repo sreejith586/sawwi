@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { startRun } from "@/app/actions/runs";
 import { ScheduleForm } from "@/components/schedules/schedule-form";
-import { buttonClass } from "@/components/ui";
+import { BackLink, buttonClass, LoadingState } from "@/components/ui";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { cadenceLabel, defaultRule } from "@/lib/schedules/due";
 import { listSchedules } from "@/lib/schedules/store";
@@ -24,7 +24,7 @@ export async function generateMetadata(props: PageProps<"/templates/[id]">): Pro
 
 export default function TemplatePage(props: PageProps<"/templates/[id]">) {
   return (
-    <Suspense fallback={<p className="text-muted">Loading template…</p>}>
+    <Suspense fallback={<LoadingState label="Loading template…" />}>
       <TemplateDetail params={props.params} />
     </Suspense>
   );
@@ -37,11 +37,9 @@ async function TemplateDetail({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <Link href="/templates" className="text-sm text-muted hover:text-foreground">
-        ← Templates
-      </Link>
+      <BackLink href="/templates" label="Templates" className="mb-4 md:hidden" />
 
-      <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
             <span>{GROUP_LABELS[template.group]}</span>
@@ -49,7 +47,7 @@ async function TemplateDetail({ params }: { params: Promise<{ id: string }> }) {
             <span>Usually run {FREQUENCY_LABELS[template.frequency].toLowerCase()}</span>
             {template.featured && <span className="rounded-full border border-border px-2 py-0.5 font-medium">Edge case</span>}
           </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">{template.title}</h1>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-balance sm:text-[1.75rem] sm:leading-9">{template.title}</h1>
           <p className="mt-1.5 max-w-2xl text-sm text-muted">{template.summary}</p>
         </div>
         <form action={startRun.bind(null, template.id)}>
@@ -64,10 +62,10 @@ async function TemplateDetail({ params }: { params: Promise<{ id: string }> }) {
       </Suspense>
 
       <section className="mt-10">
-        <h2 className="text-sm font-semibold">Files you&apos;ll upload</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight">Files you&apos;ll upload</h2>
         <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {template.sources.map((s, i) => (
-            <div key={s.key} className="rounded-xl border border-border bg-surface p-5">
+            <div key={s.key} className="rounded-xl border border-border bg-surface shadow-xs p-5">
               <div className="flex items-start gap-3">
                 <span className="tabular grid size-6 shrink-0 place-items-center rounded-full border border-border bg-surface-muted text-xs font-semibold text-muted">
                   {i + 1}
@@ -88,7 +86,7 @@ async function TemplateDetail({ params }: { params: Promise<{ id: string }> }) {
 
       <section className="mt-10">
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="text-sm font-semibold">Columns Sawwi looks for</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">Columns Sawwi looks for</h2>
           <p className="text-xs text-muted">Names don&apos;t need to match. Sawwi maps them and remembers next time.</p>
         </div>
         <SpecTable templateId={template.id} rows={specRows(template)} />
@@ -96,8 +94,8 @@ async function TemplateDetail({ params }: { params: Promise<{ id: string }> }) {
 
       <section className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div>
-          <h2 className="text-sm font-semibold">What Sawwi checks</h2>
-          <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-surface">
+          <h2 className="text-[15px] font-semibold tracking-tight">What Sawwi checks</h2>
+          <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-surface shadow-xs">
             {template.checks.map((c) => (
               <li key={c.id} className="flex gap-3 p-4">
                 <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted" />
@@ -110,7 +108,7 @@ async function TemplateDetail({ params }: { params: Promise<{ id: string }> }) {
           </ul>
         </div>
         <div>
-          <h2 className="text-sm font-semibold">You get</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">You get</h2>
           <ul className="mt-3 space-y-2">
             {template.outputs.map((o) => (
               <li key={o} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">
@@ -132,7 +130,7 @@ async function TemplateSchedule({ template }: { template: Template }) {
   const canEdit = canRun(session.access);
   if (!canEdit && existing.length === 0) return null;
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-4 py-3">
+    <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface shadow-xs px-4 py-3">
       {existing.length > 0 && (
         <p className="text-sm">
           <span className="text-muted">Scheduled:</span> {existing.map((s) => `${cadenceLabel(s)}${s.paused ? " (paused)" : ""}`).join(" · ")}{" "}

@@ -88,7 +88,7 @@ export function Report({ runId, report, onExplain }: { runId: string; report: Re
 
 function Tile({ label, value, tone, children }: { label: string; value: string; tone: string; children?: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="rounded-xl border border-border bg-surface shadow-xs p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted">{label}</p>
       <p className={`mt-1.5 text-2xl font-semibold tracking-tight tabular ${tone}`}>{value}</p>
       {children}
@@ -98,7 +98,7 @@ function Tile({ label, value, tone, children }: { label: string; value: string; 
 
 function Card({ title, actions, children, id }: { title: string; actions?: React.ReactNode; children: React.ReactNode; id?: string }) {
   return (
-    <div id={id} className="scroll-mt-6 overflow-hidden rounded-xl border border-border bg-surface">
+    <div id={id} className="scroll-mt-6 overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
         <h3 className="mr-auto text-sm font-semibold">{title}</h3>
         {actions}

@@ -3,44 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { AutomationIcon, CalendarIcon, CloseIcon, HomeIcon, InboxIcon, PanelIcon, PlusIcon, RunsIcon, TemplatesIcon } from "@/components/icons";
+import { CloseIcon, PanelIcon, PlusIcon } from "@/components/icons";
 import { toggleSidebar } from "@/lib/sidebar";
 import { LogoLockup } from "@/components/brand/logo";
+import { activeHref, NAV_GROUPS } from "./nav";
 
 // Left navigation. Desktop: sticky panel that collapses to an icon rail (button or ⌘/Ctrl+B).
 // Phone: off-canvas drawer opened from the top bar. Both states live on <html> as data
 // attributes, so the sidebar, the top bar and the CSS agree without shared React state.
+// The groups and items are in nav.ts (D-122): each live automation has its own entry.
 
 export function setNavOpen(open: boolean) {
   if (open) document.documentElement.dataset.navOpen = "";
   else delete document.documentElement.dataset.navOpen;
 }
-
-type NavItem = { href: string; label: string; icon: (p: { className?: string }) => ReactNode };
-
-// Reconcile and Automate are peers (D-60): each has its own group.
-const GROUPS: { heading: string; items: NavItem[] }[] = [
-  {
-    heading: "Workspace",
-    items: [
-      { href: "/home", label: "Home", icon: HomeIcon },
-      { href: "/inbox", label: "Inbox", icon: InboxIcon },
-    ],
-  },
-  {
-    heading: "Reconcile",
-    items: [
-      { href: "/runs", label: "Reconciliations", icon: RunsIcon },
-      { href: "/templates", label: "Templates", icon: TemplatesIcon },
-      { href: "/schedules", label: "Schedules", icon: CalendarIcon },
-    ],
-  },
-  {
-    heading: "Automate",
-    items: [{ href: "/automation", label: "Automation", icon: AutomationIcon }],
-  },
-];
-const NAV = GROUPS.flatMap((g) => g.items);
 
 /** Tooltip shown next to an icon while the sidebar is collapsed (the label itself is sr-only then). */
 function RailTip({ children }: { children: ReactNode }) {
@@ -55,15 +31,15 @@ function RailTip({ children }: { children: ReactNode }) {
 }
 
 const itemClass =
-  "group/item relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 collapsed:justify-center collapsed:px-0";
+  "group/item relative flex h-9 items-center gap-2.5 md:h-8 rounded-lg px-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 collapsed:h-9 collapsed:justify-center collapsed:px-0";
 
 /** Plain markup, so it can render as the Suspense fallback before the pathname is known. */
 export function NavItems({ active }: { active?: string | null }) {
   return (
-    <div className="space-y-4">
-      {GROUPS.map((group) => (
+    <div className="space-y-5 collapsed:space-y-3">
+      {NAV_GROUPS.map((group) => (
         <div key={group.heading}>
-          <p className="mb-1.5 px-2.5 text-[11px] font-medium uppercase tracking-wide text-muted collapsed:sr-only">{group.heading}</p>
+          <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted/80 collapsed:sr-only">{group.heading}</p>
           <ul className="space-y-0.5">
             {group.items.map(({ href, label, icon: Icon }) => {
               const on = active === href;
@@ -72,7 +48,7 @@ export function NavItems({ active }: { active?: string | null }) {
                   <Link
                     href={href}
                     aria-current={on ? "page" : undefined}
-                    className={`${itemClass} ${on ? "bg-brand-soft font-medium text-foreground [&>svg]:text-brand" : "text-muted hover:bg-surface-muted/60 hover:text-foreground"}`}
+                    className={`${itemClass} ${on ? "bg-surface-muted font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)] [&>svg]:text-brand" : "text-muted hover:bg-surface-muted/70 hover:text-foreground"}`}
                   >
                     <Icon />
                     <span className="truncate collapsed:sr-only">{label}</span>
@@ -90,9 +66,7 @@ export function NavItems({ active }: { active?: string | null }) {
 
 /** usePathname() is request data, so this sits in <Suspense> with <NavItems /> as the fallback. */
 export function ActiveNavItems() {
-  const pathname = usePathname();
-  const active = NAV.find((n) => pathname === n.href || pathname.startsWith(`${n.href}/`))?.href ?? null;
-  return <NavItems active={active} />;
+  return <NavItems active={activeHref(usePathname())} />;
 }
 
 export function Sidebar({ nav, footer }: { nav: ReactNode; footer: ReactNode }) {
@@ -153,11 +127,11 @@ export function Sidebar({ nav, footer }: { nav: ReactNode; footer: ReactNode }) 
           </Link>
         </div>
 
-        <nav className="mt-5 px-3 collapsed:px-2.5" aria-label="Sections">
+        <nav className="mt-5 min-h-0 flex-1 overflow-y-auto px-3 pb-4 collapsed:px-2.5" aria-label="Sections">
           {nav}
         </nav>
 
-        <div className="mt-auto border-t border-border p-2">{footer}</div>
+        <div className="shrink-0 border-t border-border p-2">{footer}</div>
       </aside>
     </>
   );

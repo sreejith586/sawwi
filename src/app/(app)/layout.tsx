@@ -69,7 +69,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <PlanBanner />
         </Suspense>
         {/* The full width of the screen: queues, reviews and reports use it (D-95). Prose keeps its own reading width. */}
-        <main className="w-full min-w-0 flex-1 px-4 py-8 sm:px-8 sm:py-10">{children}</main>
+        <main className="w-full min-w-0 flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-8 lg:px-10">{children}</main>
       </div>
       <ChatPanel />
     </div>

@@ -53,7 +53,7 @@ export function PushDialog(props: { open: boolean; target: string; items: PushIt
         e.preventDefault();
         if (!props.busy) props.onCancel();
       }}
-      className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/40"
+      className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-xl border border-border bg-surface p-0 text-foreground shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-[2px]"
     >
       <div className="p-5">
         <h2 className="text-base font-semibold">
@@ -156,7 +156,7 @@ export function ConfirmPushDialog(props: {
         e.preventDefault();
         if (!props.busy) props.onCancel();
       }}
-      className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-black/40"
+      className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-xl border border-border bg-surface p-0 text-foreground shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-[2px]"
     >
       <div className="p-5">
         <h2 className="text-base font-semibold">{props.title}</h2>

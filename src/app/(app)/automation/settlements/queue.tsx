@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { ConfirmPushDialog, money, ResultList, StatusPill, type Status } from "@/components/automation/shared";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, dropzoneClass, emptyNoticeClass, segmentClass, segmentGroupClass, UploadGlyph } from "@/components/ui";
 import {
   approveSettlementsAction,
   captureSettlementSampleAction,
@@ -99,7 +99,7 @@ function AccountsPanel(props: Pick<Props, "settings" | "buckets" | "erp" | "canE
     });
 
   return (
-    <section className="rounded-xl border border-border bg-surface">
+    <section className="rounded-xl border border-border bg-surface shadow-xs">
       <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span className="font-medium">Accounts and posting</span>
         <span className={`text-xs ${missing ? "text-warn" : "text-muted"}`}>
@@ -330,9 +330,10 @@ export function SettlementQueue(props: Props) {
               e.preventDefault();
               void upload([...e.dataTransfer.files]);
             }}
-            className="flex cursor-pointer flex-col items-center rounded-xl border border-dashed border-border p-8 text-center hover:bg-surface-muted/50"
+            className={dropzoneClass}
           >
             <input ref={fileRef} type="file" accept={ACCEPT} multiple className="sr-only" disabled={Boolean(uploading)} onChange={(e) => void upload([...(e.target.files ?? [])])} />
+            <UploadGlyph />
             <span className="font-medium">Drop settlement reports here, or click to choose</span>
             <span className="mt-1 text-sm text-muted">As the marketplace exports them: Amazon flat files (.txt), CSV, Excel or PDF. A file with several settlements gives one journal each.</span>
           </label>
@@ -361,9 +362,9 @@ export function SettlementQueue(props: Props) {
 
       <section>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-border p-0.5" role="tablist" aria-label="Filter settlements">
+          <div className={segmentGroupClass} role="tablist" aria-label="Filter settlements">
             {FILTERS.map((f) => (
-              <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)} className={`rounded-md px-3 py-1 text-sm ${filter === f.id ? "bg-brand-soft font-medium text-foreground" : "text-muted hover:text-foreground"}`}>
+              <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)} className={segmentClass(filter === f.id)}>
                 {f.label} <span className="text-xs text-muted">{counts[f.id]}</span>
               </button>
             ))}
@@ -397,9 +398,9 @@ export function SettlementQueue(props: Props) {
         )}
 
         {shown.length === 0 ? (
-          <p className="mt-6 rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted">{props.rows.length === 0 ? "No settlements yet." : "Nothing here."}</p>
+          <p className={emptyNoticeClass}>{props.rows.length === 0 ? "No settlements yet." : "Nothing here."}</p>
         ) : (
-          <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface">
+          <div className="mt-3 overflow-x-auto rounded-xl border border-border bg-surface shadow-xs">
             <table data-clarity-mask="True" className="w-full min-w-[52rem] text-sm">
               <thead className="bg-surface-muted text-left text-xs text-muted">
                 <tr>

@@ -75,7 +75,7 @@ export function PhotoPages({ disabled, onReady }: { disabled: boolean; onReady: 
   const busy = disabled || preparing;
 
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="rounded-xl border border-border bg-surface shadow-xs p-4">
       {/* No `multiple` on the camera input: Android Chrome ignores `capture` with it and opens the file chooser. */}
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} onChange={(e) => (add(e.target.files), (e.target.value = ""))} />
       <input ref={galleryRef} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} onChange={(e) => (add(e.target.files), (e.target.value = ""))} />

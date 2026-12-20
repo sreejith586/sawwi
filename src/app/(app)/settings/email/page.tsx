@@ -5,6 +5,7 @@ import { emailEnabled } from "@/lib/email/send";
 import { getEmailPrefs } from "@/lib/email/store";
 import { getCurrentSession } from "@/lib/saas/session";
 import { EmailPrefsForm } from "./email-prefs-form";
+import { LoadingState } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Email" };
 
@@ -31,7 +32,7 @@ async function Prefs() {
 
 export default function EmailSettingsPage() {
   return (
-    <Suspense fallback={<p className="text-muted">Loading…</p>}>
+    <Suspense fallback={<LoadingState label="Loading…" />}>
       <Prefs />
     </Suspense>
   );
