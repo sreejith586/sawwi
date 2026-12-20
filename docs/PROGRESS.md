@@ -26,11 +26,9 @@ _Updated in every commit. Newest first within each section._
 | Delete a PR's Neon preview database when it closes (D-59) | `ci/neon-preview-cleanup` | #39 | Magento↔BC session |
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
-| Supplier ordering: AI-drafted supplier emails (D-120) | `feature/supplier-ordering-ai-drafts` | #77 (merged) | Supplier ordering session |
-| Inbox: work email by rule, routed to the automations, Didn't come in, Find an email (D-121) | `feature/inbox` (stacked on #77) | #78 (merged) | Supplier ordering session |
-| Modern UI across the signed-in app (D-122) | `feature/modern-ui` | this PR | Modern UI session |
+| The Inbox across the app (D-121) and agent files (D-123) | `feature/inbox-journey-agent-files` | this PR | Supplier ordering session |
 
-Merged on 20 Dec 2026: each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
+Merged on 20 Dec 2026: modern UI (D-122, #79); AI-drafted supplier emails (D-120, #77); the Inbox (D-121, #78); each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
 
 Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67); demand from BC sales orders and the Aramex correction (D-111, #68); price requests and returned sheets (D-112, #69); pick suppliers, confirm, order sheets and BC PO workbook (D-113, #70); supplier mail through Gmail (D-114, #71); each user's own Gmail (D-115, #72).
 
