@@ -15,7 +15,7 @@ import type { Template } from "@/lib/templates/types";
 import { bounds, type DateRange } from "./range";
 import { codRec, invoiceRec, runRec, settlementRec, type InboxRecs, type Records, type RoundRec } from "./records";
 
-// Reads the workspace's stores for a period into plain records (D-124). Every query is scoped by the
+// Reads the workspace's stores for a period into plain records (D-125). Every query is scoped by the
 // workspace key and the period; the Inbox part is the signed-in user's own mailbox only (D-115, D-121).
 // Each area is capped so a very busy workspace still loads quickly.
 
