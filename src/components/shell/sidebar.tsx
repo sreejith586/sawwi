@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { AutomationIcon, CalendarIcon, CloseIcon, HomeIcon, PanelIcon, PlusIcon, RunsIcon, TemplatesIcon } from "@/components/icons";
+import { AutomationIcon, CalendarIcon, CloseIcon, HomeIcon, InboxIcon, PanelIcon, PlusIcon, RunsIcon, TemplatesIcon } from "@/components/icons";
 import { toggleSidebar } from "@/lib/sidebar";
 import { LogoLockup } from "@/components/brand/logo";
 
@@ -29,7 +29,13 @@ const GROUPS: { heading: string; items: NavItem[] }[] = [
       { href: "/schedules", label: "Schedules", icon: CalendarIcon },
     ],
   },
-  { heading: "Automate", items: [{ href: "/automation", label: "Automation", icon: AutomationIcon }] },
+  {
+    heading: "Automate",
+    items: [
+      { href: "/automation", label: "Automation", icon: AutomationIcon },
+      { href: "/inbox", label: "Inbox", icon: InboxIcon },
+    ],
+  },
 ];
 const NAV = GROUPS.flatMap((g) => g.items);
 

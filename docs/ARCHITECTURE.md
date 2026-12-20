@@ -222,7 +222,7 @@ Vercel project `hypermax-solutions/sawwi`, functions in `fra1` (`vercel.json`) n
 
 - `jobs` table (migration 2): kind, unique key, payload, status (queued → running → done / failed), run-after time, attempts, lock expiry, result or last error.
 - `src/lib/jobs/store.ts`: queue by key (a duplicate key is a no-op), claim due jobs with `FOR UPDATE SKIP LOCKED` (a running job whose lock expired is taken again), finish, fail with retry, prune.
-- `src/lib/jobs/runner.ts`: `tick()` queues the periodic jobs for the current period (keys like `demo_reset:2026-11-07`, `cleanup_incoming:2026-11-07T10`), then runs due jobs in batches of 5 within a 45 s budget. Failures retry after 1 and 2 minutes, and fail for good after 3 attempts; an unknown kind fails at once. Handlers are idempotent.
+- `src/lib/jobs/runner.ts`: `tick()` queues the periodic jobs for the current period (keys like `demo_reset:2026-11-07`, `cleanup_incoming:2026-11-07T10`, `mailbox_pulls:2026-11-07T10:15` for the Inbox's per-mailbox pulls, D-121), then runs due jobs in batches of 5 within a 45 s budget. Failures retry after 1 and 2 minutes, and fail for good after 3 attempts; an unknown kind fails at once. Handlers are idempotent.
 - Jobs: `demo_reset` (D-32, also still checked on each demo request), `cleanup_incoming` (raw uploads over an hour old, D-39), `prune_jobs` (done jobs over 30 days), `schedule_reminders` (hourly, D-45) and `send_email` (one per message, D-45).
 - `runJobsNow(keys)` claims and runs only those jobs; a request uses it from `after()` to send an email it just queued without waiting for the next tick. A handler error with `retryable: false` fails the job at once.
 - `/api/cron/tick` is called every 15 minutes by Vercel Cron (`vercel.json`), with `Authorization: Bearer $CRON_SECRET` checked in constant time. Admin shows the last 15 jobs.
@@ -502,9 +502,51 @@ Reconciliation checks work after it's done; Automation does the work: a document
    - **Netting:** `confirmedOn` gives `pushedAt`; "ordered today" ends at the first pull after it.
    - **Page:** `orders.tsx` has the `PushConfirm` step and `ErpStatus` on each card.
    - **Mock:** the mock Business Central accepts purchase orders and lists them with its own, and has `currencies`. The demo's mock state is on `globalThis`.
-10. **Page** (`workspace.tsx`): four-step header (each step links once prices are asked for), sources (file, open POs with the shared `PullOpenPos`, invoices), settings, tiles, filters, search, the item table with a coverage bar and a per-line breakdown, the Excel button. Viewers see and download; edits need edit rights; starting a round goes through `runBlocker()`.
+10. **Mail:** a supplier's reply in a round is read through the Inbox's supplier ordering router; `mail.syncMail` delegates to the Inbox's pull (section 10a).
+11. **Page** (`workspace.tsx`): four-step header (each step links once prices are asked for), sources (file, open POs with the shared `PullOpenPos`, invoices), settings, tiles, filters, search, the item table with a coverage bar and a per-line breakdown, the Excel button. Viewers see and download; edits need edit rights; starting a round goes through `runBlocker()`.
 
 **Tests:** `erp-push.test.ts` (D-116): the demo (preview names the company and orders; nothing before confirming; create one, then all, the first not twice; withdraw refused; after a pull the orders are open POs counted once; before a pull, ordered today), and a workspace (problems for an unknown item and location shown and skipped; header with USD on an AED company, Comment line with the ref, item line with locationId; the BC link; a lost answer found by its ref, not created twice; a changed order refused; a read-only app told so, the workbook still there). The supplier-ordering test files pin the clock to 17 Dec 2026. `mail.test.ts` (D-114): raw messages, the Gmail connector against the mock (offline sign-in, kept refresh token, scope check, message shape, HTML to text), the demo end to end (older threads outside the round, drafts that send nothing, edit, approve each in a new thread, replies read: two sheets in and Al Noor's body read and used by a person, a follow-up in its thread, order drafts in the RFQ threads, one sent, a changed order refused, a reply draft, wipe), and a workspace (a Sandbox Gmail connection in a Production workspace, the RFQ sheet sent through it, the AI reader called once per message, nothing counting until used). `orders.test.ts` (D-113): conversion and lowest price, splits and short, expired/minimum/no-rate skipped, ties, choices (minimum ordered, not today), groups and hash, PO refs, the demo end to end (allocation from sample replies, a choice, confirm, a change withdrawing it, re-confirm, all four downloads, BC workbook columns, "ordered today" in round 2 and its end after a pull, no demo email, wipe), and a workspace (no-rate blocks confirming, rates cleaned, order email with reply-to and attachment, sent ones not resent, EUR currency code). `pricing.test.ts` (D-112): lines asked, line refs, price and date cells, reply matching by ref, item and barcode, notes, supplier input, the demo end to end (ask, sheets, a filled sheet read back, the wrong supplier refused, sample replies, typed prices, Prices Excel, no demo email, wipe) and a workspace (email with reply-to and attachment, sent myself, a supplier added later, a sheet matched by file name). `supplier-ordering.test.ts`: the file reader, the netting rule (invoice counted once, cut-off, locations, stock switch, item and location matching), file names, BC lines with locations, and the demo flow end to end (pull, sample, numbers, settings re-net, Excel sheets, replace, workspace scoping, wipe).
+
+## 10a. Inbox (D-121)
+
+Each user's own mailbox (D-115), with only the email about the workspace's work. Code in `src/lib/inbox/`; migration 21.
+
+- **Mailbox** (`mailbox.ts`): `mailSource` and `openMailbox`, the demo's mock or the user's own Gmail; `InboxError`.
+- **Rules** (`rules.ts`, pure):
+  - `counterpartyIndex` holds suppliers (addresses and own domains), couriers, marketplaces and contacts from the rules, and the built-in `WELL_KNOWN` senders.
+  - `inboxQueries` builds the Gmail searches, all `after:` the window:
+    - counterparties;
+    - well-known senders, with a file or remittance-word filter;
+    - refs;
+    - words;
+    - labels;
+    - possibly relevant (file plus word).
+  - `classifyThread` decides thread, ref, counterparty, rule or candidate, and what it's tied to.
+- **Store** (`store.ts`):
+  - messages in `ordering_mail` (match reason, counterparty, read state);
+  - `mailbox_syncs` (the pull log) and `mailbox_misses` (Didn't come in);
+  - `inbox_routes` (where each email or file went);
+  - `inbox_settings` (the rules; the demo has its own defaults);
+  - refs from supplier ordering, COD, settlements and purchase invoices.
+- **Routing** (`routing.ts`):
+  - a registry of routers (`id`, `label`, `takes: file | email`, `match`, `route`) for purchase invoices, COD, settlements and supplier ordering; a new automation adds one (`registerRouter`);
+  - `suggestionsFor` picks one destination per file and per email;
+  - `routeTo` fetches the attachment, runs the capture, and records the route (or the failure, as a miss).
+- **Engine** (`inbox.ts`):
+  - **`pullMailbox`:** the window is the last full pull minus two days (30 days the first time); it lists thread ids per search, then reads each thread on its own (`takeThread`). Each thread is saved with reason and counterparty, linked to a ref's record, possibly checked by AI (`check-ai.ts`), and its certain destinations are routed (`autoRoute`). A failure goes to the misses, and there's one log row per pull.
+  - **Other functions:** `retryMiss`/`retryAllMisses`, `sendTo`, `findEmails`, `pullThisIn`, `addSenderToSupplier`/`addSenderToRules`, `inboxView`, `openThread`, `setThread` (dismiss or keep), `threadFacts` (for replies), `queueMailboxPulls`/`runMailboxPull` (the jobs runner's `mailbox_pulls` and `mailbox_pull`).
+- **Replies:**
+  - `mail.draftReply` adds `threadFacts` (counterparty and the routed records' facts) to D-120's facts, and `checkDraft` allows their figures;
+  - `mail.draftNewEmail` writes to a supplier or any address;
+  - the drafts live in `ordering_drafts` and are sent by Approve and send.
+- **Page:** `/inbox` (`app/(app)/inbox`):
+  - **Threads,** reusing `mail.tsx`'s `Thread` and `DraftCard`, with the Where it goes panel;
+  - **Didn't come in;**
+  - **Find an email;**
+  - **Pull log;**
+  - **Rules.**
+  - Actions are in `actions/inbox.ts`.
+- **Agent:** `agent/inbox-tools.ts` (`inbox_*`).
 
 ## 11. Chat agent (D-96, D-118)
 

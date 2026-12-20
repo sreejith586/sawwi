@@ -45,6 +45,13 @@ export const AutomationIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const InboxIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 11.5 5.5 4h9l2.5 7.5V16H3z" />
+    <path d="M3 11.5h4l1 2h4l1-2h4" />
+  </Icon>
+);
+
 export const InvoiceIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M5 2.8h7.5L15.5 6v11.2H5z" />

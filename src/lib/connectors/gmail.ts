@@ -195,14 +195,17 @@ export const gmail: Connector<GmailCredentials> = {
 
   mailbox: {
     async threads(creds, query, max, deps) {
-      const list = await call(creds, deps, `/threads?${new URLSearchParams({ q: query, maxResults: String(Math.min(max, 100)) })}`);
-      const ids = ((list.threads as Doc[] | undefined) ?? []).map((t) => String(t.id));
       const out: MailMessage[][] = [];
-      for (const id of ids) {
-        const t = await call(creds, deps, `/threads/${encodeURIComponent(id)}?format=full`);
-        out.push(((t.messages as Doc[] | undefined) ?? []).map((m) => toMailMessage(m, creds.email)));
-      }
+      for (const id of await gmail.mailbox!.listThreads(creds, query, max, deps)) out.push(await gmail.mailbox!.thread(creds, id, deps));
       return out;
+    },
+    async listThreads(creds, query, max, deps) {
+      const list = await call(creds, deps, `/threads?${new URLSearchParams({ q: query, maxResults: String(Math.min(max, 100)) })}`);
+      return ((list.threads as Doc[] | undefined) ?? []).map((t) => String(t.id));
+    },
+    async thread(creds, id, deps) {
+      const t = await call(creds, deps, `/threads/${encodeURIComponent(id)}?format=full`);
+      return ((t.messages as Doc[] | undefined) ?? []).map((m) => toMailMessage(m, creds.email));
     },
     async attachment(creds, messageId, attachmentId, deps) {
       const a = await call(creds, deps, `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`);

@@ -611,7 +611,17 @@ export type StoredMail = {
   results: SheetResult[] | null;
   ai: AiMailReading | null;
   aiAt: string | null;
+  /** Why it came in (D-121): a known counterparty's address or domain, a thread Sawwi sent in, one of our refs, an Inbox rule, a possibly relevant email, or pulled in by hand. */
+  matchReason: MatchReason | null;
+  /** Who it's with (D-121): a supplier, courier, marketplace or payment provider, or a contact from the Inbox rules. */
+  counterpartyKind: CounterpartyKind | null;
+  counterpartyName: string | null;
+  /** When the mailbox's owner opened its thread in the Inbox. */
+  readAt: string | null;
 };
+
+export type MatchReason = "counterparty" | "thread" | "ref" | "rule" | "candidate" | "manual" | "dismissed";
+export type CounterpartyKind = "supplier" | "courier" | "marketplace" | "contact";
 
 const toMail = (r: AnyRow): StoredMail => ({
   messageId: String(r.message_id),
@@ -633,13 +643,17 @@ const toMail = (r: AnyRow): StoredMail => ({
   results: r.result_json ? (JSON.parse(String(r.result_json)) as SheetResult[]) : null,
   ai: r.ai_json ? (JSON.parse(String(r.ai_json)) as AiMailReading) : null,
   aiAt: r.ai_at ? String(r.ai_at) : null,
+  matchReason: r.match_reason ? (String(r.match_reason) as MatchReason) : null,
+  readAt: r.read_at ? String(r.read_at) : null,
+  counterpartyKind: r.counterparty_kind ? (String(r.counterparty_kind) as CounterpartyKind) : null,
+  counterpartyName: r.counterparty_name ? String(r.counterparty_name) : null,
 });
 
 /** Saves a message the first time it's seen; true when it's new. Links (supplier, round) are refreshed either way. */
-export async function saveMail(orgKey: string, m: Omit<StoredMail, "results" | "ai" | "aiAt">): Promise<boolean> {
+export async function saveMail(orgKey: string, m: Omit<StoredMail, "results" | "ai" | "aiAt" | "matchReason" | "readAt" | "counterpartyKind" | "counterpartyName"> & { matchReason?: MatchReason | null; counterpartyKind?: CounterpartyKind | null; counterpartyName?: string | null }): Promise<boolean> {
   const r = await getDb().run(
-    `INSERT INTO ordering_mail (org_key, message_id, connection_id, thread_id, rfc_id, from_addr, from_name, to_addrs, subject, sent_at, snippet, body, attachments_json, outgoing, supplier_id, round_id, rfq_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (org_key, message_id) DO NOTHING`,
+    `INSERT INTO ordering_mail (org_key, message_id, connection_id, thread_id, rfc_id, from_addr, from_name, to_addrs, subject, sent_at, snippet, body, attachments_json, outgoing, supplier_id, round_id, rfq_id, created_at, match_reason, read_at, counterparty_kind, counterparty_name)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (org_key, message_id) DO NOTHING`,
     orgKey,
     m.messageId,
     m.connectionId,
@@ -658,6 +672,11 @@ export async function saveMail(orgKey: string, m: Omit<StoredMail, "results" | "
     m.roundId,
     m.rfqId,
     now(),
+    m.matchReason ?? null,
+    // Sawwi's own sent messages start read.
+    m.outgoing ? now() : null,
+    m.counterpartyKind ?? null,
+    m.counterpartyName ?? null,
   );
   if (r.changes === 0)
     await getDb().run(
