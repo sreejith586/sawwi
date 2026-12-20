@@ -8,6 +8,7 @@ import { ThemeScope } from "@/components/shell/theme-scope";
 import { TopBar } from "@/components/shell/top-bar";
 import { labelOf, ROLES } from "@/lib/profile/options";
 import { getCurrentSession } from "@/lib/saas/session";
+import { inboxUnread } from "@/lib/inbox/inbox";
 
 // Signed-in app: left sidebar, top bar and the right chat panel around every page except onboarding.
 
@@ -36,6 +37,13 @@ async function AccountMenu() {
   );
 }
 
+/** The nav, with the Inbox's unread count for the signed-in user's own mailbox (D-121). */
+async function CountedNavItems() {
+  const session = await getCurrentSession();
+  const unread = session ? await inboxUnread(session.org.key, session.user.id) : 0;
+  return <ActiveNavItems counts={{ "/inbox": unread }} />;
+}
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     // Everything signed in is client data: Clarity masks all of it, not only inputs (D-97).
@@ -45,7 +53,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Sidebar
         nav={
           <Suspense fallback={<NavItems />}>
-            <ActiveNavItems />
+            <CountedNavItems />
           </Suspense>
         }
         footer={

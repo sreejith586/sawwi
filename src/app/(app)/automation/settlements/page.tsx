@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AUTOMATION_ICONS } from "@/components/shell/nav";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -72,6 +73,13 @@ export default function SettlementsPage() {
           Upload settlement reports from Amazon, Noon or any marketplace (CSV, Excel or PDF). Sawwi turns each settlement into one balanced journal entry: sales,
           refunds, fees, VAT on fees and ads on their accounts, and the payout on your clearing account. Review, approve, then download CSV or add the lines to a
           Business Central journal batch, unposted.
+            <span className="mt-2 block text-xs">
+              ✉ Marketplaces&apos; settlement reports that reach your connected Gmail come here on their own through your{" "}
+              <Link href="/inbox" className="text-brand underline underline-offset-2">
+                Inbox
+              </Link>
+              , or send them here from it in one click.
+            </span>
           </>
         }
       />

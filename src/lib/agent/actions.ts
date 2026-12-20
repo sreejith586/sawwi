@@ -23,7 +23,9 @@ export type InvoiceActionKind = "approve" | "confirm_match" | "push" | "read_wit
 export type OrderingActionKind = "send_drafts" | "email_price_requests" | "email_orders" | "confirm_orders" | "create_in_business_central";
 /** COD remittances and marketplace settlements (D-118): approve, or push to Business Central. */
 export type PostingActionKind = "cod_approve" | "cod_push" | "settlement_approve" | "settlement_push";
-export type ActionKind = InvoiceActionKind | OrderingActionKind | PostingActionKind;
+/** The Inbox (D-121): send drafts written in the user's own Inbox, outside any supplier-ordering round. */
+export type InboxActionKind = "inbox_send";
+export type ActionKind = InvoiceActionKind | OrderingActionKind | PostingActionKind | InboxActionKind;
 /** One thing the card lists: an invoice, or for supplier ordering a draft, price request or order. `href` is its page. */
 export type ActionInvoice = { id: string; label: string; total: string; hash: string; note?: string; href?: string };
 export type AgentAction = {
@@ -168,6 +170,7 @@ export async function decide(orgKey: string, userId: string, id: string, decisio
 async function run(orgKey: string, userId: string, a: AgentAction, opts: DecideOptions): Promise<{ label: string; ok: boolean; message: string }[]> {
   if (isOrderingKind(a.kind)) return runOrdering(orgKey, userId, a, opts);
   if (isPostingKind(a.kind)) return runPosting(orgKey, userId, a);
+  if (a.kind === "inbox_send") return runInboxSend(orgKey, userId, a);
   const ids = a.invoices.map((i) => i.id);
   const bulk = (rs: invoices.BulkResult[], ok: string) => rs.map((x) => ({ label: x.id, ok: x.ok, message: x.message ?? (x.ok ? ok : "Not done.") }));
   switch (a.kind) {
@@ -432,4 +435,51 @@ async function runPosting(orgKey: string, userId: string, a: AgentAction) {
     case "settlement_push":
       return bulk(await settlements.pushMany(orgKey, items, userId), "Pushed.");
   }
+}
+
+// ─── The Inbox (D-121) ─────────────────────────────────────────────────────
+
+/** A card to send drafts from the user's own Inbox (replies in a thread, new emails), each from their Gmail as written. */
+export async function proposeInboxSend(orgKey: string, userId: string, draftIds: string[]): Promise<AgentAction> {
+  const ids = [...new Set(draftIds)];
+  if (!ids.length) throw new OrderingError("Name the drafts to send (their ids from inbox_thread or inbox_threads).");
+  if (ids.length > 20) throw new OrderingError("At most 20 emails in one card.");
+  if (!(await mail.mailSource(orgKey, userId))) throw new OrderingError(mail.NO_MAILBOX);
+  const items: ActionInvoice[] = [];
+  for (const id of ids) {
+    const d = await orderingStore.getDraft(orgKey, id);
+    if (!d) throw new OrderingError(`There's no draft ${id}.`);
+    if (d.createdBy && d.createdBy !== userId) throw new OrderingError(`"${d.subject}" is a teammate's draft; they send it from their own Inbox.`);
+    if (d.status !== "draft" && d.status !== "failed") throw new OrderingError(`"${d.subject}" was ${d.status} already.`);
+    items.push({ id: d.id, label: d.subject, total: d.to.join(", "), hash: d.updatedAt, note: d.author === "ai" ? "Written by AI, checked against Sawwi's facts" : undefined, href: d.threadId ? `/inbox?thread=${encodeURIComponent(d.threadId)}` : "/inbox" });
+  }
+  const action: AgentAction = { id: randomUUID(), kind: "inbox_send", title: `Send ${items.length} email${items.length === 1 ? "" : "s"} from your Gmail`, effect: "Each draft goes from your own Gmail as written, in its thread where it has one. Anything changed since this card was made is refused.", invoices: items, status: "pending", createdAt: new Date().toISOString() };
+  await getDb().run(
+    "INSERT INTO agent_actions (id, org_key, user_id, kind, args_json, status, created_at) VALUES (?, ?, ?, ?, ?, 'pending', ?)",
+    action.id, orgKey, userId, action.kind, JSON.stringify({ title: action.title, effect: action.effect, invoices: items }), action.createdAt,
+  );
+  return action;
+}
+
+async function runInboxSend(orgKey: string, userId: string, a: AgentAction) {
+  const out: { label: string; ok: boolean; message: string }[] = [];
+  for (const i of a.invoices) {
+    const d = await orderingStore.getDraft(orgKey, i.id);
+    if (!d || d.updatedAt !== i.hash) {
+      out.push({ label: i.id, ok: false, message: "It changed since the card was made. Look at it again and ask me to send it." });
+      continue;
+    }
+    try {
+      await mail.approveAndSend(orgKey, i.id, userId);
+      out.push({ label: i.id, ok: true, message: "Sent." });
+    } catch (error) {
+      out.push({ label: i.id, ok: false, message: failText(error, "Not sent.") });
+    }
+  }
+  // Replies often come straight back: pull the Inbox now, as Approve and send does.
+  if (out.some((x) => x.ok)) {
+    const { pullMailbox } = await import("@/lib/inbox/inbox");
+    await pullMailbox(orgKey, userId, "manual").catch(() => undefined);
+  }
+  return out;
 }

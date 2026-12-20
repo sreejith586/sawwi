@@ -137,6 +137,13 @@ describe("the pull, end to end", () => {
     const r = Object.values(inv.routing)[0];
     expect(r.suggestions).toMatchObject([{ destination: "purchase_invoices", attachment: "CAS-55188.pdf", certain: true, status: "done" }]);
     expect(r.routes).toMatchObject([{ auto: true, status: "done", records: [{ href: expect.stringMatching(/^\/automation\/purchase-invoices\//) }] }]);
+    // The record knows where it came from: the link to the thread only for the mailbox's owner.
+    const invId = r.routes[0].records[0].id;
+    expect(await inbox.emailSourceOf(DEMO_ORG_KEY, "u1", "purchase_invoices", invId)).toMatchObject({ subject: "Tax invoice CAS-55188", from: "accounts@coolbreeze.example", auto: true, href: "/inbox?thread=t-demo-invoice" });
+    expect(await inbox.emailSourceOf(DEMO_ORG_KEY, "u1", "cod", invId)).toBeNull();
+    // Home and the sidebar: cheap counts.
+    expect(await inbox.inboxSummary(DEMO_ORG_KEY, "u1")).toMatchObject({ unread: 5, missed: 1, sentOn: 3 });
+    expect(await inbox.inboxUnread(DEMO_ORG_KEY, "u1")).toBe(5);
 
     // Try again: it comes in.
     expect(await inbox.retryMiss(DEMO_ORG_KEY, "u1", "thread:t-demo-flaky")).toEqual({ ok: true });
@@ -183,6 +190,12 @@ describe("the pull, end to end", () => {
     expect(d).toMatchObject({ roundId: "", threadId: "t-demo-cod", kind: "reply", author: "demo", to: ["cod.remittance@aramex.example"] });
     expect(d.facts).toMatchObject({ supplier: "Aramex", records: [expect.stringMatching(/Aramex COD remittance ARX-RMT-2026-11-07/)] });
     expect((await inbox.inboxView(DEMO_ORG_KEY, "u1", { threadId: "t-demo-cod" })).thread!.drafts.map((x) => x.id)).toEqual([d.id]);
+    // The agent can only propose sending it: a card, run by the user's Confirm.
+    const { proposeInboxSend, decide } = await import("@/lib/agent/actions");
+    const card = await proposeInboxSend(DEMO_ORG_KEY, "u1", [d.id]);
+    expect(card).toMatchObject({ kind: "inbox_send", status: "pending", invoices: [{ id: d.id, total: "cod.remittance@aramex.example", href: "/inbox?thread=t-demo-cod" }] });
+    await expect(proposeInboxSend(DEMO_ORG_KEY, "u2", [d.id])).rejects.toThrow(/teammate's draft/);
+    expect((await decide(DEMO_ORG_KEY, "u1", card.id, "confirm")).results).toEqual([{ label: expect.any(String), ok: true, message: "Sent." }]);
     await wipeOrgData(DEMO_ORG_KEY);
     resetDemoErpWrites();
   });

@@ -79,7 +79,12 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
     - **Pull log;**
     - **Didn't come in,** with Try again and Try all again;
     - **Find an email** and **Pull this in,** with an offer to add the sender to the supplier or the rules.
-  - **Agent:** `inbox_threads`, `inbox_thread`, `inbox_send_to`, `inbox_pull` and `inbox_draft_reply`.
+  - **Agent:** `inbox_threads`, `inbox_thread`, `inbox_send_to`, `inbox_pull`, `inbox_draft_reply`, and `inbox_propose_send` (a card to send Inbox drafts on your Confirm).
+  - **Across the app:**
+    - records made from an email show "Came in by email" (thread link for its owner);
+    - Home has an Inbox card;
+    - the sidebar shows unread;
+    - capture pages and Connections point to the Inbox.
   - **Defaults to confirm:** listed in D-121.
   - **Code:**
     - migration 21;

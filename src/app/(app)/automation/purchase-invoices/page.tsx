@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AUTOMATION_ICONS } from "@/components/shell/nav";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -72,6 +73,13 @@ export default function PurchaseInvoicesPage() {
           receipts (GRNs). Review the drafts, approve them one at a time or in bulk, then download them as Excel or CSV, or push them to Business Central:
           against the purchase order where the goods were received, otherwise as an unposted purchase invoice. Invoices Sawwi can&apos;t read wait under
           Failed for a retry or to be typed in.
+            <span className="mt-2 block text-xs">
+              ✉ Suppliers&apos; invoice PDFs that reach your connected Gmail come here on their own through your{" "}
+              <Link href="/inbox" className="text-brand underline underline-offset-2">
+                Inbox
+              </Link>
+              , or send them here from it in one click.
+            </span>
           </>
         }
       />
