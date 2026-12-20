@@ -548,7 +548,11 @@ Each user's own mailbox (D-115), with only the email about the workspace's work.
   - **Pull log;**
   - **Rules.**
   - Actions are in `actions/inbox.ts`.
-- **Agent:** `agent/inbox-tools.ts` (`inbox_*`).
+- **Agent:** `agent/inbox-tools.ts` (`inbox_*`); `actions.proposeInboxSend` makes an `inbox_send` card.
+- **Elsewhere in the app:**
+  - `components/email-source.tsx` on the record pages (`emailSourceOf`, from `inbox_routes`);
+  - Home's Inbox card (`inboxSummary`);
+  - the sidebar's unread count (`inboxUnread`, via the layout's `CountedNavItems`).
 
 ## 11. Chat agent (D-96, D-118)
 
@@ -562,6 +566,8 @@ Each user's own mailbox (D-115), with only the email about the workspace's work.
 - **Actions** (`lib/agent/actions.ts`, `agent_actions`, migration 11): invoices: approve (also confirming a suggested match), confirm_match, push (with each invoice's hash), read_with_ai, retry_failed, delete. Supplier ordering: send_drafts (the user's own Gmail), email_price_requests, email_orders, confirm_orders, create_in_business_central (BC's check first, then `pushToErp` with each order's hash; D-119). COD and settlements: approve, push. Each item keeps what it was shown with (hash or `updatedAt`), so a change before the click is refused. Proposed by the agent, decided by the user at `/api/agent/actions/[id]` (proposer only, once, 30 minutes, `runBlocker`). The table is the audit trail.
 - **Limits:** `SAWWI_AGENT_CALLS_PER_DAY` per workspace (default 400, counted from `llm_usage` purpose `agent_chat`); conversations over 600,000 characters end.
 
+
+- **Files on request (D-123):** the `make_file` tool calls `agent/reports.ts`, which checks the spec and lays out xlsx (exceljs), csv (papaparse) or pdf (pdf-lib). It stores the file at `agent-reports/<org>/<user>/<id>.<ext>`, and `/api/agent/files/[file]` serves it to that user only. The cleanup job deletes these files after 7 days.
 
 ## 12. Analytics (D-97)
 

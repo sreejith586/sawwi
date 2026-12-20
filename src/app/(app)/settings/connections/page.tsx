@@ -75,8 +75,9 @@ async function Connections() {
       <ModeSwitch mode={mode} counts={counts} canManage={canManage} />
       <p className="text-sm text-muted">
         Connect a source once and pull its data straight into a reconciliation instead of exporting and uploading a file. Sawwi only reads from your
-        systems, and imported data goes through the same column mapping as an upload, so it is remembered next time. Gmail is for supplier ordering:
-        Sawwi reads your suppliers&rsquo; replies and sends only the emails you approve, one by one.
+        systems, and imported data goes through the same column mapping as an upload, so it is remembered next time. Your Gmail feeds your own Inbox:
+        Sawwi fetches only email from your suppliers, couriers, marketplaces and payment providers (and your Inbox rules), sends invoices, remittances and
+        settlements on to their automations, and sends only the emails you approve, one by one.
       </p>
 
       <section>

@@ -518,6 +518,34 @@ export async function threadFacts(orgKey: string, threadId: string): Promise<{ c
   return { counterparty: who?.name ?? "", records: routes.filter((r) => r.status !== "failed").flatMap((r) => r.records.flatMap((x) => x.facts)) };
 }
 
+/** The Inbox at a glance, for Home and the sidebar: cheap counts only. Null without a mailbox. */
+export async function inboxSummary(orgKey: string, userId: string | null): Promise<{ address: string; unread: number; missed: number; sentOn: number; lastPull: inboxStore.SyncLog | null } | null> {
+  const source = await mailSource(orgKey, userId);
+  if (!source) return null;
+  const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const [unread, misses, sentOn, syncs] = await Promise.all([inboxStore.unreadCount(orgKey, source.connectionId), inboxStore.listMisses(orgKey, source.connectionId), inboxStore.autoRoutedSince(orgKey, source.connectionId, week), inboxStore.listSyncs(orgKey, source.connectionId, 10)]);
+  return { address: source.address, unread, missed: misses.length, sentOn, lastPull: syncs.find((x) => x.trigger === "auto" || x.trigger === "manual") ?? null };
+}
+
+/** Unread count for the sidebar's Inbox entry; 0 without a mailbox or on any error. */
+export async function inboxUnread(orgKey: string, userId: string | null): Promise<number> {
+  const source = await mailSource(orgKey, userId).catch(() => null);
+  return source ? inboxStore.unreadCount(orgKey, source.connectionId).catch(() => 0) : 0;
+}
+
+/**
+ * Where a record came from, for its page: the email's sender, subject and date, whether Sawwi sent it
+ * there on its own, and (only for the mailbox's owner) a link to the thread in their Inbox.
+ */
+export async function emailSourceOf(orgKey: string, userId: string | null, destination: string, recordId: string): Promise<{ from: string; fromName: string; subject: string; sentAt: string; auto: boolean; linked: boolean; href: string | null } | null> {
+  const [route] = await inboxStore.routesToRecord(orgKey, destination, recordId);
+  if (!route) return null;
+  const m = await ordering.getMail(orgKey, route.messageId);
+  if (!m) return null;
+  const mine = (await mailSource(orgKey, userId))?.connectionId === route.connectionId;
+  return { from: m.from, fromName: m.fromName, subject: m.subject, sentAt: m.sentAt, auto: route.auto, linked: route.status === "linked", href: mine ? `/inbox?thread=${encodeURIComponent(m.threadId)}` : null };
+}
+
 // ─── The auto pull (cron, D-42) ────────────────────────────────────────────
 
 /** Every 15 minutes: one pull job per personal mailbox, keyed by the slot so a second tick adds none. */

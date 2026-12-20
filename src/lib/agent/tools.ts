@@ -6,6 +6,7 @@ import { aiReadingsSince } from "@/lib/automation/purchase-invoices/store";
 import { dailyCapFor } from "@/lib/saas/limits";
 import { propose, type AgentAction, type InvoiceActionKind } from "./actions";
 import { INBOX_EDITS, INBOX_TOOLS, isInboxTool, runInboxTool } from "./inbox-tools";
+import { makeReport } from "./reports";
 import { isOrderingTool, ORDERING_EDITS, ORDERING_TOOLS, runOrderingTool } from "./ordering-tools";
 import { isPostingTool, POSTING_EDITS, POSTING_TOOLS, runPostingTool } from "./posting-tools";
 
@@ -91,8 +92,31 @@ const INVOICE_TOOLS: Anthropic.Beta.BetaTool[] = [
   },
 ];
 
+const cellSchema = { type: ["string", "number", "boolean", "null"] };
+/** Files on request (D-122): a report or answer as Excel, CSV or PDF, from what the read tools returned. */
+const FILE_TOOL: Anthropic.Beta.BetaTool = {
+  name: "make_file",
+  description:
+    "Make a downloadable file when the user asks for a report, list or answer as Excel (xlsx), CSV or PDF. Fill it only with figures and names your other tools returned in this conversation: never invent, round or add up a figure yourself unless the user asked for a total, and say so in the summary if you did. Give a title, an optional summary (plain text) and tables (a name, column headings, rows of cells; numbers as numbers). Several tables become sheets in Excel; CSV takes tables only. PDFs show Latin text only: use Excel or CSV when names or text are in Arabic. Returns a download link: put it in your answer as a markdown link, e.g. [Download the report](/api/agent/files/…). The link works for this user for 7 days.",
+  input_schema: {
+    type: "object",
+    properties: {
+      format: { type: "string", enum: ["xlsx", "csv", "pdf"] },
+      title: { type: "string" },
+      summary: { type: "string" },
+      tables: {
+        type: "array",
+        maxItems: 10,
+        items: { type: "object", properties: { name: { type: "string" }, columns: { type: "array", items: { type: "string" }, maxItems: 40 }, rows: { type: "array", items: { type: "array", items: cellSchema } } }, required: ["name", "columns", "rows"], additionalProperties: false },
+      },
+    },
+    required: ["format", "title"],
+    additionalProperties: false,
+  },
+};
+
 /** Every tool the agent has: purchase invoices, supplier ordering, COD remittances and settlements (D-118), then the Inbox (D-121). Byte-stable, so the list is read from cache. */
-export const TOOLS: Anthropic.Beta.BetaTool[] = [...INVOICE_TOOLS, ...ORDERING_TOOLS, ...POSTING_TOOLS, ...INBOX_TOOLS];
+export const TOOLS: Anthropic.Beta.BetaTool[] = [...INVOICE_TOOLS, ...ORDERING_TOOLS, ...POSTING_TOOLS, ...INBOX_TOOLS, FILE_TOOL];
 
 const EDITS = new Set(["link_grn", "link_po", "match_again", "code_line", "set_post_to", "propose_action", ...ORDERING_EDITS, ...POSTING_EDITS, ...INBOX_EDITS]);
 const TAB: Record<string, invoices.ExportScope> = { all: "all", to_review: "open", failed: "failed", approved: "approved", in_erp: "pushed" };
@@ -156,6 +180,10 @@ export async function runTool(ctx: ToolContext, name: string, input: Record<stri
   if (isOrderingTool(name)) return runOrderingTool(ctx, name, input);
   if (isPostingTool(name)) return runPostingTool(ctx, name, input);
   if (isInboxTool(name)) return runInboxTool(ctx, name, input);
+  if (name === "make_file") {
+    const f = await makeReport(ctx.orgKey, ctx.userId, input);
+    return { summary: `Made ${f.fileName}`, result: { download: f.href, file: f.fileName, format: f.format, size_kb: Math.max(1, Math.round(f.bytes / 1024)), kept_for_days: 7 } };
+  }
   const s = (k: string) => (typeof input[k] === "string" ? (input[k] as string) : "");
   const refs = Array.isArray(input.invoices) ? (input.invoices as unknown[]).filter((x): x is string => typeof x === "string") : [];
   switch (name) {
