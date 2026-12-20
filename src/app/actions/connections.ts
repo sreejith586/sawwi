@@ -40,7 +40,11 @@ export async function addConnectionAction(_prev: ConnectionActionState, form: Fo
 
 export async function removeConnectionAction(id: string) {
   const session = await getCurrentSession();
-  if (!session || !canManageTeam(session.access) || isDemoOrg(session.org.key)) return;
+  if (!session || isDemoOrg(session.org.key)) return;
+  const c = await getConnection(session.org.key, id);
+  if (!c) return;
+  // A personal mailbox (D-115): its owner disconnects it; an owner or admin can too (someone leaving the team).
+  if (!(canManageTeam(session.access) || (c.ownerUserId && c.ownerUserId === session.user.id))) return;
   await deleteConnection(session.org.key, id);
   refresh();
 }

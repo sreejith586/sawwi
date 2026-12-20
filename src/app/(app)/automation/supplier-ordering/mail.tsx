@@ -45,16 +45,17 @@ export function MailPanel(props: { round: Round; view: MailView; step: "prices" 
       },
     );
 
-  if (!view.source)
+  const noMailbox = !view.source;
+  // Without your own Gmail (D-115) there's nothing of yours to read; teammates' drafts still show.
+  if (noMailbox && open.length === 0 && sent.length === 0)
     return (
       <section aria-label="Supplier email" className="rounded-xl border border-dashed border-border px-4 py-3 text-sm">
         <p className="font-medium">Supplier email</p>
         <p className="mt-1 text-xs text-muted">
-          Connect Gmail in{" "}
           <Link href="/settings/connections" className="underline underline-offset-2 hover:text-foreground">
-            Settings → Connections
+            Connect your own Gmail
           </Link>{" "}
-          to read suppliers&apos; replies here (their sheets go straight in) and send price requests and orders from your own mailbox, each only after you approve it.
+          to see your threads with suppliers here (their sheets go straight in) and send price requests and orders from your address, each only after you approve it.
         </p>
       </section>
     );
@@ -65,8 +66,20 @@ export function MailPanel(props: { round: Round; view: MailView; step: "prices" 
         <div>
           <p className="font-medium">Supplier email</p>
           <p className="text-xs text-muted">
-            {view.source.address}
-            {view.source.demo ? " · the demo's suppliers answer what you send them" : ""}
+            {view.source ? (
+              <>
+                Your mailbox: {view.source.address}
+                {view.source.demo ? " · the demo's suppliers answer what you send them" : ""}
+              </>
+            ) : (
+              <>
+                You haven&apos;t connected your Gmail, so you can&apos;t send these drafts from it.{" "}
+                <Link href="/settings/connections" className="underline underline-offset-2 hover:text-foreground">
+                  Connect your Gmail
+                </Link>
+                , or use Email N suppliers or Sent it myself above.
+              </>
+            )}
           </p>
         </div>
         {props.canEdit && (
@@ -88,7 +101,8 @@ export function MailPanel(props: { round: Round; view: MailView; step: "prices" 
             <button
               type="button"
               className={buttonClass("secondary")}
-              disabled={busy}
+              disabled={busy || noMailbox}
+              title={noMailbox ? "Connect your Gmail first" : undefined}
               onClick={() =>
                 act(
                   () => syncMailAction(round.id),
@@ -117,13 +131,14 @@ export function MailPanel(props: { round: Round; view: MailView; step: "prices" 
         </p>
         <div className="mt-2 space-y-2">
           {open.map((d) => (
-            <DraftCard key={d.id} d={d} canEdit={props.canEdit} busy={busy} onApprove={() => act(() => approveDraftAction(d.id), () => `Sent to ${d.supplier}.`)} onDiscard={() => act(() => discardDraftAction(d.id))} onError={props.onError} />
+            <DraftCard key={d.id} d={d} canEdit={props.canEdit} canSend={!noMailbox} busy={busy} onApprove={() => act(() => approveDraftAction(d.id), () => `Sent to ${d.supplier}.`)} onDiscard={() => act(() => discardDraftAction(d.id))} onError={props.onError} />
           ))}
           {sent.length > 0 && (
             <ul className="space-y-0.5 text-xs text-muted">
               {sent.map((d) => (
                 <li key={d.id}>
-                  ✓ {KIND[d.kind]} to {d.supplier} sent <LocalTime iso={d.sentAt!} />
+                  ✓ {KIND[d.kind]} to {d.supplier} sent <LocalTime iso={d.sentAt!} /> by {d.sentBy || "a teammate"}
+                  {d.sentFrom ? ` from ${d.sentFrom}` : ""}
                   {d.attachment ? ` with ${d.attachment.name}` : ""}
                 </li>
               ))}
@@ -154,7 +169,7 @@ export function MailPanel(props: { round: Round; view: MailView; step: "prices" 
   );
 }
 
-function DraftCard(props: { d: MailView["drafts"][number]; canEdit: boolean; busy: boolean; onApprove: () => void; onDiscard: () => void; onError: (e?: string) => void }) {
+function DraftCard(props: { d: MailView["drafts"][number]; canEdit: boolean; canSend: boolean; busy: boolean; onApprove: () => void; onDiscard: () => void; onError: (e?: string) => void }) {
   const { d } = props;
   const [editing, setEditing] = useState(false);
   const [to, setTo] = useState(d.to.join(", "));
@@ -190,7 +205,13 @@ function DraftCard(props: { d: MailView["drafts"][number]; canEdit: boolean; bus
             <button type="button" className="text-muted underline underline-offset-2 hover:text-danger" disabled={props.busy} onClick={props.onDiscard}>
               Discard
             </button>
-            <button type="button" className={buttonClass("primary")} disabled={props.busy || editing} title={editing ? "Save your changes first" : undefined} onClick={props.onApprove}>
+            <button
+              type="button"
+              className={buttonClass("primary")}
+              disabled={props.busy || editing || !props.canSend}
+              title={!props.canSend ? "Connect your Gmail to send from it" : editing ? "Save your changes first" : undefined}
+              onClick={props.onApprove}
+            >
               Approve and send
             </button>
           </div>
