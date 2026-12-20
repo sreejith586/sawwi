@@ -27,6 +27,15 @@
   --info-soft: #eff8ff;
   /* Single-series chart marks (validated: lightness band and 3:1 vs surface, both themes). */
   --chart-1: #175cd3;
+  /* Dashboard categories (D-125): fixed order, validated for colour-blind separation on the light surface. */
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+  --viz-4: #f2a600;
+  --viz-5: #ee7fac;
+  --viz-6: #008a17;
+  --viz-7: #6a4ce2;
+  --viz-8: #ec4647;
   /* Brand emerald (D-48, D-49): the logo plus a few quiet accents (focus, selection, active state). Never a status. */
   --brand: #0e7c66;
   --brand-strong: #0a6453;
@@ -65,6 +74,14 @@
   --info: #53b1fd;
   --info-soft: #0f2547;
   --chart-1: #2e90fa;
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+  --viz-4: #d28e05;
+  --viz-5: #e24d8b;
+  --viz-6: #0aac23;
+  --viz-7: #9887ef;
+  --viz-8: #eb6263;
   --brand: #2bbf95;
   --brand-strong: #5fd3b0;
   --brand-soft: #0b2b24;

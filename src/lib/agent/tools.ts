@@ -7,6 +7,8 @@ import { dailyCapFor } from "@/lib/saas/limits";
 import { propose, type AgentAction, type InvoiceActionKind } from "./actions";
 import { INBOX_EDITS, INBOX_TOOLS, isInboxTool, runInboxTool } from "./inbox-tools";
 import { makeReport } from "./reports";
+import { REPORTS } from "@/lib/reports/catalog";
+import { parseReportQuery, storeReportFile } from "@/lib/reports/run";
 import { isOrderingTool, ORDERING_EDITS, ORDERING_TOOLS, runOrderingTool } from "./ordering-tools";
 import { isPostingTool, POSTING_EDITS, POSTING_TOOLS, runPostingTool } from "./posting-tools";
 
@@ -115,8 +117,38 @@ const FILE_TOOL: Anthropic.Beta.BetaTool = {
   },
 };
 
+/** The Reports section's catalogue (D-125): standard reports the agent can list and make for the user. */
+const REPORT_TOOLS: Anthropic.Beta.BetaTool[] = [
+  {
+    name: "list_reports",
+    description: "The standard reports in the Reports section: id, title, what each covers, what's in the file and the filters it takes. Use before make_report, or when the user asks which reports there are.",
+    input_schema: obj({}),
+  },
+  {
+    name: "make_report",
+    description:
+      "Make one of the standard reports (ids from list_reports) for a period, as Excel (xlsx), CSV or PDF, from Sawwi's own records: prefer it to make_file whenever a standard report fits. Period: range 7d, 30d, 90d, 12m or all, or from/to as YYYY-MM-DD. Filters only where the report takes them (exact names, e.g. a supplier or courier). Returns a download link for this user, kept 7 days: put it in your answer as a markdown link. PDFs show Latin text only.",
+    input_schema: obj(
+      {
+        report: { type: "string", description: "The report's id, e.g. invoice-register." },
+        format: { type: "string", enum: ["xlsx", "csv", "pdf"] },
+        range: { type: "string", enum: ["7d", "30d", "90d", "12m", "all"] },
+        from: { type: "string", description: "First day, YYYY-MM-DD (with to, instead of range)." },
+        to: { type: "string", description: "Last day, YYYY-MM-DD." },
+        template: { type: "string" },
+        status: { type: "string" },
+        supplier: { type: "string" },
+        courier: { type: "string" },
+        issue: { type: "string" },
+        marketplace: { type: "string" },
+      },
+      ["report", "format"],
+    ),
+  },
+];
+
 /** Every tool the agent has: purchase invoices, supplier ordering, COD remittances and settlements (D-118), then the Inbox (D-121). Byte-stable, so the list is read from cache. */
-export const TOOLS: Anthropic.Beta.BetaTool[] = [...INVOICE_TOOLS, ...ORDERING_TOOLS, ...POSTING_TOOLS, ...INBOX_TOOLS, FILE_TOOL];
+export const TOOLS: Anthropic.Beta.BetaTool[] = [...INVOICE_TOOLS, ...ORDERING_TOOLS, ...POSTING_TOOLS, ...INBOX_TOOLS, FILE_TOOL, ...REPORT_TOOLS];
 
 const EDITS = new Set(["link_grn", "link_po", "match_again", "code_line", "set_post_to", "propose_action", ...ORDERING_EDITS, ...POSTING_EDITS, ...INBOX_EDITS]);
 const TAB: Record<string, invoices.ExportScope> = { all: "all", to_review: "open", failed: "failed", approved: "approved", in_erp: "pushed" };
@@ -183,6 +215,27 @@ export async function runTool(ctx: ToolContext, name: string, input: Record<stri
   if (name === "make_file") {
     const f = await makeReport(ctx.orgKey, ctx.userId, input);
     return { summary: `Made ${f.fileName}`, result: { download: f.href, file: f.fileName, format: f.format, size_kb: Math.max(1, Math.round(f.bytes / 1024)), kept_for_days: 7 } };
+  }
+  if (name === "list_reports") {
+    return { summary: "Listed the reports", result: { reports: REPORTS.map((r) => ({ id: r.id, title: r.title, area: r.group, covers: r.description, contents: r.contents, filters: r.filters.map((f) => f.key) })) } };
+  }
+  if (name === "make_report") {
+    const str = (k: string) => (typeof input[k] === "string" ? (input[k] as string) : undefined);
+    const custom = str("from") || str("to");
+    const q = parseReportQuery(String(input.report ?? ""), {
+      format: str("format"),
+      range: custom ? "custom" : str("range"),
+      from: str("from"),
+      to: str("to"),
+      template: str("template"),
+      status: str("status"),
+      supplier: str("supplier"),
+      courier: str("courier"),
+      issue: str("issue"),
+      marketplace: str("marketplace"),
+    });
+    const f = await storeReportFile(ctx.orgKey, ctx.userId, q);
+    return { summary: `Made ${f.fileName}`, result: { download: f.href, file: f.fileName, report: f.report, period: f.period, tables: f.tables, kept_for_days: 7 } };
   }
   const s = (k: string) => (typeof input[k] === "string" ? (input[k] as string) : "");
   const refs = Array.isArray(input.invoices) ? (input.invoices as unknown[]).filter((x): x is string => typeof x === "string") : [];
