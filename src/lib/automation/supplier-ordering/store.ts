@@ -436,6 +436,8 @@ export type Confirmation = {
   confirmedAt: string;
   sentAt: string | null;
   sentVia: "email" | "download" | null;
+  /** The order in the ERP (D-116): not sent (null), being created, created, or failed with a reason. */
+  erp: { status: "pushing" | "created" | "failed"; connectionId: string | null; poId: string | null; poNumber: string | null; company: string | null; link: string | null; error: string | null; pushedAt: string | null; pushedBy: string | null } | null;
 };
 
 const toConfirmation = (r: AnyRow): Confirmation => ({
@@ -453,6 +455,19 @@ const toConfirmation = (r: AnyRow): Confirmation => ({
   confirmedAt: String(r.confirmed_at),
   sentAt: r.sent_at === null ? null : String(r.sent_at),
   sentVia: r.sent_via === null ? null : (String(r.sent_via) as Confirmation["sentVia"]),
+  erp: r.erp_status
+    ? {
+        status: String(r.erp_status) as "pushing" | "created" | "failed",
+        connectionId: r.erp_connection_id ? String(r.erp_connection_id) : null,
+        poId: r.erp_po_id ? String(r.erp_po_id) : null,
+        poNumber: r.erp_po_number ? String(r.erp_po_number) : null,
+        company: r.erp_company ? String(r.erp_company) : null,
+        link: r.erp_link ? String(r.erp_link) : null,
+        error: r.erp_error ? String(r.erp_error) : null,
+        pushedAt: r.erp_pushed_at ? String(r.erp_pushed_at) : null,
+        pushedBy: r.erp_pushed_by ? String(r.erp_pushed_by) : null,
+      }
+    : null,
 });
 
 export async function listConfirmations(orgKey: string, roundId: string): Promise<Confirmation[]> {
@@ -466,7 +481,7 @@ export async function getConfirmation(orgKey: string, id: string): Promise<Confi
 }
 
 /** Confirms (or confirms again) a supplier × location's lines; it keeps its PO ref, and a changed one is no longer "sent". */
-export async function saveConfirmation(orgKey: string, c: Omit<Confirmation, "id" | "confirmedAt" | "sentAt" | "sentVia">): Promise<void> {
+export async function saveConfirmation(orgKey: string, c: Omit<Confirmation, "id" | "confirmedAt" | "sentAt" | "sentVia" | "erp">): Promise<void> {
   await getDb().run(
     `INSERT INTO ordering_confirmations (id, org_key, round_id, rfq_id, location, po_ref, hash, lines_json, currency, value, value_local, confirmed_by, confirmed_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -516,16 +531,52 @@ export async function unmarkConfirmationSent(orgKey: string, id: string): Promis
   return r.changes > 0;
 }
 
-/** Confirmed lines of the day's other rounds, with when each round's BC workbook was downloaded (D-113 "ordered today"). */
-export async function confirmedOn(orgKey: string, roundDate: string, exceptRoundId?: string): Promise<{ roundId: string; location: string; lines: OrderLine[]; bcExportedAt: string | null }[]> {
+/**
+ * Confirmed lines of the day's other rounds, with when they reached the ERP: the round's BC workbook
+ * download (D-113), or the order's own creation in the ERP (D-116), for "ordered today".
+ */
+export async function confirmedOn(orgKey: string, roundDate: string, exceptRoundId?: string): Promise<{ roundId: string; location: string; lines: OrderLine[]; bcExportedAt: string | null; pushedAt: string | null }[]> {
   const rows = await getDb().all<AnyRow>(
-    `SELECT c.round_id, c.location, c.lines_json, r.bc_exported_at FROM ordering_confirmations c JOIN ordering_rounds r ON r.id = c.round_id
+    `SELECT c.round_id, c.location, c.lines_json, c.erp_pushed_at, c.erp_status, r.bc_exported_at FROM ordering_confirmations c JOIN ordering_rounds r ON r.id = c.round_id
      WHERE c.org_key = ? AND r.round_date = ? AND c.round_id <> ?`,
     orgKey,
     roundDate,
     exceptRoundId ?? "",
   );
-  return rows.map((r) => ({ roundId: String(r.round_id), location: String(r.location), lines: JSON.parse(String(r.lines_json)) as OrderLine[], bcExportedAt: r.bc_exported_at ? String(r.bc_exported_at) : null }));
+  return rows.map((r) => ({
+    roundId: String(r.round_id),
+    location: String(r.location),
+    lines: JSON.parse(String(r.lines_json)) as OrderLine[],
+    bcExportedAt: r.bc_exported_at ? String(r.bc_exported_at) : null,
+    pushedAt: r.erp_status === "created" && r.erp_pushed_at ? String(r.erp_pushed_at) : null,
+  }));
+}
+
+/** Claims a confirmation for creating in the ERP: only one push at a time, and never again once created. */
+export async function claimErpPush(orgKey: string, id: string, connectionId: string, by: string | null): Promise<boolean> {
+  const r = await getDb().run(
+    "UPDATE ordering_confirmations SET erp_status = 'pushing', erp_connection_id = ?, erp_pushed_by = ?, erp_error = NULL WHERE org_key = ? AND id = ? AND (erp_status IS NULL OR erp_status = 'failed')",
+    connectionId,
+    by,
+    orgKey,
+    id,
+  );
+  return r.changes > 0;
+}
+
+export async function finishErpPush(orgKey: string, id: string, result: { status: "created"; poId: string; poNumber: string; company: string; link: string | null } | { status: "failed"; error: string }) {
+  if (result.status === "created")
+    await getDb().run(
+      "UPDATE ordering_confirmations SET erp_status = 'created', erp_po_id = ?, erp_po_number = ?, erp_company = ?, erp_link = ?, erp_error = NULL, erp_pushed_at = ? WHERE org_key = ? AND id = ?",
+      result.poId,
+      result.poNumber,
+      result.company,
+      result.link,
+      now(),
+      orgKey,
+      id,
+    );
+  else await getDb().run("UPDATE ordering_confirmations SET erp_status = 'failed', erp_error = ? WHERE org_key = ? AND id = ?", result.error.slice(0, 1000), orgKey, id);
 }
 
 // ─── Supplier mail and drafts (D-114, migration 17) ─────────────────────────
