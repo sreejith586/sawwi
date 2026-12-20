@@ -161,12 +161,13 @@ export function reconSection(c: Clock, runs: RunRec[]): Section {
     unit: "count",
     items: checkTotals.map((t) => {
       const rows = t.label === "Other" ? checkRows.filter((k) => !checkTotals.some((x) => x.label === k.label)) : checkRows.filter((k) => k.label === t.label);
-      const sev = rows[0]?.severity ?? "high";
+      const sev = SEVERITY.find((s) => s.key === (rows[0]?.severity ?? "high"));
       return {
         key: t.label,
         label: t.label,
         value: t.value,
-        tone: t.label === "Other" ? "muted" : (SEVERITY.find((s) => s.key === sev)?.tone ?? "danger"),
+        sub: t.label === "Other" ? undefined : sev?.label,
+        tone: t.label === "Other" ? "muted" : 1,
         drill: drill(t.label, rows, { unit: "count", by: "By reconciliation", group: (k) => k.run.template, measure: (k) => k.count, rec: (k) => ({ label: k.run.template, sub: `${k.count} found · ${k.label}`, date: day(k.run.createdAt), amount: k.count, href: runHref(k.run) }), sortBy: "amount" }),
       };
     }),

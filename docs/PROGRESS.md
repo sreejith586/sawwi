@@ -27,6 +27,7 @@ _Updated in every commit. Newest first within each section._
 | COD remittances → customer payments (D-74–D-77) | `feature/automation-cod-remittances` | #43 | Automation session |
 | Free plan (D-99) | `feature/free-plan` | #51 | Free plan session |
 | The Inbox across the app (D-121) and agent files (D-123) | `feature/inbox-journey-agent-files` | this PR | Supplier ordering session |
+| Dashboard and Reports (D-125) | `feature/dashboard-and-reports` | this PR | Dashboard and Reports session |
 
 Merged on 20 Dec 2026: modern UI (D-122, #79); AI-drafted supplier emails (D-120, #77); the Inbox (D-121, #78); each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
 
@@ -45,6 +46,16 @@ Merged on 28 Nov 2026: three-way match workspace (D-101, #53); Vercel Web Analyt
 Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-50 (#29), D-51 (#30), and the Magento ↔ Business Central stack D-52 to D-58 (#35, #32, #33, #34, #36, #37, #38).
 
 ## Recent changes
+
+- **Dashboard and Reports** (D-125, `feature/dashboard-and-reports`).
+  - **Dashboard** (`/dashboard`, sidebar under Inbox): at a glance, then reconciliations, purchase invoices, supplier ordering, COD remittances, settlements and your Inbox, each as KPI tiles with sparklines and charts (bars, columns, stacked bars, donuts, funnels, lines, areas, tables). Every tile, bar, slice and point opens a breakdown and the records behind it, linked to their pages. Period: 7/30/90 days, 12 months, all time or from–to.
+  - **Reports** (`/reports`): ten standard reports (reconciliation exceptions; runs and match rates; purchase invoice register; AP by supplier; ordering rounds and orders; price comparison by supplier; COD remittance summary; short or unmatched COD parcels; settlement summary by marketplace; Inbox activity), each with filters, as Excel, CSV or PDF (`GET /api/reports/{id}`).
+  - **Agent:** `list_reports` and `make_report`.
+  - **Demo:** "Load sample activity" fills the demo store with 90 days of history (demo only, wiped at the daily reset).
+  - **Fixed:** PDFs from the shared writer (also `make_file`) printed line breaks as "?"; columns are now sized to their contents.
+  - **Tests:** 13 new (`src/lib/dashboard/dashboard.test.ts`): the period, records, every section's figures and drill-downs on the demo history, every report, the file formats, the agent tools.
+  - **Checked in the browser** (live demo, after Load sample activity): every section with numbers; drill-downs from a supplier bar, a week on the exceptions line and the "Sent on" tile, with links to the records; light and dark; 375 px wide. All 10 reports × 3 formats downloaded (200, named by report and period); the settlement PDF looked at page by page.
+  - **Not covered:** a live chat turn using `make_report` (the demo has the assistant off; the tools are tested directly); very large workspaces (each page reads up to 5,000 records per area).
 
 - **The chat agent makes files** (D-123).
   - `make_file` turns a report or answer into a downloadable Excel workbook, CSV or PDF, from figures its read tools returned. The agent links the download in its answer.
