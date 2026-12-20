@@ -1504,3 +1504,20 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - `ordering_drafts.sent_connection_id` and `sent_from`.
   - The OAuth start and callback routes allow editors for a mailbox.
   - The Your Gmail card on Connections; the mail panel without a mailbox.
+
+### D-117: "Sent it myself" can be undone, while nothing has come back
+- **Context:** marking a price request "Sent it myself" was one-way. The user marked one by mistake in production (step 2) and couldn't put it back.
+- **Decision:**
+  - **Price requests:** an **Undo** link next to "Sent by you …" on step 2 puts the request back to not sent (status draft, no sent time or way).
+    - It's offered only for a mark made by hand, never for an email Sawwi sent (Resend or Gmail).
+    - It's offered only while nothing has come back: no returned sheet, no typed or emailed prices, no reply recorded from the supplier's mailbox.
+  - **Order sheets:** **Undo sent** on step 4 does the same for an order marked "Sent it myself", until the supplier replies in the round after it was marked. Nothing else about the order changes (its confirmation, ref and hash stay).
+  - **Enforced on the server:** the store's update statements carry the same conditions, so a stale page can't undo what has moved on. The service says why when it can't.
+- **Rejected alternatives:**
+  - a free "mark as not sent" at any time, which could hide a request a supplier has already answered;
+  - undoing emails Sawwi sent, which went out and can't be taken back.
+- **Consequences:**
+  - `store.unmarkSent`, `unmarkConfirmationSent` and `incomingMail`;
+  - `pricing.undoSent` / `undoSentBlock` and `orders.undoOrderSent` / `undoOrderSentBlock`;
+  - `undoable` on the step 2 and step 4 views.
+  - The supplier-ordering tests now pin the clock to 17 Dec 2026 (Date only). Rounds take the user's date only within a day of now, so the tests had started failing once that day passed.

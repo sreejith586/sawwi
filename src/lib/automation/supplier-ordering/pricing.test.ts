@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import ExcelJS from "exceljs";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { demoConnectionId } from "@/lib/connectors/mock";
 import { startPull, stepPull } from "@/lib/connectors/open-pos";
 import { DEMO_ORG_KEY } from "@/lib/demo/demo";
@@ -18,6 +18,13 @@ import * as store from "./store";
 
 beforeAll(() => {
   process.env.SAWWI_CONNECTOR_KEY = randomBytes(32).toString("base64");
+  // The rounds are dated 17 Dec 2026, and a round takes the user's date only within a day of now:
+  // pin the clock (Date only, still ticking) so the tests don't depend on the day they run.
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2026-12-17T10:00:00Z"));
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 const need = (n: Partial<NeedLine>): NeedLine => ({ key: "k", itemNo: "A", code: "A", description: "Widget", location: "RUH", matchedBy: "item", needed: 10, inStock: 0, invoiced: 0, openPo: 0, orderedToday: 0, toOrder: 10, demandRows: 1, pos: [], invoices: [], ...n });

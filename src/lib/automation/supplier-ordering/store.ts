@@ -295,6 +295,30 @@ export async function markSent(orgKey: string, id: string, via: "email" | "downl
   );
 }
 
+/**
+ * Undoes a "Sent it myself" mark (D-117): only a mark made by hand (never an email Sawwi sent), and
+ * only while nothing has come back: no reply recorded, no quote of any kind, no reply in the mailbox.
+ * The rules are in the statement itself, so they hold whatever the page shows. True when undone.
+ */
+export async function unmarkSent(orgKey: string, id: string): Promise<boolean> {
+  const r = await getDb().run(
+    `UPDATE ordering_rfqs SET status = 'draft', sent_at = NULL, sent_via = NULL, updated_at = ?
+     WHERE org_key = ? AND id = ? AND sent_via = 'download' AND status = 'sent' AND replied_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM ordering_quotes q WHERE q.org_key = ordering_rfqs.org_key AND q.rfq_id = ordering_rfqs.id)
+       AND NOT EXISTS (SELECT 1 FROM ordering_mail m WHERE m.org_key = ordering_rfqs.org_key AND m.rfq_id = ordering_rfqs.id AND m.outgoing = FALSE)`,
+    now(),
+    orgKey,
+    id,
+  );
+  return r.changes > 0;
+}
+
+/** Replies from suppliers recorded for a round (from any mailbox), to tell whether a "sent" mark can still be undone. */
+export async function incomingMail(orgKey: string, roundId: string): Promise<{ rfqId: string | null; supplierId: string | null; sentAt: string }[]> {
+  const rows = await getDb().all<AnyRow>("SELECT rfq_id, supplier_id, sent_at FROM ordering_mail WHERE org_key = ? AND round_id = ? AND outgoing = FALSE", orgKey, roundId);
+  return rows.map((r) => ({ rfqId: r.rfq_id ? String(r.rfq_id) : null, supplierId: r.supplier_id ? String(r.supplier_id) : null, sentAt: String(r.sent_at) }));
+}
+
 export async function removeRfq(orgKey: string, id: string) {
   await getDb().tx(async (db) => {
     await db.run("DELETE FROM ordering_quotes WHERE org_key = ? AND rfq_id = ?", orgKey, id);
@@ -472,6 +496,24 @@ export async function removeConfirmation(orgKey: string, id: string) {
 
 export async function markConfirmationSent(orgKey: string, id: string, via: "email" | "download") {
   await getDb().run("UPDATE ordering_confirmations SET sent_at = ?, sent_via = ? WHERE org_key = ? AND id = ?", now(), via, orgKey, id);
+}
+
+/**
+ * Undoes an order's "Sent it myself" (D-117): only a mark made by hand, and only while the supplier
+ * hasn't replied in the round since it was marked. Nothing else about the order changes.
+ */
+export async function unmarkConfirmationSent(orgKey: string, id: string): Promise<boolean> {
+  const r = await getDb().run(
+    `UPDATE ordering_confirmations SET sent_at = NULL, sent_via = NULL
+     WHERE org_key = ? AND id = ? AND sent_via = 'download'
+       AND NOT EXISTS (
+         SELECT 1 FROM ordering_mail m JOIN ordering_rfqs r ON r.id = ordering_confirmations.rfq_id AND r.org_key = ordering_confirmations.org_key
+         WHERE m.org_key = ordering_confirmations.org_key AND m.round_id = ordering_confirmations.round_id AND m.supplier_id = r.supplier_id
+           AND m.outgoing = FALSE AND m.sent_at >= ordering_confirmations.sent_at)`,
+    orgKey,
+    id,
+  );
+  return r.changes > 0;
 }
 
 /** Confirmed lines of the day's other rounds, with when each round's BC workbook was downloaded (D-113 "ordered today"). */
