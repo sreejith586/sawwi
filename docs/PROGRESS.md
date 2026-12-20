@@ -48,7 +48,7 @@ Merged on 8 Nov 2026: Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-5
 ## Recent changes
 
 - **Inbox** (D-121, `feature/inbox`, stacked on #77).
-  - **New:** **Inbox** in the sidebar (`/inbox`), showing the user's own mailbox's work email, with neutral copy.
+  - **New:** **Inbox** in the sidebar under Workspace, below Home (`/inbox`), showing the user's own mailbox's work email, with neutral copy.
     - **Threads:** who it's with (supplier, courier, marketplace or payment provider, contact), unread, files to send on, and where its emails went.
     - **A thread** opens with supplier ordering's renderer, a **Where it goes** panel ("Send to …" per email and file), Reply and Approve and send.
     - **New email:** to a supplier or any address.
