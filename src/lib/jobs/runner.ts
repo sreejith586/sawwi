@@ -1,5 +1,6 @@
 import { resetDemoIfDue } from "@/lib/demo/workspace";
 import { deliverEmail } from "@/lib/email/deliver";
+import { queueBillingNotices } from "@/lib/email/billing";
 import { queueDueReminders } from "@/lib/email/reminders";
 import { deleteFiles, listOlderThan } from "@/lib/files/storage";
 import { pruneResets } from "@/lib/saas/reset-store";
@@ -34,6 +35,8 @@ export const HANDLERS: Record<string, Handler> = {
   send_email: (job) => deliverEmail(job),
   /** Queues a reminder for every schedule that came due, once per period and person (D-45). */
   schedule_reminders: (_, now) => queueDueReminders(now),
+  /** Trials and transfer-paid plans about to end or just ended (D-127). */
+  billing_notices: (_, now) => queueBillingNotices(now),
   /** Every 15 minutes, one Inbox pull per personal mailbox (D-121). */
   mailbox_pulls: async (_, now) => (await import("@/lib/inbox/inbox")).queueMailboxPulls(now),
   /** One mailbox's Inbox pull (D-121). */
@@ -49,6 +52,7 @@ export function periodicJobs(now: Date): { kind: string; key: string }[] {
     { kind: "cleanup_incoming", key: `cleanup_incoming:${hour}` },
     { kind: "prune_jobs", key: `prune_jobs:${day}` },
     { kind: "schedule_reminders", key: `schedule_reminders:${hour}` },
+    { kind: "billing_notices", key: `billing_notices:${hour}` },
     { kind: "mailbox_pulls", key: `mailbox_pulls:${hour}:${String(Math.floor(now.getUTCMinutes() / 15) * 15).padStart(2, "0")}` },
   ];
 }

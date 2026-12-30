@@ -746,6 +746,16 @@ CREATE TABLE IF NOT EXISTS inbox_settings (
   updated_at TEXT NOT NULL
 );`,
   },
+  {
+    id: 22,
+    name: "billing: yearly plans, failed renewals, cancellations, plans paid by bank transfer (D-127)",
+    sql: `
+ALTER TABLE orgs ADD COLUMN IF NOT EXISTS billing_period TEXT;
+ALTER TABLE orgs ADD COLUMN IF NOT EXISTS cancel_at TEXT;
+ALTER TABLE orgs ADD COLUMN IF NOT EXISTS past_due_since TEXT;
+ALTER TABLE orgs ADD COLUMN IF NOT EXISTS paid_until TEXT;
+ALTER TABLE upgrade_requests ADD COLUMN IF NOT EXISTS period TEXT;`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];

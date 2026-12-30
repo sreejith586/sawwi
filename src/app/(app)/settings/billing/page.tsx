@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { effectivePlan, entitlement, PLANS, usageRows } from "@/lib/saas/plans";
+import { effectivePlan, entitlement, graceEnds, planById, PLANS, priceText, usageRows } from "@/lib/saas/plans";
 import { LimitText } from "@/components/billing/limit-text";
 import { canManageTeam, getCurrentSession } from "@/lib/saas/session";
 import { billingState, getSettings, openRequestForOrg } from "@/lib/saas/store";
 import { openBillingPortal } from "@/app/actions/checkout";
 import { buttonClass, LoadingState } from "@/components/ui";
-import { PAID_PLANS, SUBSCRIPTION_LABELS } from "@/lib/stripe/plans";
-import { checkoutReady, getStripe } from "@/lib/stripe/server";
+import { hasSubscription, trialEndFor } from "@/lib/stripe/checkout";
+import { SUBSCRIPTION_LABELS } from "@/lib/stripe/plans";
+import { cardOffers, getStripe } from "@/lib/stripe/server";
 import { PlanPicker } from "./plan-picker";
 
 export const metadata: Metadata = { title: "Plan & billing" };
@@ -35,8 +36,11 @@ async function Billing({ searchParams }: { searchParams: Promise<{ blocked?: str
   const rows = usageRows(plan, state);
   const atLimit = settings.paywallEnabled && rows.some((r) => r.limit !== null && r.used >= r.limit);
   const request = await openRequestForOrg(org.id);
-  const subscribed = Boolean(org.subscriptionStatus && ["active", "trialing", "past_due"].includes(org.subscriptionStatus));
-  const checkoutPlans = settings.paywallEnabled && !subscribed ? PAID_PLANS.filter((p) => checkoutReady(p)) : [];
+  const subscribed = hasSubscription(org);
+  const offers = settings.paywallEnabled ? (await cardOffers()).map(({ plan, period }) => ({ plan, period })) : [];
+  const stops = org.plan !== "trial" && org.plan !== "free" ? graceEnds(state) : undefined;
+  const stopped = Boolean(stops && plan.id === "free");
+  const trialKept = trialEndFor(org);
   const canManage = canManageTeam(session.access);
 
   const status =
@@ -70,18 +74,21 @@ async function Billing({ searchParams }: { searchParams: Promise<{ blocked?: str
                   ? `Trial ends ${day(org.trialEndsAt)}. Then the workspace moves to Free, unless you pick a plan.`
                   : trialEnded
                     ? `Your trial ended ${day(org.trialEndsAt)}. Free has no card and no end date; upgrade any time.`
-                    : plan.id === "free"
-                      ? "AED 0. No card needed; upgrade any time."
-                      : plan.price}
+                    : stopped
+                      ? `${planById(org.plan).name} stopped on ${day(stops!.toISOString())} because its renewal wasn't paid. Everything you made is still here.`
+                      : plan.id === "free"
+                        ? "AED 0. No card needed; upgrade any time."
+                        : priceText(plan, org.billingPeriod ?? "month")}
             </p>
           </div>
           <div className="flex flex-col items-end gap-2">
             <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${status.tone}`}>{status.label}</span>
             {org.stripeCustomerId && getStripe() && canManage && (
-              <form action={openBillingPortal}>
+              <form action={openBillingPortal} className="flex flex-col items-end gap-1">
                 <button type="submit" className={buttonClass("secondary")} data-track-upgrade="portal" data-track-plan={plan.id}>
                   Manage billing
                 </button>
+                <span className="text-xs text-muted">Card, invoices, cancelling</span>
               </form>
             )}
           </div>
@@ -89,8 +96,21 @@ async function Billing({ searchParams }: { searchParams: Promise<{ blocked?: str
         {org.subscriptionStatus && (
           <p className={`mt-3 text-sm ${org.subscriptionStatus === "past_due" ? "text-warn" : "text-muted"}`}>
             Card subscription: {SUBSCRIPTION_LABELS[org.subscriptionStatus] ?? org.subscriptionStatus}
-            {org.currentPeriodEnd && subscribed ? ` · renews ${day(org.currentPeriodEnd)}` : ""}
-            {org.subscriptionStatus === "past_due" ? ". Update your card in Manage billing to avoid losing access." : ""}
+            {!subscribed
+              ? ""
+              : org.cancelAt
+                ? ` · cancelled, ends ${day(org.cancelAt)}. Then the workspace moves to Free.`
+                : org.subscriptionStatus === "trialing" && org.currentPeriodEnd
+                  ? ` · first payment ${day(org.currentPeriodEnd)}`
+                  : org.subscriptionStatus !== "past_due" && org.currentPeriodEnd
+                    ? ` · renews ${day(org.currentPeriodEnd)}`
+                    : ""}
+            {org.subscriptionStatus === "past_due" ? `. Update your card in Manage billing${stops && !stopped ? ` by ${day(stops.toISOString())} to keep ${planById(org.plan).name}` : " to get your plan back"}.` : ""}
+          </p>
+        )}
+        {org.paidUntil && !subscribed && !stopped && (
+          <p className={`mt-3 text-sm ${stops ? "text-warn" : "text-muted"}`}>
+            {stops ? `Paid by bank transfer until ${day(org.paidUntil)}. Renew by ${day(stops.toISOString())} to keep ${plan.name}.` : `Paid by bank transfer until ${day(org.paidUntil)}.`}
           </p>
         )}
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -109,18 +129,25 @@ async function Billing({ searchParams }: { searchParams: Promise<{ blocked?: str
         <p className="mt-0.5 text-sm text-muted">
           {!settings.paywallEnabled
             ? "Paid plans aren't live yet. You can tell us which one you'd want."
-            : checkoutPlans.length
-              ? "Subscribe by card, Apple Pay, Google Pay or Link. Enterprise is arranged with our team."
-              : "Pick a plan and we'll switch your workspace over."}
+            : subscribed
+              ? "Switch any time. We charge or credit the difference for the rest of the period."
+              : offers.length
+                ? `Pay by card, Apple Pay, Google Pay or Link, or ask for an invoice and pay by bank transfer.${trialKept ? ` By card, you pay nothing until your trial ends on ${day(trialKept.toISOString())}, but the plan's own limits apply as soon as you choose it.` : ""}`
+                : "Pick a plan and we'll email you an invoice. Your workspace switches over once it's paid."}
         </p>
         <PlanPicker
           plans={PLANS.filter((p) => p.public)}
           current={plan.id}
-          requested={request?.plan}
+          currentPeriod={org.billingPeriod}
+          requested={request && { plan: request.plan, period: request.period }}
           canManage={canManage}
-          checkoutPlans={checkoutPlans}
+          offers={offers}
           subscribed={subscribed}
+          cancelled={Boolean(org.cancelAt)}
+          renewable={Boolean(org.paidUntil) && !subscribed}
+          paywall={settings.paywallEnabled}
         />
+        <p className="mt-4 text-xs text-muted">Prices are in UAE dirhams, and no VAT is added. You pay Hypermax Solutions FZE, the company behind Sawwi.</p>
       </section>
     </div>
   );
