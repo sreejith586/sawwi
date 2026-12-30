@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "submit:search": "node scripts/submit-search.mjs",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

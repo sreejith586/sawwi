@@ -66,7 +66,7 @@ const FEATURES = [
   },
   {
     title: "Exact matching you can audit",
-    body: "A deterministic engine matches every row on keys, amounts and dates with tolerances you can see. AI only helps read column headers; it never decides a match.",
+    body: "A deterministic engine matches every row on keys, amounts and dates with tolerances you can see. AI helps map columns and explains the result; it never decides a match.",
     icon: "m4.5 10.5 3.5 3.5 7.5-8",
   },
   {
@@ -251,7 +251,7 @@ export default function LandingPage() {
       <section className="border-y border-border bg-surface">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-3">
           {[
-            { title: "Your numbers stay yours", body: "AI only sees column headers and a few sample values to map a file. Matching runs on Sawwi's own engine." },
+            { title: "Your numbers stay yours", body: "In a reconciliation, AI sees column headers, a few sample values, the totals and the largest exceptions, never your whole files. Matching runs on Sawwi's own engine." },
             { title: "Same answer every time", body: "Rules are deterministic, so a re-run on the same files gives the same report: easy to review and audit." },
             { title: "GCC-ready", body: "VAT at 5% and 15%, AED, SAR and other GCC currencies, cash on delivery, Tabby and Tamara built in." },
           ].map((t) => (
