@@ -48,6 +48,17 @@ export function SignUpForm() {
       <button type="submit" disabled={pending} className={`${buttonClass("primary")} h-10 w-full`}>
         {pending ? "Creating your workspace…" : "Create account"}
       </button>
+      <p className="text-center text-xs text-muted">
+        By creating an account, you accept the{" "}
+        <Link href="/terms" target="_blank" className="underline underline-offset-4 hover:text-foreground">
+          terms of service
+        </Link>
+        . The{" "}
+        <Link href="/privacy" target="_blank" className="underline underline-offset-4 hover:text-foreground">
+          privacy policy
+        </Link>{" "}
+        says how we handle your data.
+      </p>
       <p className="text-center text-sm text-muted">
         Already have an account?{" "}
         <Link href="/login" className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">

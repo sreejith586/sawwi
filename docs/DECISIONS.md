@@ -1861,3 +1861,16 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - The header's links now go to the reconciliation, automation and template pages instead of sections of the home page.
 - **Rejected alternatives:** `/automation/...` or `/automations/...`: `robots.txt` matches by prefix and keeps crawlers out of the app's `/automation`.
 - **Consequences:** a new live use case needs a page and a picture in `public/site/` (demo data only); a test fails until it has both. Update the text and its date when an automation changes.
+
+### D-129: Pricing, contact, privacy and terms pages, naming Hypermax Solutions FZE as the seller
+- **Context:** the site takes payments but had no terms, no privacy policy and no way to write to anyone. The user confirmed (30 Dec 2026) that Sawwi belongs to Hypermax Solutions FZE and that the prices are real.
+- **Decision:**
+  - **`/pricing`** is made from `PLANS`, so a changed price or limit changes the page. The trial's length and whether plans are on are read when the page opens. The home page keeps its short version.
+  - **`/privacy` and `/terms`** come from `src/lib/seo/legal.ts` and follow the user's other product's texts, changed to what Sawwi does. The privacy policy names an analytics tool only when its ID is set in the build. The sign-up form says that creating an account accepts the terms, and the cookie banner links to the privacy policy.
+  - **`/contact`** emails the message to the company through Resend, with the visitor as reply-to. Nothing is stored except hashed counters.
+  - **Spam filter without a puzzle or an outside service:** no web address in the name or company, at most two links, no link code, and the form must have been open for three seconds in a browser that runs its script. A refused visitor is told what to change. Five messages an hour per visitor, 60 in all.
+  - Company details are in `src/lib/company.ts`.
+- **Rejected alternatives:**
+  - a captcha: another company's script on the page, and a hurdle for real visitors;
+  - a new table for the limits: password reset's counters (D-46) already store hashes and are pruned daily.
+- **Consequences:** a new outside service, a new kind of data or a changed billing rule means changing `legal.ts` and its date. The texts haven't been checked by a lawyer.

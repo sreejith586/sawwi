@@ -1,5 +1,6 @@
 import { TEMPLATES } from "@/lib/templates/catalog";
 import { AUTOMATIONS, AUTOMATIONS_BASE } from "./automations";
+import { LEGAL_UPDATED } from "./legal";
 import { SOLUTIONS } from "./solutions";
 
 // Every public page search engines should list, with the day its text last changed (D-126).
@@ -20,6 +21,10 @@ export const PUBLIC_PAGES: { path: string; updated: string; images?: string[] }[
   ...AUTOMATIONS.map((a) => ({ path: `${AUTOMATIONS_BASE}/${a.slug}`, updated: a.updated, images: [a.image.src] })),
   { path: "/reconciliation-templates", updated: CATALOGUE_UPDATED },
   ...TEMPLATES.map((t) => ({ path: `/reconciliation-templates/${t.id}`, updated: CATALOGUE_UPDATED })),
+  { path: "/pricing", updated: "2026-12-30" },
+  { path: "/contact", updated: "2026-12-30" },
+  { path: "/privacy", updated: LEGAL_UPDATED },
+  { path: "/terms", updated: LEGAL_UPDATED },
   { path: "/signup", updated: SOLUTIONS_UPDATED },
   { path: "/login", updated: SOLUTIONS_UPDATED },
 ];

@@ -6,7 +6,7 @@ import type { Faq } from "./solutions";
 
 const abs = (path: string) => `${appUrl()}${path === "/" ? "" : path}`;
 
-export function softwareApplication(description: string) {
+export function softwareApplication(description: string, offers?: { name: string; price: number; url: string }[]) {
   return {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -17,6 +17,7 @@ export function softwareApplication(description: string) {
     operatingSystem: "Web browser",
     description,
     areaServed: ["AE", "SA", "KW", "QA", "BH", "OM"],
+    ...(offers && { offers: offers.map((o) => ({ "@type": "Offer", name: o.name, price: o.price, priceCurrency: "AED", url: abs(o.url) })) }),
   };
 }
 
