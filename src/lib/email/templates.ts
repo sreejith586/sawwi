@@ -279,8 +279,8 @@ export function trialEmail(d: EndingData): RenderedEmail {
       {
         kind: "p",
         text: ended
-          ? `${d.workspace} is on the Free plan now. All your reports and data are still there, with lower monthly limits and no schedules.`
-          : `After that, ${d.workspace} moves to the Free plan: your data stays, with lower monthly limits and no schedules.`,
+          ? `${d.workspace} is on the Free plan now. All your reports and data are still there. Free is for one person: only the owner can make changes, monthly limits are lower, and schedules, new settlements, COD remittances and supplier orders need a paid plan.`
+          : `After that, ${d.workspace} moves to the Free plan. Your data stays, but Free is for one person: only the owner can make changes, monthly limits are lower, and schedules, new settlements, COD remittances and supplier orders need a paid plan.`,
       },
       { kind: "p", text: ended ? "Pick a plan whenever you need more." : "If you pick a plan now, you pay nothing until the trial ends, unless it has less than about two days left." },
       { kind: "button", href: billingUrl(), label: "See the plans" },

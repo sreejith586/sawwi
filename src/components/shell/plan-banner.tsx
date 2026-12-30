@@ -2,7 +2,7 @@ import { ctaAttrs } from "@/lib/analytics/events";
 import Link from "next/link";
 import { LimitText } from "@/components/billing/limit-text";
 import { isDemoOrg, untilNextReset } from "@/lib/demo/demo";
-import { entitlement, graceEnds } from "@/lib/saas/plans";
+import { entitlement, graceEnds, OWNER_ONLY_MESSAGE } from "@/lib/saas/plans";
 import { getCurrentSession } from "@/lib/saas/session";
 import { billingState, getSettings } from "@/lib/saas/store";
 
@@ -26,6 +26,14 @@ export async function PlanBanner() {
       </div>
     );
   }
+  // Not the owner, on a plan for one person: say why the buttons are gone (D-132).
+  if (session.access !== session.role && state.status === "active") {
+    return (
+      <div className="border-b border-warn/20 bg-warn-soft px-4 py-2 text-center text-xs leading-relaxed text-warn sm:px-8 sm:text-sm">
+        <LimitText text={OWNER_ONLY_MESSAGE} />
+      </div>
+    );
+  }
   const run = entitlement(state, paywallEnabled, "run");
   const e = run.ok ? entitlement(state, paywallEnabled, "invoice") : run;
 
@@ -36,7 +44,7 @@ export async function PlanBanner() {
     <div className={`border-b px-4 py-2 text-center text-xs leading-relaxed sm:px-8 sm:text-sm ${blocked ? "border-danger/20 bg-danger-soft text-danger" : "border-warn/20 bg-warn-soft text-warn"}`}>
       {e.ok ? (
         <>
-          Your free trial ends in {e.daysLeft} day{e.daysLeft === 1 ? "" : "s"}. Then the workspace moves to the Free plan.{" "}
+          Your free trial ends in {e.daysLeft} day{e.daysLeft === 1 ? "" : "s"}. Then the workspace moves to the Free plan, which is for one person.{" "}
           <Link href="/settings/billing" className="font-medium underline underline-offset-4" {...ctaAttrs("plan_upgrade", "plan_banner")}>
             Pick a plan
           </Link>

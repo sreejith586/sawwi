@@ -5,7 +5,7 @@ import { findMemberByEmail } from "@/lib/accounts/members";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { resetDemoIfDue } from "@/lib/demo/workspace";
 import { blockFor, orgEntitlementFor } from "./limits";
-import type { Entitlement, LimitAction } from "./plans";
+import { OWNER_ONLY_MESSAGE, ownerOnly, type Entitlement, type LimitAction } from "./plans";
 import { ONBOARDED_COOKIE, SESSION_COOKIE } from "./cookies";
 import * as store from "./store";
 
@@ -18,7 +18,10 @@ export { ONBOARDED_COOKIE, SESSION_COOKIE };
 export type CurrentSession = {
   user: store.User;
   org: store.Org;
+  /** What they can do now: their role, or viewer when the plan is for the owner only (D-132). */
   access: store.MembershipAccess;
+  /** Their role in the workspace. Decides who can change the plan and the team, whatever the plan. */
+  role: store.MembershipAccess;
   isSuperadmin: boolean;
 };
 
@@ -46,7 +49,9 @@ export const getCurrentSession = cache(async (): Promise<CurrentSession | undefi
   if (isDemoOrg(org.key)) await resetDemoIfDue();
   // A deactivated teammate keeps their login but loses this workspace.
   if (membership.access !== "owner" && (await findMemberByEmail(org.key, user.email))?.status === "deactivated") return undefined;
-  return { user, org, access: membership.access, isSuperadmin: isSuperadminEmail(user.email) };
+  const role = membership.access;
+  const locked = role !== "owner" && ownerOnly(org, true) && ownerOnly(org, (await store.getSettings()).paywallEnabled);
+  return { user, org, access: locked ? "viewer" : role, role, isSuperadmin: isSuperadminEmail(user.email) };
 });
 
 const cookieOptions = (expires?: Date) => ({
@@ -97,6 +102,7 @@ export type RunBlock = { reason: string; message: string };
 export async function runBlocker(action: LimitAction = "run"): Promise<RunBlock | undefined> {
   const session = await getCurrentSession();
   if (!session) return { reason: "signed_out", message: "Your session has ended. Log in again." };
+  if (!canRun(session.access) && canRun(session.role)) return { reason: "member_limit", message: OWNER_ONLY_MESSAGE };
   if (!canRun(session.access)) return { reason: "viewer", message: "Viewers can open reports but can't start reconciliations. Ask an admin for Editor access." };
   return blockFor(session.org, action);
 }

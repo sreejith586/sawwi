@@ -5,6 +5,7 @@ import { liveDeps, openConnection } from "@/lib/connectors/service";
 import { activeConnections } from "@/lib/connectors/store";
 import { ConnectorError, type ConnectorDeps } from "@/lib/connectors/types";
 import { isDemoOrg } from "@/lib/demo/demo";
+import { planBlock } from "@/lib/saas/limits";
 import { parseUploads, UnsupportedFileError } from "@/lib/files/parse";
 import { BUCKETS, type Bucket } from "./buckets";
 import { applyEdits, buildJournal, documentNumber, draftFromParsed, journalCsv, type JournalReview, type SettlementDraft, type SettlementSettings } from "./journal";
@@ -150,6 +151,7 @@ export async function captureFile(orgKey: string, userId: string | null, file: {
     throw error;
   }
   const { settings, target, erp } = await effectiveSettings(orgKey);
+  const overPlan = await planBlock(orgKey, "automation");
   const out: CaptureResult[] = [];
   for (const p of parsed) {
     const seen = await store.findJournal(orgKey, p.marketplace, p.settlementId);
@@ -157,6 +159,8 @@ export async function captureFile(orgKey: string, userId: string | null, file: {
       out.push({ settlementId: p.settlementId, marketplace: p.marketplace, id: seen.id, existing: true });
       continue;
     }
+    // New ones need a plan with this automation (D-132); one already here still opens.
+    if (overPlan) throw new SettlementError(overPlan.message);
     const draft = draftFromParsed(p, settings);
     const fake = { draft, status: "needs_review" } as SettlementJournal;
     const status = statusFor(review(fake, settings, target, erp, []));

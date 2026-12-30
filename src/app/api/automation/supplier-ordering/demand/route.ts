@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   const session = await getCurrentSession();
   if (!session) return Response.json({ error: "Log in again." }, { status: 401 });
   if (isDemoOrg(session.org.key)) return Response.json({ error: "Uploads are off in the live demo. Load the sample file instead, or sign up to use your own." }, { status: 403 });
-  const blocked = await runBlocker("work");
+  const blocked = await runBlocker("automation");
   if (blocked) return Response.json({ error: blocked.message }, { status: 403 });
   const form = await request.formData().catch(() => undefined);
   const file = form?.get("file");

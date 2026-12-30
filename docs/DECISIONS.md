@@ -1164,6 +1164,7 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - The script and its endpoint are same-origin (`/_vercel/insights/*`), so a future CSP needs no extra domain for it.
 
 ### D-99: A limited Free plan, with no card: trials and cancelled subscriptions land on it instead of being blocked
+- **Update:** the limits changed in D-132.
 - **Context:** the user asked (28 Nov 2026) for a limited free plan. Before, a trial that ended, or a Stripe subscription that stopped, blocked all new work. Plan limits covered only reconciliations per month and teammates, and AI spend had only the platform caps (`SAWWI_AI_INVOICES_PER_DAY`, D-89; `SAWWI_AGENT_CALLS_PER_DAY`, D-96). Asked, the user chose:
   - the "Lean" limits;
   - keep the trial, then drop to Free;
@@ -1901,3 +1902,27 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - signing in with a user's session: the access would end when that person leaves, and carry all their rights;
   - an API that can also write: approvals must stay with a person.
 - **Consequences:** a new column stays private until someone adds it to the catalog. A change that breaks callers needs `/api/v2`.
+
+### D-132: A tighter Free plan: one person, smaller limits, and no new settlements, COD remittances or supplier orders
+- **Context:** the user asked (30 Dec 2026): "For free usage make it only 1 user and further limit capabilities". This changes the limits in D-99; the rest of D-99 stands. The user chose one person; the other numbers below were proposed with the pull request.
+- **Decision:**
+
+| | Before | Now |
+| --- | --- | --- |
+| People | 2 | 1 |
+| Reconciliations a month | 10 | 5 |
+| Purchase invoices a month | 25 | 10 |
+| New settlements, COD remittances, supplier ordering rounds | No limit | Not included |
+| AI invoice readings in 24 hours | 10 | 3 |
+| Ask Sawwi calls in 24 hours | 25 | 10 |
+| Connections | 1 | 1 |
+| Scheduled reconciliations | Not included | Not included |
+
+  - **A workspace with more people** when it lands on Free (a trial has up to 5): nobody is removed. The owner keeps working; everyone else can open and download, but not change anything, until the workspace has a paid plan. Admins can still upgrade and manage the team. It's worked out on each request (`ownerOnly()`), so nothing is written and access comes back by itself.
+  - **Settlements, COD and supplier ordering already in Sawwi** can be opened, finished and exported on Free. Only new ones are refused, in the services, so files arriving through the Inbox are covered too.
+  - The trial and the paid plans are unchanged. The limits still apply only while the paywall is on.
+- **Rejected alternatives:**
+  - only stopping new invitations: a trial team of five would keep working on Free for good;
+  - removing or deactivating the extra people: hard to undo, and they'd have to be invited again after an upgrade;
+  - fewer templates on Free: the choice of template is what shows whether Sawwi fits.
+- **Consequences:** applies to workspaces already on Free as soon as it's live.

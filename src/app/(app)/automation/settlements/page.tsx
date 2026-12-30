@@ -10,6 +10,7 @@ import { isDemoOrg } from "@/lib/demo/demo";
 import { blobEnabled } from "@/lib/files/storage";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { SettlementQueue, type SettlementRow } from "./queue";
+import { AutomationPlanNote } from "@/components/billing/plan-note";
 import { LoadingState, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Marketplace settlements" };
@@ -44,19 +45,22 @@ async function Workspace() {
   const used = new Set(views.flatMap((v) => v.draft.categories.map((c) => c.bucket)).filter(Boolean));
   const demo = isDemoOrg(orgKey);
   return (
-    <SettlementQueue
-      rows={rows}
-      canEdit={canRun(session.access)}
-      demo={demo}
-      samples={demo ? SETTLEMENT_SAMPLES.map(({ id, title, shows }) => ({ id, title, shows })) : []}
-      directUploads={blobEnabled()}
-      incomingFolder={settlementIncomingFolder(orgKey)}
-      targets={targets}
-      target={target ?? null}
-      settings={{ accounts: settings.accounts, salesVatRate: settings.salesVatRate, journalId: settings.journalId, accountNames: settings.accountNames }}
-      buckets={[{ id: "payout", label: "Payout (clearing or bank)", hint: "The other side of every settlement: what the marketplace paid you.", used: true }, ...BUCKETS.filter((b) => b.id !== "ignore").map((b) => ({ ...b, used: used.has(b.id) }))]}
-      erp={erp ? { company: erp.company, lcy: erp.lcy, accounts: erp.accounts, journals: erp.journals, fetchedAt: erp.fetchedAt } : null}
-    />
+    <>
+      <AutomationPlanNote org={session.org} />
+      <SettlementQueue
+        rows={rows}
+        canEdit={canRun(session.access)}
+        demo={demo}
+        samples={demo ? SETTLEMENT_SAMPLES.map(({ id, title, shows }) => ({ id, title, shows })) : []}
+        directUploads={blobEnabled()}
+        incomingFolder={settlementIncomingFolder(orgKey)}
+        targets={targets}
+        target={target ?? null}
+        settings={{ accounts: settings.accounts, salesVatRate: settings.salesVatRate, journalId: settings.journalId, accountNames: settings.accountNames }}
+        buckets={[{ id: "payout", label: "Payout (clearing or bank)", hint: "The other side of every settlement: what the marketplace paid you.", used: true }, ...BUCKETS.filter((b) => b.id !== "ignore").map((b) => ({ ...b, used: used.has(b.id) }))]}
+        erp={erp ? { company: erp.company, lcy: erp.lcy, accounts: erp.accounts, journals: erp.journals, fetchedAt: erp.fetchedAt } : null}
+      />
+    </>
   );
 }
 

@@ -3,6 +3,7 @@ import { getMasterData, listCaptures } from "@/lib/automation/purchase-invoices/
 import { openPoSources } from "@/lib/connectors/open-pos";
 import { allLines, latestDone } from "@/lib/connectors/open-pos-store";
 import { isDemoOrg } from "@/lib/demo/demo";
+import { planBlock } from "@/lib/saas/limits";
 import { parseUpload, UnsupportedFileError } from "@/lib/files/parse";
 import { DemandParseError, parseDemand, type ParsedDemand } from "./demand";
 import { needsWorkbook } from "./excel";
@@ -177,6 +178,9 @@ export function roundDate(clientDate: unknown, now = Date.now()): string {
 }
 
 async function startRound(orgKey: string, userId: string | null, date: string, file: string, demand: ParsedDemand): Promise<Round> {
+  // A new round needs a plan with this automation (D-132). Rounds already started can be finished.
+  const overPlan = await planBlock(orgKey, "automation");
+  if (overPlan) throw new OrderingError(overPlan.message);
   // Until anything has gone to suppliers, a new file replaces the day's demand (a mistaken file is easy to redo).
   const open = await store.openRoundFor(orgKey, date);
   const result = await compute(orgKey, date, demand, open?.id);

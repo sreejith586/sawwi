@@ -54,7 +54,7 @@ async function workspace(trialDays: number) {
   const org = await store.createOrg(`Billing Co ${++n}`, trialDays);
   const user = await store.createUser(`owner${n}@example.com`, "Owner Person", "x");
   await store.addMembership(org.id, user.id, "owner");
-  const signIn = async () => void (who = { user, org: (await store.getOrg(org.id))!, access: "owner", isSuperadmin: false });
+  const signIn = async () => void (who = { user, org: (await store.getOrg(org.id))!, access: "owner", role: "owner", isSuperadmin: false });
   await signIn();
   return { org, user, signIn, now: async () => (await store.getOrg(org.id))! };
 }
@@ -120,9 +120,9 @@ describe("checkout", () => {
     expect((await createCheckoutSession("starter", "month")).error).toBe("Starter includes 3 teammates and you have 4, counting pending invites. Remove 1 first.");
     expect((await createCheckoutSession("growth", "month")).clientSecret).toBeDefined();
     expect((await createCheckoutSession("enterprise", "month")).error).toMatch(/can't be bought online/);
-    who = { ...who!, access: "viewer" };
+    who = { ...who!, access: "viewer", role: "viewer" };
     expect((await createCheckoutSession("growth", "month")).error).toMatch(/owners and admins/);
-    who = { ...who!, access: "owner" };
+    who = { ...who!, access: "owner", role: "owner" };
     await store.setSetting("paywallEnabled", false);
     expect((await createCheckoutSession("growth", "month")).error).toMatch(/aren't open yet/);
   });

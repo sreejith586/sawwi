@@ -73,7 +73,7 @@ export type AnalyticsEvents = {
   settings_change: { setting: SettingName; value?: string };
   plan_upgrade_click: { plan: string; action: "checkout" | "request" | "portal" };
   /** A plan limit refused something (D-99): which limit, on which plan. Categories only. */
-  plan_limit_hit: { limit: "runs" | "invoices" | "members" | "connectors" | "schedules" | "ai_reads" | "agent_calls"; plan: string };
+  plan_limit_hit: { limit: "runs" | "invoices" | "members" | "connectors" | "schedules" | "automations" | "ai_reads" | "agent_calls"; plan: string };
   error_shown: { area: string };
 };
 

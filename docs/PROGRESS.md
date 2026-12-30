@@ -22,6 +22,7 @@ _Updated in every commit. Newest first within each section._
 
 | Work | Branch | PR | Owner |
 | --- | --- | --- | --- |
+| Tighter Free plan (D-132) | `free-plan-one-user` | this PR | Billing session |
 | Customer API, keys and developer pages (D-131) | `developer-api` | this PR | Growth session |
 | Help centre (D-130) | `help-centre` | #89 | Growth session |
 | Pricing, contact, privacy and terms (D-129) | `pricing-contact-legal` | #88 | Growth session |
@@ -53,6 +54,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 
 ## Recent changes
 
+- **Tighter Free plan** (D-132, `free-plan-one-user`): Free is for one person, with 5 reconciliations and 10 purchase invoices a month, smaller AI allowances, and no new settlements, COD remittances or supplier orders. In a workspace with more people, only the owner can make changes and the others can look. The pricing page, home page, terms, emails and help articles say the same. No migration. **Next:** set up the plan prices in Stripe (`scripts/stripe-setup.mts`): on 30 Dec the live `STRIPE_PRICE_*` variables held amounts instead of price ids, so paying by card probably doesn't work until then. Then try one real card payment.
 - **Customer API and developer pages** (D-131, `developer-api`, based on `help-centre`): a read-only API to a workspace's own results and finance records, keys under Settings, Developers, documentation at `/developers`, and a listing for AI agents. Migration 23 runs by itself on the first request after the deploy. **Next:** the user confirms which plans include it; one call with a real key on the live site; the Power Query example tried in Excel.
 - **Help centre** (D-130, `help-centre`, based on `pricing-contact-legal`): articles for every screen at `/help`, with search, a one-page manual and a Help button in the app that opens the article for the current screen. **Next:** a developer area with a read-only API.
 - **Pricing, contact, privacy and terms** (D-129, `pricing-contact-legal`, based on `automation-marketing-pages` and `paywall-and-billing`): four public pages linked from the header, footer, sign-up form and cookie banner. The contact form emails the company and has a spam filter. Plans and prices are in `/llms.txt`. **Open:** a lawyer's check of the two legal texts. **Next:** a help centre.
@@ -722,7 +724,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 - **Supplier ordering from BC sales orders (D-111), to confirm:** which orders count as sleeping (now: every status, any age unless the minimum age is set; reserved or picked lines not excluded); whether BC stock should come off (now: no, it isn't per location in the API); how BC location codes map to Riyadh and Jeddah (Settings → location names).
 - **Supplier ordering Phase 1 defaults (D-110), to confirm:** demand from the uploaded sleeping-orders export; stock on hand from the file's own column; 30-day cut-off for open POs and invoices; file codes matched to BC items by item no., then barcode.
 - **Supplier ordering (D-109):** thirteen questions (the 13th added with the Aramex correction) in `docs/plans/supplier-ordering.md` §9, among them: demand source, whether stock is subtracted, open-PO cutoff (10 or 30 days), item code sent to suppliers, one PO per supplier × location, and BC's import format.
-- **Free plan limits (D-99):** 10 reconciliations, 25 purchase invoices, 2 teammates, 1 connection, no schedules, and 10 AI readings and 25 Ask Sawwi calls a day are placeholders (the prices are final, D-127). Revisit them once paid plans start (`PLANS` in `lib/saas/plans.ts`).
+- **Free plan limits (D-99, D-132):** one person is the user's choice (30 Dec 2026). The other numbers were proposed with D-132 and are in `src/lib/saas/plans.ts`.
 - **Barcodes in the client's BC:** are they in the item's GTIN field (Sawwi matches on it, D-62) or kept as Item References (Sawwi would need to read those too)?
 - **Purchase invoices against POs (D-88), for the client's BC partner:**
   - Is the client on Business Central or Dynamics 365 Finance & Operations? Sawwi's connector is Business Central only.

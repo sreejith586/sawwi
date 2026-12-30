@@ -9,7 +9,7 @@ import { canManageTeam, getCurrentSession, orgEntitlement } from "@/lib/saas/ses
 /** Team changes need an owner or admin of the signed-in workspace. */
 async function team() {
   const session = await getCurrentSession();
-  if (!session || !canManageTeam(session.access)) throw new Error("Only workspace owners and admins can manage the team.");
+  if (!session || !canManageTeam(session.role)) throw new Error("Only workspace owners and admins can manage the team.");
   return session.org;
 }
 
@@ -26,7 +26,7 @@ export type InviteState = { errors: InviteErrors; values?: InviteValues; invited
 
 export async function invite(_prev: InviteState, formData: FormData): Promise<InviteState> {
   const session = await getCurrentSession();
-  if (!session || !canManageTeam(session.access)) return { errors: { email: "Only workspace owners and admins can invite people." } };
+  if (!session || !canManageTeam(session.role)) return { errors: { email: "Only workspace owners and admins can invite people." } };
   const seats = await orgEntitlement(session.org, "invite");
   if (!seats.ok) return { errors: { email: seats.message } };
   const values: InviteValues = {

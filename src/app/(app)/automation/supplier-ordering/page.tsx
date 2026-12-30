@@ -12,6 +12,7 @@ import { currentTarget } from "@/lib/automation/purchase-invoices/service";
 import { isDemoOrg } from "@/lib/demo/demo";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { OrderingWorkspace } from "./workspace";
+import { AutomationPlanNote } from "@/components/billing/plan-note";
 import { LoadingState, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Supplier ordering" };
@@ -44,25 +45,28 @@ async function Workspace({ searchParams }: { searchParams: Promise<{ round?: str
   const allocation = round?.rfq && (shown === "pick" || shown === "orders") ? await allocationView(orgKey, round) : undefined;
   const mail = round?.rfq && (shown === "prices" || shown === "orders") ? await mailView(orgKey, round, session.user.id) : undefined;
   return (
-    <OrderingWorkspace
-      round={round ?? null}
-      rounds={rounds}
-      settings={settings}
-      cutoffChoices={CUTOFF_CHOICES}
-      pull={pull}
-      sources={sources}
-      salesSources={salesSources}
-      defaultConnectionId={target?.connectionId}
-      invoices={{ invoices: invoices.invoices, lines: invoices.lines.length }}
-      canEdit={canRun(session.access)}
-      demo={isDemoOrg(orgKey)}
-      step={shown}
-      allocation={allocation}
-      mail={mail}
-      suppliers={suppliers}
-      vendors={vendors}
-      pricing={view}
-    />
+    <>
+      <AutomationPlanNote org={session.org} />
+      <OrderingWorkspace
+        round={round ?? null}
+        rounds={rounds}
+        settings={settings}
+        cutoffChoices={CUTOFF_CHOICES}
+        pull={pull}
+        sources={sources}
+        salesSources={salesSources}
+        defaultConnectionId={target?.connectionId}
+        invoices={{ invoices: invoices.invoices, lines: invoices.lines.length }}
+        canEdit={canRun(session.access)}
+        demo={isDemoOrg(orgKey)}
+        step={shown}
+        allocation={allocation}
+        mail={mail}
+        suppliers={suppliers}
+        vendors={vendors}
+        pricing={view}
+      />
+    </>
   );
 }
 

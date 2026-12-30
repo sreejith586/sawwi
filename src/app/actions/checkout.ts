@@ -57,7 +57,7 @@ export async function switchPlan(plan: string, period: string): Promise<{ error?
 /** Stripe's hosted billing page: update the card, download invoices, cancel. */
 export async function openBillingPortal() {
   const session = await getCurrentSession();
-  if (!session || !canManageTeam(session.access)) redirect("/settings/billing");
+  if (!session || !canManageTeam(session.role)) redirect("/settings/billing");
   const stripe = getStripe();
   if (!stripe || !session.org.stripeCustomerId) redirect("/settings/billing");
   const configuration = await portalConfiguration();

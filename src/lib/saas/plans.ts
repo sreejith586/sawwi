@@ -27,6 +27,8 @@ export type Plan = {
   connectors: number | null;
   /** Whether reconciliations can be scheduled. */
   schedules: boolean;
+  /** Whether settlements, COD remittances and supplier ordering can take in new work (D-132). */
+  automations: boolean;
   /** Paid AI invoice readings in any 24 hours; null = only the platform cap (SAWWI_AI_INVOICES_PER_DAY). */
   aiReadsPerDay: number | null;
   /** Ask Sawwi model calls in any 24 hours; null = only the platform cap (SAWWI_AGENT_CALLS_PER_DAY). */
@@ -36,7 +38,7 @@ export type Plan = {
   public: boolean;
 };
 
-const UNLIMITED = { invoicesPerMonth: null, connectors: null, schedules: true, aiReadsPerDay: null, agentCallsPerDay: null } as const;
+const UNLIMITED = { invoicesPerMonth: null, connectors: null, schedules: true, automations: true, aiReadsPerDay: null, agentCallsPerDay: null } as const;
 
 export const aed = (amount: number) => `AED ${amount.toLocaleString("en-US")}`;
 /** What one period costs: a year costs ten months. */
@@ -64,15 +66,16 @@ export const PLANS: Plan[] = [
     name: "Free",
     monthly: null,
     price: "AED 0",
-    blurb: "For trying Sawwi on a small book. No card needed.",
-    runsPerMonth: 10,
-    invoicesPerMonth: 25,
-    members: 2,
+    blurb: "For one person with a small book. No card needed.",
+    runsPerMonth: 5,
+    invoicesPerMonth: 10,
+    members: 1,
     connectors: 1,
     schedules: false,
-    aiReadsPerDay: 10,
-    agentCallsPerDay: 25,
-    features: ["All templates", "10 reconciliations a month", "25 purchase invoices a month", "2 teammates", "1 connection", "Small daily AI allowance"],
+    automations: false,
+    aiReadsPerDay: 3,
+    agentCallsPerDay: 10,
+    features: ["1 person", "All templates", "5 reconciliations a month", "10 purchase invoices a month", "1 connection", "Small daily AI allowance"],
     public: true,
   },
   {
@@ -83,7 +86,7 @@ export const PLANS: Plan[] = [
     runsPerMonth: 60,
     members: 3,
     ...UNLIMITED,
-    features: ["All templates", "60 reconciliations a month", "3 teammates", "Excel exports"],
+    features: ["All templates", "60 reconciliations a month", "3 teammates", "Settlements, COD and supplier ordering", "Scheduled reconciliations"],
     public: true,
   },
   {
@@ -161,18 +164,27 @@ export function effectivePlan(state: PlanStanding, now = Date.now()): Plan {
   return planById(state.plan);
 }
 
-/** Something that counts against a limit. "work" is any other new work: only role and suspension apply. */
-export type LimitAction = "run" | "invoice" | "invite" | "connector" | "schedule" | "ai_read" | "agent_call" | "work";
+/**
+ * Whether the plan is for one person (D-132). Then only the owner works in the workspace; anyone else
+ * in it can still open everything, and gets their access back with a plan that has room for them.
+ */
+export const ownerOnly = (state: PlanStanding, paywallEnabled: boolean, now = Date.now()) => paywallEnabled && effectivePlan(state, now).members === 1;
 
-export type LimitReason = "run_limit" | "invoice_limit" | "member_limit" | "connector_limit" | "schedule_limit" | "ai_limit" | "agent_limit";
+export const OWNER_ONLY_MESSAGE = "The Free plan is for one person, so only the workspace's owner can make changes. You can still open and download everything. Upgrade in Plan & billing.";
+
+/** Something that counts against a limit. "work" is any other new work: only role and suspension apply. */
+export type LimitAction = "run" | "invoice" | "invite" | "connector" | "schedule" | "automation" | "ai_read" | "agent_call" | "work";
+
+export type LimitReason = "run_limit" | "invoice_limit" | "member_limit" | "connector_limit" | "schedule_limit" | "automation_limit" | "ai_limit" | "agent_limit";
 
 /** Category for the plan_limit_hit analytics event. */
-export const LIMIT_CATEGORY: Record<LimitReason, "runs" | "invoices" | "members" | "connectors" | "schedules" | "ai_reads" | "agent_calls"> = {
+export const LIMIT_CATEGORY: Record<LimitReason, "runs" | "invoices" | "members" | "connectors" | "schedules" | "automations" | "ai_reads" | "agent_calls"> = {
   run_limit: "runs",
   invoice_limit: "invoices",
   member_limit: "members",
   connector_limit: "connectors",
   schedule_limit: "schedules",
+  automation_limit: "automations",
   ai_limit: "ai_reads",
   agent_limit: "agent_calls",
 };
@@ -198,13 +210,16 @@ function limitBlock(plan: Plan, action: LimitAction, u: Usage): { reason: LimitR
       if (hit(plan.invoicesPerMonth, u.invoicesThisMonth)) return { reason: "invoice_limit", message: `You've captured all ${n(plan.invoicesPerMonth!)} purchase invoices${on} this month. ${UPGRADE_HINT}` };
       return;
     case "invite":
-      if (hit(plan.members, u.members)) return { reason: "member_limit", message: `Your plan includes ${n(plan.members!)} teammates, counting pending invites. ${UPGRADE_HINT}` };
+      if (hit(plan.members, u.members)) return { reason: "member_limit", message: plan.members === 1 ? `The ${plan.name} plan is for one person. ${UPGRADE_HINT}` : `Your plan includes ${n(plan.members!)} teammates, counting pending invites. ${UPGRADE_HINT}` };
       return;
     case "connector":
       if (hit(plan.connectors, u.connectors)) return { reason: "connector_limit", message: `Your plan includes ${n(plan.connectors!)} connection${plan.connectors === 1 ? "" : "s"}. Remove one, or upgrade in Plan & billing.` };
       return;
     case "schedule":
       if (!plan.schedules) return { reason: "schedule_limit", message: `Scheduled reconciliations aren't included${on}. You can still start them by hand. ${UPGRADE_HINT}` };
+      return;
+    case "automation":
+      if (!plan.automations) return { reason: "automation_limit", message: `New settlements, COD remittances and supplier orders aren't included${on}. You can still open and finish the ones you have. ${UPGRADE_HINT}` };
       return;
     case "ai_read":
       if (hit(plan.aiReadsPerDay, u.aiReadsToday)) return { reason: "ai_limit", message: `You've used the ${n(plan.aiReadsPerDay!)} AI invoice readings${on} for the last 24 hours. Type it in, try again later, or upgrade in Plan & billing.` };
@@ -245,6 +260,9 @@ export function tooSmall(plan: Plan, members: number): string | undefined {
 }
 
 export type UsageRow = { key: keyof Usage; label: string; used: number; limit: number | null };
+
+/** Whether a row has reached its limit. The owner alone on a plan for one person is normal, not full. */
+export const isFull = (r: UsageRow) => r.limit !== null && (r.key === "members" && r.limit === 1 ? r.used > 1 : r.used >= r.limit);
 
 /** What the billing page shows: each limited thing, used against the plan's limit (null = no plan limit). */
 export function usageRows(plan: Plan, u: Usage): UsageRow[] {

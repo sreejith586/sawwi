@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     await cleanup();
     return Response.json({ error: "Uploads are off in the live demo. Try a sample settlement, or sign up to use your own." }, { status: 403 });
   }
-  const blocked = await runBlocker("work");
+  const blocked = await runBlocker("automation");
   if (blocked) {
     await cleanup();
     return Response.json({ error: blocked.message }, { status: 403 });
