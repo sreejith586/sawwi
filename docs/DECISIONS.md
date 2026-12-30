@@ -1831,3 +1831,12 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - **Claims corrected:** what AI sees in a reconciliation (also totals and the largest exceptions), that the Business Central connector can create documents after a person confirms, the permission set it needs, and what happens to scanned bank statements.
 - **Rejected alternatives:** an `ai-catalog.json` manifest now: it lists APIs for AI agents, and Sawwi has no public one yet.
 - **Consequences:** change a page's date in `pages.ts` when its text changes. Tests check the dates, the limits, that `llms.txt` links only to listed pages, and that a connector is called read-only only when it is.
+
+### D-128: A public page for each automation, under /finance-automation
+- **Context:** the public site only described reconciliations; the five live automations had no page to be found by.
+- **Decision:**
+  - A hub at `/finance-automation` and one page per live use case, from `src/lib/seo/automations.ts`: how it works, what it checks, what reaches Business Central, questions, and a picture of the demo store.
+  - Linked from the header, the footer, the home page and `/llms.txt`. The sitemap lists each page with its picture.
+  - The header's links now go to the reconciliation, automation and template pages instead of sections of the home page.
+- **Rejected alternatives:** `/automation/...` or `/automations/...`: `robots.txt` matches by prefix and keeps crawlers out of the app's `/automation`.
+- **Consequences:** a new live use case needs a page and a picture in `public/site/` (demo data only); a test fails until it has both. Update the text and its date when an automation changes.
