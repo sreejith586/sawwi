@@ -186,7 +186,7 @@ export const TERMS: LegalDoc = {
     {
       id: "trial",
       h2: "Free trial and Free plan",
-      paras: ["A new workspace starts with a free trial, without a card. Our pricing page says how long it lasts. After that the workspace moves to the Free plan, unless you choose a paid one. Your records are kept, and the Free plan's limits apply."],
+      paras: ["A new workspace starts with a free trial, without a card. Our pricing page says how long it lasts. After that the workspace moves to the Free plan, unless you choose a paid one. Your records are kept, and the Free plan's limits apply. The Free plan is for one person: only the workspace's owner can make changes, and anyone else in it can look."],
     },
     {
       id: "plans",

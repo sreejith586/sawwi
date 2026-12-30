@@ -23,7 +23,7 @@ async function canEdit(): Promise<string | undefined> {
 }
 
 export async function loadSampleDemandAction(clientDate: string): Promise<{ roundId?: string } & Partial<Fail>> {
-  const blocked = await runBlocker("work");
+  const blocked = await runBlocker("automation");
   if (blocked) return { error: blocked.message };
   const session = (await getCurrentSession())!;
   if (!isDemoOrg(session.org.key)) return { error: "The sample is for the demo store. Upload your own sleeping orders file here." };
@@ -37,7 +37,7 @@ export async function loadSampleDemandAction(clientDate: string): Promise<{ roun
 }
 
 export async function pullSalesOrdersAction(connectionId: string, clientDate: string): Promise<{ roundId?: string } & Partial<Fail>> {
-  const blocked = await runBlocker("work");
+  const blocked = await runBlocker("automation");
   if (blocked) return { error: blocked.message };
   const session = (await getCurrentSession())!;
   try {

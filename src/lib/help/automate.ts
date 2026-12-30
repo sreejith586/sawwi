@@ -119,6 +119,7 @@ export const AUTOMATE: HelpArticle[] = [
       { h2: "4. Send orders", paras: ["Send each supplier their order. Then choose **Create in Business Central**: Sawwi checks every order first and shows you what it will create. Or download the Business Central file and import it there."] },
     ],
     faqs: [
+      { q: "Is this on every plan?", a: "On every plan except Free. On Free you can still open and finish the ones you have. See [Pricing](/pricing)." },
       { q: "I marked a request as sent by mistake.", a: "Choose **Undo sent**. This works until the supplier's reply has been added." },
       { q: "A supplier replied late.", a: "You can still add the reply. The comparison updates." },
       { q: "An order says \"Changed: confirm again\".", a: "Somebody moved a line after it was confirmed. Check the order and confirm it once more." },
@@ -142,6 +143,7 @@ export const AUTOMATE: HelpArticle[] = [
       { h2: "Send it on", paras: ["Choose **Download CSV**, or **Push to Business Central** to add the lines, unposted, to the journal batch you chose."] },
     ],
     faqs: [
+      { q: "Is this on every plan?", a: "On every plan except Free. On Free you can still open and finish the ones you have. See [Pricing](/pricing)." },
       { q: "Is this the same as reconciling a settlement?", a: "No. This books the settlement. To find orders the marketplace didn't pay, run a settlement [reconciliation](run-a-reconciliation)." },
       { q: "Can I send a settlement in another currency?", a: "Only settlements in your company's local currency can go to Business Central. Download the others as CSV." },
     ],
@@ -168,6 +170,7 @@ export const AUTOMATE: HelpArticle[] = [
       { h2: "Approve and send", paras: ["Choose **Save and approve**. Then download the CSV, or push to Business Central. Sawwi adds one payment for each parcel and one journal for the money received and the fees, all unposted."] },
     ],
     faqs: [
+      { q: "Is this on every plan?", a: "On every plan except Free. On Free you can still open and finish the ones you have. See [Pricing](/pricing)." },
       { q: "Sawwi didn't find an invoice that exists.", a: "Sawwi looks for the courier's order reference in the invoice's External Document No., its number and its order number. If you've added it since, choose **Match invoices again** under **Accounts and batches**." },
     ],
     related: ["marketplace-settlements", "automation-basics"],

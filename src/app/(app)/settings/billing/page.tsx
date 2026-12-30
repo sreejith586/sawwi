@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { effectivePlan, entitlement, graceEnds, planById, PLANS, priceText, usageRows } from "@/lib/saas/plans";
+import { effectivePlan, entitlement, graceEnds, planById, PLANS, priceText, isFull, usageRows } from "@/lib/saas/plans";
 import { LimitText } from "@/components/billing/limit-text";
 import { canManageTeam, getCurrentSession } from "@/lib/saas/session";
 import { billingState, getSettings, openRequestForOrg } from "@/lib/saas/store";
@@ -34,14 +34,14 @@ async function Billing({ searchParams }: { searchParams: Promise<{ blocked?: str
   const trialEnded = org.plan === "trial" && plan.id === "free";
   const ent = entitlement(state, settings.paywallEnabled);
   const rows = usageRows(plan, state);
-  const atLimit = settings.paywallEnabled && rows.some((r) => r.limit !== null && r.used >= r.limit);
+  const atLimit = settings.paywallEnabled && rows.some(isFull);
   const request = await openRequestForOrg(org.id);
   const subscribed = hasSubscription(org);
   const offers = settings.paywallEnabled ? (await cardOffers()).map(({ plan, period }) => ({ plan, period })) : [];
   const stops = org.plan !== "trial" && org.plan !== "free" ? graceEnds(state) : undefined;
   const stopped = Boolean(stops && plan.id === "free");
   const trialKept = trialEndFor(org);
-  const canManage = canManageTeam(session.access);
+  const canManage = canManageTeam(session.role);
 
   const status =
     org.status === "suspended"
@@ -71,7 +71,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ blocked?: str
               {!settings.paywallEnabled
                 ? "Sawwi is free during early access. Plan limits aren't enforced yet."
                 : plan.id === "trial"
-                  ? `Trial ends ${day(org.trialEndsAt)}. Then the workspace moves to Free, unless you pick a plan.`
+                  ? `Trial ends ${day(org.trialEndsAt)}. Then the workspace moves to Free, for one person, unless you pick a plan.`
                   : trialEnded
                     ? `Your trial ended ${day(org.trialEndsAt)}. Free has no card and no end date; upgrade any time.`
                     : stopped
@@ -115,11 +115,13 @@ async function Billing({ searchParams }: { searchParams: Promise<{ blocked?: str
         )}
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {rows.map((r) => (
-            <Usage key={r.key} label={r.label} used={r.used} limit={r.limit} />
+            <Usage key={r.key} label={r.label} used={r.used} limit={r.limit} full={isFull(r)} />
           ))}
         </div>
         <p className="mt-3 text-xs text-muted">
           {plan.schedules ? "Scheduled reconciliations included." : "Scheduled reconciliations aren't included on Free; start reconciliations by hand."}
+          {plan.automations ? "" : " New settlements, COD remittances and supplier orders aren't either; you can finish the ones you have."}
+          {plan.members === 1 && state.members > 1 ? " Free is for one person: only the owner can make changes, and everyone else can look." : ""}
           {settings.paywallEnabled ? "" : " Limits apply once paid plans start."}
         </p>
       </section>
@@ -153,9 +155,9 @@ async function Billing({ searchParams }: { searchParams: Promise<{ blocked?: str
   );
 }
 
-function Usage({ label, used, limit }: { label: string; used: number; limit: number | null }) {
+function Usage({ label, used, limit, full }: { label: string; used: number; limit: number | null; full: boolean }) {
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  const tone = !limit ? "bg-foreground/30" : pct >= 100 ? "bg-danger" : pct >= 80 ? "bg-warn" : "bg-success";
+  const tone = !limit ? "bg-foreground/30" : full ? "bg-danger" : pct >= 80 && pct < 100 ? "bg-warn" : "bg-success";
   return (
     <div className="rounded-lg border border-border p-3">
       <div className="flex items-baseline justify-between text-sm">

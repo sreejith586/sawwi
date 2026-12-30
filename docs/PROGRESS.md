@@ -22,13 +22,13 @@ _Updated in every commit. Newest first within each section._
 
 | Work | Branch | PR | Owner |
 | --- | --- | --- | --- |
-| Demo fix: supplier ordering after Load sample activity | `fix-demo-ordering-round` | this PR | Growth session |
+| Tighter Free plan (D-132) | `free-plan-one-user` | this PR | Billing session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | this PR | Handover session |
 | UI polish (on request) | `ui-polish` | — | U/UX session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | #81 | Handover session |
 | In-flight table brought up to date | `docs/progress-after-dashboard` | this PR | Dashboard and Reports session |
 
-Merged on 30 Dec 2026: search groundwork (D-126, #84); automation pages (D-128, #87); billing (D-127, #85, came in with #88); pricing, contact, privacy and terms (D-129, #88); help centre (D-130, #89); customer API and developer pages (D-131, #90).
+Merged on 30 Dec 2026: search groundwork (D-126, #84); automation pages (D-128, #87); billing (D-127, #85, came in with #88); pricing, contact, privacy and terms (D-129, #88); help centre (D-130, #89); customer API and developer pages (D-131, #90); demo fix for supplier ordering (#86).
 
 Merged on 20 Dec 2026: Dashboard and Reports (D-125, #82); the Inbox across the app and agent files (D-121, D-123, #80); modern UI (D-122, #79); AI-drafted supplier emails (D-120, #77); the Inbox (D-121, #78); each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
 
@@ -50,6 +50,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 
 ## Recent changes
 
+- **Tighter Free plan** (D-132, `free-plan-one-user`): Free is for one person, with 5 reconciliations and 10 purchase invoices a month, smaller AI allowances, and no new settlements, COD remittances or supplier orders. In a workspace with more people, only the owner can make changes and the others can look. The pricing page, home page, terms, emails and help articles say the same. No migration. **Next:** set up the plan prices in Stripe (`scripts/stripe-setup.mts`): on 30 Dec the live `STRIPE_PRICE_*` variables held amounts instead of price ids, so paying by card probably doesn't work until then. Then try one real card payment.
 - **Fixed: Supplier ordering crashed in the demo after "Load sample activity"** (`fix-demo-ordering-round`). The sample rounds had no demand or netting, so the page couldn't open the latest one. They are now whole, with a test.
 - **Customer API and developer pages** (D-131, `developer-api`, based on `help-centre`): a read-only API to a workspace's own results and finance records, keys under Settings, Developers, documentation at `/developers`, and a listing for AI agents. Migration 23 runs by itself on the first request after the deploy. **Next:** the user confirms which plans include it; one call with a real key on the live site; the Power Query example tried in Excel.
 - **Help centre** (D-130, `help-centre`, based on `pricing-contact-legal`): articles for every screen at `/help`, with search, a one-page manual and a Help button in the app that opens the article for the current screen. **Next:** a developer area with a read-only API.
@@ -720,7 +721,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 - **Supplier ordering from BC sales orders (D-111), to confirm:** which orders count as sleeping (now: every status, any age unless the minimum age is set; reserved or picked lines not excluded); whether BC stock should come off (now: no, it isn't per location in the API); how BC location codes map to Riyadh and Jeddah (Settings → location names).
 - **Supplier ordering Phase 1 defaults (D-110), to confirm:** demand from the uploaded sleeping-orders export; stock on hand from the file's own column; 30-day cut-off for open POs and invoices; file codes matched to BC items by item no., then barcode.
 - **Supplier ordering (D-109):** thirteen questions (the 13th added with the Aramex correction) in `docs/plans/supplier-ordering.md` §9, among them: demand source, whether stock is subtracted, open-PO cutoff (10 or 30 days), item code sent to suppliers, one PO per supplier × location, and BC's import format.
-- **Free plan limits (D-99):** 10 reconciliations, 25 purchase invoices, 2 teammates, 1 connection, no schedules, and 10 AI readings and 25 Ask Sawwi calls a day are placeholders (the prices are final, D-127). Revisit them once paid plans start (`PLANS` in `lib/saas/plans.ts`).
+- **Free plan limits (D-99, D-132):** one person is the user's choice (30 Dec 2026). The other numbers were proposed with D-132 and are in `src/lib/saas/plans.ts`.
 - **Barcodes in the client's BC:** are they in the item's GTIN field (Sawwi matches on it, D-62) or kept as Item References (Sawwi would need to read those too)?
 - **Purchase invoices against POs (D-88), for the client's BC partner:**
   - Is the client on Business Central or Dynamics 365 Finance & Operations? Sawwi's connector is Business Central only.

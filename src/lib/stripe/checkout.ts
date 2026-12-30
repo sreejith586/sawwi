@@ -12,7 +12,7 @@ export type Purchase = { session: CurrentSession; offer: Offer };
 export async function purchase(plan: string, period: Period): Promise<Purchase | { blocked: string }> {
   const session = await getCurrentSession();
   if (!session) return { blocked: "Log in to subscribe." };
-  if (!canManageTeam(session.access)) return { blocked: "Only workspace owners and admins can change the plan." };
+  if (!canManageTeam(session.role)) return { blocked: "Only workspace owners and admins can change the plan." };
   if (isDemoOrg(session.org.key)) return { blocked: "The live demo has no plan to pay for. Create your own workspace first." };
   if (!isPaidPlan(plan)) return { blocked: "This plan can't be bought online. Talk to us instead." };
   if (!(await getSettings()).paywallEnabled) return { blocked: "Paid plans aren't open yet. Sawwi is free during early access." };

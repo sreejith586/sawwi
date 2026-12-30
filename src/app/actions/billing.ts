@@ -13,7 +13,7 @@ import { isPaidPlan } from "@/lib/stripe/plans";
 /** Asks for Enterprise, or for an invoice to pay a plan by bank transfer. A superadmin switches it on. */
 export async function requestPlan(plan: string, period?: string): Promise<{ error?: string }> {
   const session = await getCurrentSession();
-  if (!session || !canManageTeam(session.access)) return { error: "Only workspace owners and admins can change the plan." };
+  if (!session || !canManageTeam(session.role)) return { error: "Only workspace owners and admins can change the plan." };
   if (isDemoOrg(session.org.key)) return { error: "The live demo has no plan to change." };
   // Free needs no request: a trial lands on it when it ends, and a cancelled subscription drops to it (D-99).
   if (plan === "free") return { error: "There's nothing to request: workspaces move to Free when a trial ends or a subscription is cancelled." };

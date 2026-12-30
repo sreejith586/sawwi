@@ -16,6 +16,7 @@ export const metadata = pageMetadata({ title: "Pricing", description: DESCRIPTIO
 
 const plans = PLANS.filter((p) => p.public);
 const trial = planById("trial");
+const free = planById("free");
 const upTo = (cap: number | null) => (cap === null ? "Unlimited" : cap.toLocaleString("en-US"));
 const perDay = (cap: number | null) => (cap === null ? "Standard daily limit" : `${cap} a day`);
 
@@ -25,12 +26,14 @@ const LIMITS: { label: string; value: (p: Plan) => string }[] = [
   { label: "People", value: (p) => upTo(p.members) },
   { label: "Connections", value: (p) => upTo(p.connectors) },
   { label: "Scheduled reconciliations", value: (p) => (p.schedules ? "Yes" : "No") },
+  { label: "Settlements, COD and supplier ordering", value: (p) => (p.automations ? "Yes" : "No") },
   { label: "AI invoice readings", value: (p) => perDay(p.aiReadsPerDay) },
   { label: "Ask Sawwi, the assistant", value: (p) => perDay(p.agentCallsPerDay) },
 ];
 
 const FAQS = [
   { q: "What happens when the free trial ends?", a: `The workspace moves to the Free plan by itself, and your records are kept. During the trial you can start ${trial.runsPerMonth} reconciliations a month with ${trial.members} people. You don't need a card.` },
+  { q: "What is the Free plan for?", a: `One person with a small book: ${free.runsPerMonth} reconciliations and ${free.invoicesPerMonth} purchase invoices a month. New marketplace settlements, COD remittances, supplier orders and scheduled reconciliations need a paid plan. If your workspace has more people when it moves to Free, nobody is removed: the owner keeps working and the others can look.` },
   { q: "Can I pay by the year?", a: "Yes. A year costs ten months, so you get two months free." },
   { q: "Do I lose my trial days if I choose a plan early?", a: "No. The first payment is taken when the trial ends, unless only about two days of it are left. The limits of the plan you choose apply straight away." },
   { q: "Can I change or cancel my plan?", a: "Yes, at any time on the Plan & billing page. When you change, the difference is charged or credited. When you cancel, the plan runs until the end of the period you've paid for, and then the workspace moves to the Free plan." },
@@ -65,7 +68,7 @@ export default function PricingPage() {
       <div className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6">
         <Breadcrumbs items={trail} />
         <h1 className="mt-6 text-4xl font-semibold tracking-tight">Pricing</h1>
-        <p className="mt-4 max-w-2xl text-lg text-muted">Every plan has all reconciliation templates and all automations. The plans differ in how much you can do each month. Prices are in UAE dirhams, with no VAT added.</p>
+        <p className="mt-4 max-w-2xl text-lg text-muted">Every plan has all reconciliation templates and purchase invoice capture. The paid plans add your team, schedules and the other automations, and let you do more each month. Prices are in UAE dirhams, with no VAT added.</p>
         <Suspense fallback={<p className="mt-3 text-muted">Every new workspace starts with a free trial, without a card.</p>}>
           <TrialNote />
         </Suspense>

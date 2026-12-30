@@ -19,7 +19,7 @@ async function Members() {
     { name: owner.name, email: owner.email, roleLabel: org.profile ? labelOf(ROLES, org.profile.role) : "" },
     await listMembers(org.key),
   );
-  return <MembersPanel rows={rows} teams={ROLES.map((r) => ({ value: r.value, label: r.label }))} canManage={canManageTeam(session.access)} />;
+  return <MembersPanel rows={rows} teams={ROLES.map((r) => ({ value: r.value, label: r.label }))} canManage={canManageTeam(session.role)} />;
 }
 
 export default function AccountsPage() {

@@ -30,7 +30,7 @@ export const ACCOUNT: HelpArticle[] = [
       },
       { h2: "Change or remove someone", paras: ["Choose another access in the list. **Deactivate** keeps the person out until you choose **Reactivate**, and **Remove** takes them off the list. Their work stays. Also check the Connections page and disconnect their Gmail."] },
     ],
-    faqs: [{ q: "Why can't I invite anyone else?", a: "Your plan has a limit, and open invitations count. Remove one, or [change your plan](plan-and-billing)." }],
+    faqs: [{ q: "Why can't I invite anyone else?", a: "Your plan has a limit, and open invitations count. Remove one, or [change your plan](plan-and-billing). The Free plan is for one person." }, { q: "Why can I only look?", a: "You may have Viewer access: ask an owner or admin. Or the workspace is on the Free plan, where only the owner can make changes. Everyone gets their access back when the workspace moves to a paid plan with room for them." }],
     related: ["plan-and-billing", "create-your-workspace"],
     updated,
   },
@@ -44,6 +44,7 @@ export const ACCOUNT: HelpArticle[] = [
     where: { label: "Settings, Plan & billing", path: "/settings/billing" },
     sections: [
       { h2: "The free trial", paras: ["A new workspace starts with a trial. When it ends, the workspace moves to the Free plan and keeps its records. If you choose a plan during the trial, you keep the remaining days, unless only about two are left."] },
+      { h2: "The Free plan", paras: ["Free is for one person. The owner can run a few reconciliations and capture a few purchase invoices each month. Schedules, new marketplace settlements, COD remittances and supplier orders need a paid plan, and you can finish the ones you already have.", "Nobody is removed when a workspace moves to Free. The others can open and download everything, but only the owner can make changes."] },
       { h2: "Pay by card", steps: ["Choose **Monthly** or **Yearly**. A year costs ten months.", "Choose the plan.", "Pay through Stripe, by card, Apple Pay, Google Pay or Link."] },
       { h2: "Pay by bank transfer", paras: ["Choose **Pay by bank transfer** on the plan. We email you an invoice, and the plan starts when it's paid. It doesn't renew by itself."] },
       { h2: "Change your plan", paras: ["Choose **Switch to** on another plan. It starts straight away, and the difference for the rest of the period is charged or credited. If you have more people than the new plan allows, remove some first."] },

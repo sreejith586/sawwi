@@ -193,9 +193,11 @@ _Current:_ Next.js 16, TypeScript, Tailwind v4, Postgres (Neon in production via
 - **Accounts:** email + scrypt password, DB-backed sessions (only the token hash is stored). Each sign-up creates a workspace (`orgs`) whose fixed `key` files its runs, mappings and members; the business profile lives on the workspace. Invited emails join the inviting workspace on sign-up or login.
 - **Roles:** owner / admin (team, profile, plan) / editor (run reconciliations) / viewer (read reports only).
 - **Paywall:** plans and limits in `src/lib/saas/plans.ts`, with the rules in `entitlement()`. Off by default (early access); a superadmin turns it on in `/admin`. Blocked workspaces keep read access to existing reports. What can't be paid by card is asked for, and a superadmin approves it.
-- **Free plan (D-99):** no card. A trial that has ended is on Free (`effectivePlan()`, nothing written), and a Stripe subscription that stops drops to `free`. Free allows 10 reconciliations and 25 purchase invoices a month, 2 teammates, 1 connection, no schedules, and 10 AI invoice readings and 25 Ask Sawwi calls in any 24 hours.
+- **Free plan (D-99, limits from D-132):** no card. A trial that has ended is on Free (`effectivePlan()`, nothing written), and a Stripe subscription that stops drops to `free`. Free is for one person and allows 5 reconciliations and 10 purchase invoices a month, 1 connection, no schedules, no new settlements, COD remittances or supplier orders, and 3 AI invoice readings and 10 Ask Sawwi calls in any 24 hours.
+- **One person on Free (D-132):** in a workspace on Free, everyone but the owner gets `access: "viewer"` from `getCurrentSession()`, worked out on each request and never written. `session.role` keeps their real role, and decides who can change the plan and the team.
 - **Limit enforcement (D-99):** one place, `src/lib/saas/limits.ts`. It reads the usage (`billingState()`) and the paywall switch, calls `entitlement(state, paywall, action)` and sends `plan_limit_hit` on a refusal.
   - `runBlocker(action)` calls it for signed-in work: `run` (starting a reconciliation), `invoice`, `schedule`, or `work` (anything else new, which checks only role and suspension).
+  - `automation` guards new settlements, COD remittances and supplier ordering rounds, in the services themselves, so files arriving through the Inbox are covered too. Existing ones can be opened and finished.
   - Invites and connections call `blockFor()` with `invite` and `connector`.
   - `capturePdf` (each new invoice), `aiGuard` (AI readings) and the agent loop (each model call) call `planBlock()`. A plan's AI allowance applies before the platform caps (`SAWWI_AI_INVOICES_PER_DAY`, `SAWWI_AGENT_CALLS_PER_DAY`), so the tighter one wins.
   - Limit messages end with "Upgrade in Plan & billing", which `LimitText` (`components/billing/limit-text.tsx`) links to the billing page. The billing page lists usage against every limit (`usageRows()`).
@@ -629,7 +631,7 @@ Every event also carries GA4's page fields (route only). Counts are numbers of i
 | `agent_action_cancelled` | `action`; `count` | The user cancels a card |
 | `settings_change` | `setting`: business_profile, email_prefs, theme, member_invite, member_access, member_status, member_remove, schedule_create, schedule_pause, schedule_delete, push_target, workspace_mode, connection_environment, analytics_consent; `value` (a category, e.g. dark, weekly, editor) | A setting is changed |
 | `plan_upgrade_click` | `plan` (plan id); `action`: checkout, request, portal | Subscribe, Choose/Talk to us, or Manage billing |
-| `plan_limit_hit` | `limit`: runs, invoices, members, connectors, schedules, ai_reads, agent_calls; `plan` (plan id, e.g. free) | The server refuses something because of a plan limit (D-99). Sent from `lib/saas/limits.ts` through the flash cookie; skipped where there's no response to carry it |
+| `plan_limit_hit` | `limit`: runs, invoices, members, connectors, schedules, automations, ai_reads, agent_calls; `plan` (plan id, e.g. free) | The server refuses something because of a plan limit (D-99). Sent from `lib/saas/limits.ts` through the flash cookie; skipped where there's no response to carry it |
 | `error_shown` | `area` (normalised route) | Any error alert (`role="alert"`) appears |
 
 ## 13. Dashboard and Reports (D-125)

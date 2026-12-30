@@ -9,6 +9,7 @@ import { isDemoOrg } from "@/lib/demo/demo";
 import { blobEnabled } from "@/lib/files/storage";
 import { canRun, getCurrentSession } from "@/lib/saas/session";
 import { CodQueue, type CodRow } from "./queue";
+import { AutomationPlanNote } from "@/components/billing/plan-note";
 import { LoadingState, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "COD remittances" };
@@ -38,18 +39,21 @@ async function Workspace() {
   }));
   const demo = isDemoOrg(orgKey);
   return (
-    <CodQueue
-      rows={rows}
-      canEdit={canRun(session.access)}
-      demo={demo}
-      samples={demo ? COD_SAMPLES.map(({ id, title, shows }) => ({ id, title, shows })) : []}
-      directUploads={blobEnabled()}
-      incomingFolder={codIncomingFolder(orgKey)}
-      targets={targets}
-      target={target ?? null}
-      settings={{ accounts: settings.accounts, defaultCustomer: settings.defaultCustomer, paymentJournalId: settings.paymentJournalId, generalJournalId: settings.generalJournalId }}
-      erp={erp ?? null}
-    />
+    <>
+      <AutomationPlanNote org={session.org} />
+      <CodQueue
+        rows={rows}
+        canEdit={canRun(session.access)}
+        demo={demo}
+        samples={demo ? COD_SAMPLES.map(({ id, title, shows }) => ({ id, title, shows })) : []}
+        directUploads={blobEnabled()}
+        incomingFolder={codIncomingFolder(orgKey)}
+        targets={targets}
+        target={target ?? null}
+        settings={{ accounts: settings.accounts, defaultCustomer: settings.defaultCustomer, paymentJournalId: settings.paymentJournalId, generalJournalId: settings.generalJournalId }}
+        erp={erp ?? null}
+      />
+    </>
   );
 }
 

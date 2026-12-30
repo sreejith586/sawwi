@@ -5,6 +5,7 @@ import { liveDeps, openConnection } from "@/lib/connectors/service";
 import { activeConnections } from "@/lib/connectors/store";
 import { ConnectorError, type ConnectorDeps, type ErpInvoiceRef } from "@/lib/connectors/types";
 import { isDemoOrg } from "@/lib/demo/demo";
+import { planBlock } from "@/lib/saas/limits";
 import { parseUploads, UnsupportedFileError } from "@/lib/files/parse";
 import { matchParcels, type OtherBatches } from "./match";
 import { parseRemittances, RemittanceParseError } from "./parse";
@@ -212,6 +213,7 @@ export async function captureFile(orgKey: string, userId: string | null, file: {
     throw error;
   }
   const { settings, target, erp } = await effectiveSettings(orgKey, deps);
+  const overPlan = await planBlock(orgKey, "automation");
   const out: CaptureResult[] = [];
   for (const p of parsed) {
     const seen = await store.findRemittance(orgKey, p.courier, p.batchId);
@@ -219,6 +221,8 @@ export async function captureFile(orgKey: string, userId: string | null, file: {
       out.push({ batchId: p.batchId, courier: p.courier, id: seen.id, existing: true });
       continue;
     }
+    // New ones need a plan with this automation (D-132); one already here still opens.
+    if (overPlan) throw new CodError(overPlan.message);
     let draft = draftFromParsed(p);
     // A report with no currency column is in the company's own currency.
     if (!draft.currency && erp?.lcy) draft = { ...draft, currency: erp.lcy };
