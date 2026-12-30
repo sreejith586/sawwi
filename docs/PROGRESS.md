@@ -22,6 +22,7 @@ _Updated in every commit. Newest first within each section._
 
 | Work | Branch | PR | Owner |
 | --- | --- | --- | --- |
+| Demo fix: supplier ordering after Load sample activity | `fix-demo-ordering-round` | this PR | Growth session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | this PR | Handover session |
 | UI polish (on request) | `ui-polish` | — | U/UX session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | #81 | Handover session |
@@ -47,6 +48,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 
 ## Recent changes
 
+- **Fixed: Supplier ordering crashed in the demo after "Load sample activity"** (`fix-demo-ordering-round`). The sample rounds had no demand or netting, so the page couldn't open the latest one. They are now whole, with a test.
 - **Handover package for Golden Scent** (D-124, `docs/handover-package-golden-scent`).
   - `docs/HANDOVER.md`: what Sawwi is, where it stands on 20 Dec 2026, what the package holds and leaves out, importing into Claude Code, running locally, the database, every external service to set up and what does not transfer, the living docs, a pruned roadmap and open items, tailoring and rebranding pointers, security notes.
   - `scripts/handover/build-package.sh` builds the package from a clean `main`: a Git bundle with the full history, the source tree, a generated `db/schema.sql` (`dump-schema.mts`, on an in-memory PGlite), the Claude context (`CLAUDE.md`, `AGENTS.md`, launch and settings files, the project memory notes), `.env.example`, a manifest with SHA-256 sums, and a zip. It refuses uncommitted changes and fails on any key-shaped string in the tree or the history.
