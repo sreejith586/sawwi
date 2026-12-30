@@ -22,7 +22,8 @@ _Updated in every commit. Newest first within each section._
 
 | Work | Branch | PR | Owner |
 | --- | --- | --- | --- |
-| Help centre (D-130) | `help-centre` | this PR | Growth session |
+| Customer API, keys and developer pages (D-131) | `developer-api` | this PR | Growth session |
+| Help centre (D-130) | `help-centre` | #89 | Growth session |
 | Pricing, contact, privacy and terms (D-129) | `pricing-contact-legal` | #88 | Growth session |
 | Automation marketing pages (D-128) | `automation-marketing-pages` | #87 | Growth session |
 | Search and AI visibility groundwork (D-126) | `search-visibility-groundwork` | #84 | Growth session |
@@ -52,6 +53,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 
 ## Recent changes
 
+- **Customer API and developer pages** (D-131, `developer-api`, based on `help-centre`): a read-only API to a workspace's own results and finance records, keys under Settings, Developers, documentation at `/developers`, and a listing for AI agents. Migration 23 runs by itself on the first request after the deploy. **Next:** the user confirms which plans include it; one call with a real key on the live site; the Power Query example tried in Excel.
 - **Help centre** (D-130, `help-centre`, based on `pricing-contact-legal`): articles for every screen at `/help`, with search, a one-page manual and a Help button in the app that opens the article for the current screen. **Next:** a developer area with a read-only API.
 - **Pricing, contact, privacy and terms** (D-129, `pricing-contact-legal`, based on `automation-marketing-pages` and `paywall-and-billing`): four public pages linked from the header, footer, sign-up form and cookie banner. The contact form emails the company and has a spam filter. Plans and prices are in `/llms.txt`. **Open:** a lawyer's check of the two legal texts. **Next:** a help centre.
 - **A public page for each automation** (D-128, `automation-marketing-pages`, based on `search-visibility-groundwork`): `/finance-automation` and five pages with demo pictures, linked from the header, footer, home page and `/llms.txt`, and listed in the sitemap. **Next:** pricing, contact, privacy and terms.

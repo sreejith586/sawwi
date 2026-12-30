@@ -94,7 +94,7 @@ export const PLANS: Plan[] = [
     runsPerMonth: 300,
     members: 15,
     ...UNLIMITED,
-    features: ["Everything in Starter", "300 reconciliations a month", "15 teammates", "Remembered mappings across the team"],
+    features: ["Everything in Starter", "300 reconciliations a month", "15 teammates", "Remembered mappings across the team", "Read-only API"],
     public: true,
   },
   {

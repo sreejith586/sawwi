@@ -756,6 +756,26 @@ ALTER TABLE orgs ADD COLUMN IF NOT EXISTS past_due_since TEXT;
 ALTER TABLE orgs ADD COLUMN IF NOT EXISTS paid_until TEXT;
 ALTER TABLE upgrade_requests ADD COLUMN IF NOT EXISTS period TEXT;`,
   },
+  {
+    id: 23,
+    name: "customer API: keys, stored as a hash, with their call count for the current minute (D-131)",
+    sql: `
+CREATE TABLE IF NOT EXISTS api_keys (
+  id TEXT PRIMARY KEY,
+  org_key TEXT NOT NULL,
+  name TEXT NOT NULL,
+  key_hash TEXT NOT NULL UNIQUE,
+  last_four TEXT NOT NULL,
+  areas_json TEXT NOT NULL,
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  expires_at TEXT,
+  last_used_at TEXT,
+  window_start TEXT,
+  window_calls INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS api_keys_org ON api_keys (org_key);`,
+  },
 ];
 
 export type Params = (string | number | boolean | null)[];

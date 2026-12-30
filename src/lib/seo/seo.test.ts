@@ -108,8 +108,9 @@ describe("SEO pages (D-47)", () => {
     expect(res.headers.get("content-type")).toContain("text/plain");
     const links = [...(await res.text()).matchAll(/\]\((https:[^)]+)\)/g)].map((m) => m[1]);
     const urls = new Set(sitemap().map((u) => u.url));
-    expect(links.length).toBe(AUTOMATIONS.length + SOLUTIONS.length + TEMPLATES.length + HELP_ARTICLES.length + 4);
-    for (const l of links) expect(urls.has(l), l).toBe(true);
+    expect(links.length).toBe(AUTOMATIONS.length + SOLUTIONS.length + TEMPLATES.length + HELP_ARTICLES.length + 4 + 3);
+    // The OpenAPI file isn't a page, so it isn't in the sitemap.
+    for (const l of links) expect(urls.has(l) || l.endsWith("/api/v1/openapi.json"), l).toBe(true);
   });
 
   it("only calls a connector read-only when it can't create documents", () => {

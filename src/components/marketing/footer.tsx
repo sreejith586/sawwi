@@ -72,6 +72,11 @@ export function MarketingFooter() {
               </Link>
             </li>
             <li>
+              <Link href="/developers" className="hover:text-foreground">
+                Developers
+              </Link>
+            </li>
+            <li>
               <Link href="/contact" className="hover:text-foreground">
                 Contact
               </Link>

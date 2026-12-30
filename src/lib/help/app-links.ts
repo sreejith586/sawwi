@@ -20,6 +20,7 @@ export const APP_HELP: Record<string, string> = {
   "/settings/usage": "usage-and-cost",
   "/settings/connections": "connections",
   "/settings/email": "email-settings",
+  "/settings/developers": "api-keys",
 };
 
 /** Where Help goes from a screen: its own article, or the start of the help centre. */
