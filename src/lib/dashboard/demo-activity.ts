@@ -1,3 +1,5 @@
+import type { ParsedDemand } from "@/lib/automation/supplier-ordering/demand";
+import type { NettingResult } from "@/lib/automation/supplier-ordering/netting";
 import { getSettings as orderingSettings } from "@/lib/automation/supplier-ordering/service";
 import { getDb } from "@/lib/db";
 import { demoConnectionId } from "@/lib/connectors/mock";
@@ -124,9 +126,23 @@ export async function seedDemoActivity(orgKey: string, now = Date.now()): Promis
       const d = dayAgo(Math.floor((n / 12) * HISTORY_DAYS) + 2);
       const roundId = `${PREFIX}round-${n}`;
       const lines = items.map(([itemNo, description], i) => ({ no: i + 1, key: `${itemNo}|DXB`, itemNo, gtin: "", description, location: i % 3 === 2 ? "AUH" : "DXB", qty: Math.round(between(20, 200)) }));
+      // The supplier ordering page opens the latest round, so its demand and netting must be whole.
+      const demand: ParsedDemand = {
+        lines: lines.map((l) => ({ code: l.itemNo, description: l.description, location: l.location, qty: l.qty, onHand: null, rows: 1 })),
+        rows: lines.length,
+        skipped: 0,
+        columns: { item: "Item No.", qty: "Quantity", location: "Location", onHand: null, description: "Description" },
+      };
+      const result: NettingResult = {
+        lines: lines.map((l) => ({ key: l.key, itemNo: l.itemNo, code: l.itemNo, description: l.description, location: l.location, matchedBy: "item", needed: l.qty, inStock: 0, invoiced: 0, openPo: 0, orderedToday: 0, toOrder: l.qty, demandRows: 1, pos: [], invoices: [] })),
+        unlocated: { openPo: 0, invoiced: 0 },
+        tooOld: { poLines: 0, invoiceLines: 0 },
+        unusedSupplyLines: 0,
+        defaultLocation: "DXB",
+      };
       await t.run(
-        "INSERT INTO ordering_rounds (id, org_key, round_date, seq, status, demand_file, demand_json, result_json, rfq_json, created_at, updated_at) VALUES (?, ?, ?, 1, 'pricing', 'sleeping-orders.xlsx', '{}', '{}', ?, ?, ?) ON CONFLICT DO NOTHING",
-        roundId, orgKey, d, JSON.stringify({ createdAt: at(d), lines, leftOut: [] }), at(d, 8), at(d, 8),
+        "INSERT INTO ordering_rounds (id, org_key, round_date, seq, status, demand_file, demand_json, result_json, rfq_json, created_at, updated_at) VALUES (?, ?, ?, 1, 'pricing', 'sleeping-orders.xlsx', ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+        roundId, orgKey, d, JSON.stringify(demand), JSON.stringify(result), JSON.stringify({ createdAt: at(d), lines, leftOut: [] }), at(d, 8), at(d, 8),
       );
       const asked = vendors.filter(() => rand() < 0.8);
       for (const [k, v] of asked.entries()) {

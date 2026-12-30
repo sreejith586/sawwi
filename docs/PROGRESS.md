@@ -22,16 +22,13 @@ _Updated in every commit. Newest first within each section._
 
 | Work | Branch | PR | Owner |
 | --- | --- | --- | --- |
-| Customer API, keys and developer pages (D-131) | `developer-api` | this PR | Growth session |
-| Help centre (D-130) | `help-centre` | #89 | Growth session |
-| Pricing, contact, privacy and terms (D-129) | `pricing-contact-legal` | #88 | Growth session |
-| Automation marketing pages (D-128) | `automation-marketing-pages` | #87 | Growth session |
-| Search and AI visibility groundwork (D-126) | `search-visibility-groundwork` | #84 | Growth session |
+| Demo fix: supplier ordering after Load sample activity | `fix-demo-ordering-round` | this PR | Growth session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | this PR | Handover session |
-| Billing: yearly plans, switching, trials, transfers (D-127) | `paywall-and-billing` | this PR | Billing session |
 | UI polish (on request) | `ui-polish` | — | U/UX session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | #81 | Handover session |
 | In-flight table brought up to date | `docs/progress-after-dashboard` | this PR | Dashboard and Reports session |
+
+Merged on 30 Dec 2026: search groundwork (D-126, #84); automation pages (D-128, #87); billing (D-127, #85, came in with #88); pricing, contact, privacy and terms (D-129, #88); help centre (D-130, #89); customer API and developer pages (D-131, #90).
 
 Merged on 20 Dec 2026: Dashboard and Reports (D-125, #82); the Inbox across the app and agent files (D-121, D-123, #80); modern UI (D-122, #79); AI-drafted supplier emails (D-120, #77); the Inbox (D-121, #78); each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
 
@@ -53,6 +50,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 
 ## Recent changes
 
+- **Fixed: Supplier ordering crashed in the demo after "Load sample activity"** (`fix-demo-ordering-round`). The sample rounds had no demand or netting, so the page couldn't open the latest one. They are now whole, with a test.
 - **Customer API and developer pages** (D-131, `developer-api`, based on `help-centre`): a read-only API to a workspace's own results and finance records, keys under Settings, Developers, documentation at `/developers`, and a listing for AI agents. Migration 23 runs by itself on the first request after the deploy. **Next:** the user confirms which plans include it; one call with a real key on the live site; the Power Query example tried in Excel.
 - **Help centre** (D-130, `help-centre`, based on `pricing-contact-legal`): articles for every screen at `/help`, with search, a one-page manual and a Help button in the app that opens the article for the current screen. **Next:** a developer area with a read-only API.
 - **Pricing, contact, privacy and terms** (D-129, `pricing-contact-legal`, based on `automation-marketing-pages` and `paywall-and-billing`): four public pages linked from the header, footer, sign-up form and cookie banner. The contact form emails the company and has a spam filter. Plans and prices are in `/llms.txt`. **Open:** a lawyer's check of the two legal texts. **Next:** a help centre.

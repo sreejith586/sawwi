@@ -6,6 +6,7 @@ import { PDFDocument } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renderReport } from "@/lib/agent/reports";
 import { runTool } from "@/lib/agent/tools";
+import { latestRound } from "@/lib/automation/supplier-ordering/store";
 import { DEMO_ORG_KEY } from "@/lib/demo/demo";
 import { buildReport, REPORTS, reportById } from "@/lib/reports/catalog";
 import { parseReportQuery, reportSpec } from "@/lib/reports/run";
@@ -115,6 +116,14 @@ describe("the dashboard on the demo's sample history", () => {
     expect(await hasDemoActivity(DEMO_ORG_KEY)).toBe(false);
     expect(await seedDemoActivity(DEMO_ORG_KEY, NOW)).toEqual({ added: true });
     expect(await seedDemoActivity(DEMO_ORG_KEY, NOW)).toEqual({ added: false });
+  });
+
+  it("writes supplier ordering rounds the ordering page can open", async () => {
+    const round = (await latestRound(DEMO_ORG_KEY))!;
+    expect(round.demand.lines).toHaveLength(6);
+    expect(round.demand.rows).toBe(6);
+    expect(round.result.lines.map((l) => l.toOrder)).toEqual(round.demand.lines.map((l) => l.qty));
+    expect(round.result.unlocated).toEqual({ openPo: 0, invoiced: 0 });
   });
 
   it("shows every area with figures, each drilling down to linked records", async () => {
