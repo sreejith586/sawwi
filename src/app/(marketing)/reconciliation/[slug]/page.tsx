@@ -61,7 +61,7 @@ export default async function SolutionPage({ params }: PageProps<"/reconciliatio
           {s.dataIn.connector && (
             <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs text-muted">
               <span aria-hidden className="size-1.5 rounded-full bg-info" />
-              Read-only connector: {CONNECTOR_NAMES[s.dataIn.connector]}
+              {s.dataIn.writes ? "Connector" : "Read-only connector"}: {CONNECTOR_NAMES[s.dataIn.connector]}
             </p>
           )}
           <div className="mt-4 space-y-3 text-muted">

@@ -246,7 +246,7 @@ Vercel project `hypermax-solutions/sawwi`, functions in `fra1` (`vercel.json`) n
 - **Routes** (`src/app/(marketing)/`, with the shared header and `MarketingFooter`): `/reconciliation` (hub), `/reconciliation/[slug]` (nine pages from `src/lib/seo/solutions.ts`), `/reconciliation-templates` and `/reconciliation-templates/[id]` (one per seeded template). All are static, prerendered from `generateStaticParams`.
 - **Facts from code:** template pages render the spec's sources, checks (ruled ones as checks, the rest as "listed for review") and outputs (`components/marketing/template-details.tsx`). `src/lib/seo/coverage.ts` says which connector fills which slot, and `seo.test.ts` checks it against each connector's reports.
 - **Metadata:** `pageMetadata()` (`src/lib/seo/metadata.ts`) sets the title, description, canonical, OpenGraph and Twitter cards with the shared image (`app/opengraph-image.tsx`). `metadataBase` is `APP_URL`. JSON-LD helpers are in `src/lib/seo/jsonld.ts` (`SoftwareApplication`, `BreadcrumbList`, `FAQPage`), rendered by `components/marketing/json-ld.tsx`.
-- **Crawling:** `app/sitemap.ts` (every public page) and `app/robots.ts` (app routes and reset pages disallowed; previews disallow everything).
+- **Crawling:** `app/sitemap.ts` (every public page with its date, from `src/lib/seo/pages.ts`), `app/robots.ts` (app routes and reset pages disallowed, AI crawlers named; previews disallow everything) and `/llms.txt` (`src/lib/seo/llms.ts`). `pnpm submit:search` tells IndexNow engines after a deploy (D-126).
 
 ## 7. Build phases
 

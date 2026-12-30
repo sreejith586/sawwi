@@ -1,0 +1,22 @@
+import { TEMPLATES } from "@/lib/templates/catalog";
+import { SOLUTIONS } from "./solutions";
+
+// Every public page search engines should list, with the day its text last changed (D-126).
+// The sitemap is made from this list. Change a date only when the page's text changes.
+
+const SOLUTIONS_UPDATED = "2026-11-08";
+const CATALOGUE_UPDATED = "2026-11-08";
+/** Pages edited since then. */
+const EDITED: Record<string, string> = { "magento-2": "2026-12-30", "dynamics-365-business-central": "2026-12-30", bank: "2026-12-30" };
+
+const solutionDate = (slug: string) => EDITED[slug] ?? SOLUTIONS_UPDATED;
+
+export const PUBLIC_PAGES: { path: string; updated: string }[] = [
+  { path: "", updated: "2026-12-30" },
+  { path: "/reconciliation", updated: SOLUTIONS_UPDATED },
+  ...SOLUTIONS.map((s) => ({ path: `/reconciliation/${s.slug}`, updated: solutionDate(s.slug) })),
+  { path: "/reconciliation-templates", updated: CATALOGUE_UPDATED },
+  ...TEMPLATES.map((t) => ({ path: `/reconciliation-templates/${t.id}`, updated: CATALOGUE_UPDATED })),
+  { path: "/signup", updated: SOLUTIONS_UPDATED },
+  { path: "/login", updated: SOLUTIONS_UPDATED },
+];

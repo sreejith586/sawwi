@@ -1,8 +1,11 @@
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONNECTORS } from "@/lib/connectors/registry";
 import { slotFit } from "@/lib/connectors/slot-fit";
 import { TEMPLATES } from "@/lib/templates/catalog";
-import robots from "@/app/robots";
+import robots, { AI_CRAWLERS } from "@/app/robots";
+import { GET as llms } from "@/app/llms.txt/route";
+import { INDEXNOW_KEY } from "@/lib/site";
 import sitemap from "@/app/sitemap";
 import { CONNECTOR_COVERAGE, connectorsFor } from "./coverage";
 import { faqPage, jsonLdString } from "./jsonld";
@@ -76,5 +79,45 @@ describe("SEO pages (D-47)", () => {
     const out = jsonLdString(faqPage([{ q: "</script><b>", a: "x" }]));
     expect(out).not.toContain("</script>");
     expect(JSON.parse(out).mainEntity[0].name).toBe("</script><b>");
+  });
+
+  it("dates every sitemap page, and none in the future", () => {
+    const pages = sitemap();
+    expect(new Set(pages.map((p) => p.url)).size).toBe(pages.length);
+    for (const p of pages) {
+      expect(p.lastModified, p.url).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(new Date(p.lastModified!).getTime()).toBeLessThanOrEqual(Date.now());
+    }
+  });
+
+  it("gives AI crawlers the same limits as everyone, covering the whole app", () => {
+    const rules = robots().rules as { userAgent: string | string[]; disallow: string[] }[];
+    expect(rules).toHaveLength(2);
+    expect(rules[1].userAgent).toEqual(AI_CRAWLERS);
+    expect(rules[1].disallow).toEqual(rules[0].disallow);
+    for (const path of ["/inbox", "/automation", "/dashboard", "/settings"]) expect(rules[0].disallow).toContain(path);
+    // robots.txt matches by prefix: no rule may hide a public page.
+    for (const { url } of sitemap()) for (const d of rules[0].disallow) expect(new URL(url).pathname.startsWith(d), `${url} blocked by ${d}`).toBe(false);
+  });
+
+  it("llms.txt links only to pages in the sitemap", async () => {
+    const res = llms();
+    expect(res.headers.get("content-type")).toContain("text/plain");
+    const links = [...(await res.text()).matchAll(/\]\((https:[^)]+)\)/g)].map((m) => m[1]);
+    const urls = new Set(sitemap().map((u) => u.url));
+    expect(links.length).toBe(SOLUTIONS.length + TEMPLATES.length);
+    for (const l of links) expect(urls.has(l), l).toBe(true);
+  });
+
+  it("only calls a connector read-only when it can't create documents", () => {
+    for (const s of SOLUTIONS) {
+      const c = CONNECTORS.find((x) => x.id === s.dataIn.connector);
+      if (c) expect(Boolean(s.dataIn.writes), s.slug).toBe(Boolean(c.purchaseOrders));
+    }
+  });
+
+  it("the IndexNow key file matches the key", () => {
+    expect(existsSync(`public/${INDEXNOW_KEY}.txt`)).toBe(true);
+    expect(readFileSync(`public/${INDEXNOW_KEY}.txt`, "utf8").trim()).toBe(INDEXNOW_KEY);
   });
 });

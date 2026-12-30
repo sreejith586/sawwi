@@ -1820,3 +1820,14 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - new: `lib/dashboard/`, `lib/reports/`, `components/dashboard/`, the two pages, `GET /api/reports/{id}`, `app/actions/dashboard.ts`, the `--viz-*` tokens;
   - a new store or automation adds its records to `load.ts`, a section to `metrics.ts` and its reports to the catalogue;
   - each page load reads up to 5,000 records per area; a much bigger workspace would want pre-aggregation.
+
+### D-126: Search and AI answer engine groundwork: llms.txt, AI crawlers named, dated sitemap, IndexNow, and corrected claims
+- **Context:** the user asked for Sawwi to be easier to find and quote by search engines and AI assistants. Some public claims had also fallen behind the product.
+- **Decision:**
+  - **`/llms.txt`** summarises Sawwi for AI assistants, built from the same texts as the pages (`src/lib/seo/llms.ts`). It gives no prices yet; they join it with the pricing page.
+  - **`robots.txt`** names the AI crawlers with the same limits as everyone, and now also keeps out `/inbox` and `/automation`.
+  - **`sitemap.xml`** gives each page the day its text last changed (`src/lib/seo/pages.ts`) instead of a change frequency and priority, which Google ignores.
+  - **IndexNow:** `pnpm submit:search`, run by hand after a deploy, tells Bing and others which pages changed. The key file in `public/` is public by design.
+  - **Claims corrected:** what AI sees in a reconciliation (also totals and the largest exceptions), that the Business Central connector can create documents after a person confirms, the permission set it needs, and what happens to scanned bank statements.
+- **Rejected alternatives:** an `ai-catalog.json` manifest now: it lists APIs for AI agents, and Sawwi has no public one yet.
+- **Consequences:** change a page's date in `pages.ts` when its text changes. Tests check the dates, the limits, that `llms.txt` links only to listed pages, and that a connector is called read-only only when it is.
