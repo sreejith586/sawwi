@@ -39,3 +39,17 @@ export function breadcrumbs(items: { name: string; path: string }[]) {
 
 /** Safe inside a <script> tag: no "</script>" or HTML comment can close it early. */
 export const jsonLdString = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
+
+/** A help article. */
+export function techArticle(a: { title: string; description: string; path: string; updated: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    headline: a.title,
+    description: a.description,
+    dateModified: a.updated,
+    inLanguage: "en",
+    mainEntityOfPage: abs(a.path),
+    publisher: { "@type": "Organization", name: "Sawwi", url: abs("/") },
+  };
+}

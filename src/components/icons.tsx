@@ -142,6 +142,13 @@ export const ChatIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const HelpIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="10" cy="10" r="7" />
+    <path d="M7.9 7.9a2.1 2.1 0 1 1 3.1 1.85c-.65.37-1 .8-1 1.55M10 13.7v.1" />
+  </Icon>
+);
+
 export const UserIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="10" cy="7" r="3.2" />

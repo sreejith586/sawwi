@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { ChatIcon, MenuIcon } from "@/components/icons";
+import { ChatIcon, HelpIcon, MenuIcon } from "@/components/icons";
+import { helpFor } from "@/lib/help/app-links";
 import { toggleChatPanel } from "@/lib/chat-panel";
 import { useChatPanelOpen } from "./chat-panel";
 import { setNavOpen } from "./sidebar";
@@ -11,6 +13,15 @@ import { Breadcrumbs } from "./breadcrumbs";
 
 const iconButton =
   "grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
+
+/** Opens the help article for this screen in a new tab, so nothing on the page is lost (D-130). */
+function HelpLink() {
+  return (
+    <a href={helpFor(usePathname())} target="_blank" className={iconButton} aria-label="Help for this page (opens in a new tab)" title="Help">
+      <HelpIcon />
+    </a>
+  );
+}
 
 // Content top bar: menu + logo on phones, breadcrumbs (D-122), and the button that opens the right
 // chat panel (components/shell/chat-panel.tsx) everywhere.
@@ -35,6 +46,9 @@ export function TopBar({ badge }: { badge?: React.ReactNode }) {
       </Suspense>
       {/* Sandbox or Production (D-104), rendered on the server. */}
       <div className="ml-auto flex shrink-0 items-center">{badge}</div>
+      <Suspense fallback={null}>
+        <HelpLink />
+      </Suspense>
       <button
         type="button"
         onClick={toggleChatPanel}

@@ -1,3 +1,4 @@
+import { HELP_ARTICLES } from "@/lib/help";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONNECTORS } from "@/lib/connectors/registry";
@@ -107,7 +108,7 @@ describe("SEO pages (D-47)", () => {
     expect(res.headers.get("content-type")).toContain("text/plain");
     const links = [...(await res.text()).matchAll(/\]\((https:[^)]+)\)/g)].map((m) => m[1]);
     const urls = new Set(sitemap().map((u) => u.url));
-    expect(links.length).toBe(AUTOMATIONS.length + SOLUTIONS.length + TEMPLATES.length + 4);
+    expect(links.length).toBe(AUTOMATIONS.length + SOLUTIONS.length + TEMPLATES.length + HELP_ARTICLES.length + 4);
     for (const l of links) expect(urls.has(l), l).toBe(true);
   });
 

@@ -1,3 +1,4 @@
+import { HELP_ARTICLES, HELP_UPDATED } from "@/lib/help";
 import { TEMPLATES } from "@/lib/templates/catalog";
 import { AUTOMATIONS, AUTOMATIONS_BASE } from "./automations";
 import { LEGAL_UPDATED } from "./legal";
@@ -21,6 +22,9 @@ export const PUBLIC_PAGES: { path: string; updated: string; images?: string[] }[
   ...AUTOMATIONS.map((a) => ({ path: `${AUTOMATIONS_BASE}/${a.slug}`, updated: a.updated, images: [a.image.src] })),
   { path: "/reconciliation-templates", updated: CATALOGUE_UPDATED },
   ...TEMPLATES.map((t) => ({ path: `/reconciliation-templates/${t.id}`, updated: CATALOGUE_UPDATED })),
+  { path: "/help", updated: HELP_UPDATED },
+  { path: "/help/manual", updated: HELP_UPDATED },
+  ...HELP_ARTICLES.map((a) => ({ path: `/help/${a.slug}`, updated: a.updated, images: a.image && [a.image.src] })),
   { path: "/pricing", updated: "2026-12-30" },
   { path: "/contact", updated: "2026-12-30" },
   { path: "/privacy", updated: LEGAL_UPDATED },

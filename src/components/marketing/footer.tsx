@@ -10,7 +10,7 @@ import { SOLUTIONS } from "@/lib/seo/solutions";
 // public page is one click from the others (D-47).
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-border">
+    <footer className="border-t border-border print:hidden">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 text-sm sm:px-6 md:grid-cols-[1fr_1.6fr_1fr_1fr]">
         <div>
           <Link href="/" className="flex items-center">
@@ -64,6 +64,11 @@ export function MarketingFooter() {
             <li>
               <Link href="/login" className="hover:text-foreground" {...ctaAttrs("log_in", "footer")}>
                 Log in
+              </Link>
+            </li>
+            <li>
+              <Link href="/help" className="hover:text-foreground">
+                Help centre
               </Link>
             </li>
             <li>

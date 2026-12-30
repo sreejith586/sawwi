@@ -22,7 +22,8 @@ _Updated in every commit. Newest first within each section._
 
 | Work | Branch | PR | Owner |
 | --- | --- | --- | --- |
-| Pricing, contact, privacy and terms (D-129) | `pricing-contact-legal` | this PR | Growth session |
+| Help centre (D-130) | `help-centre` | this PR | Growth session |
+| Pricing, contact, privacy and terms (D-129) | `pricing-contact-legal` | #88 | Growth session |
 | Automation marketing pages (D-128) | `automation-marketing-pages` | #87 | Growth session |
 | Search and AI visibility groundwork (D-126) | `search-visibility-groundwork` | #84 | Growth session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | this PR | Handover session |
@@ -51,6 +52,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 
 ## Recent changes
 
+- **Help centre** (D-130, `help-centre`, based on `pricing-contact-legal`): articles for every screen at `/help`, with search, a one-page manual and a Help button in the app that opens the article for the current screen. **Next:** a developer area with a read-only API.
 - **Pricing, contact, privacy and terms** (D-129, `pricing-contact-legal`, based on `automation-marketing-pages` and `paywall-and-billing`): four public pages linked from the header, footer, sign-up form and cookie banner. The contact form emails the company and has a spam filter. Plans and prices are in `/llms.txt`. **Open:** a lawyer's check of the two legal texts. **Next:** a help centre.
 - **A public page for each automation** (D-128, `automation-marketing-pages`, based on `search-visibility-groundwork`): `/finance-automation` and five pages with demo pictures, linked from the header, footer, home page and `/llms.txt`, and listed in the sitemap. **Next:** pricing, contact, privacy and terms.
 - **Search and AI visibility groundwork** (D-126, `search-visibility-groundwork`): `/llms.txt`, AI crawlers named in `robots.txt`, page dates in the sitemap, `pnpm submit:search` for IndexNow, and public claims corrected (what AI sees, what Sawwi writes to Business Central). Five new tests. **Next:** marketing pages for the automations, a help centre, a developer area.
