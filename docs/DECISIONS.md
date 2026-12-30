@@ -1874,3 +1874,14 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - a captcha: another company's script on the page, and a hurdle for real visitors;
   - a new table for the limits: password reset's counters (D-46) already store hashes and are pruned daily.
 - **Consequences:** a new outside service, a new kind of data or a changed billing rule means changing `legal.ts` and its date. The texts haven't been checked by a lawyer.
+
+### D-130: A public help centre at /help, inside the app's repository
+- **Context:** the user asked for help pages like the ones on their other product. Sawwi had no user documentation.
+- **Decision:**
+  - Articles in plain, public pages at `/help/<slug>`, grouped as in the app's menu, written from the screens as they are. The texts are data in `src/lib/help/`, with only bold and links as marks.
+  - A search box that runs in the browser over `/help/search.json`, loaded when someone uses it. No outside service.
+  - `/help/manual` has every article on one page, to print or save as a PDF.
+  - A Help button in the app's top bar opens the article for the current screen in a new tab, so unsaved work stays.
+  - The articles are in the sitemap and `/llms.txt`.
+- **Rejected alternatives:** a hosted help desk or documentation tool: another service and address, and texts that change apart from the code.
+- **Consequences:** a changed screen means changing its article, picture and date in the same pull request. A new screen fails a test until it has an article (`app-links.ts`). Pictures show demo data only, in `public/help/`.

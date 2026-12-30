@@ -1,3 +1,4 @@
+import { HELP_ARTICLES } from "@/lib/help";
 import { COMPANY } from "@/lib/company";
 import { PLANS, priceText } from "@/lib/saas/plans";
 import { TEMPLATES } from "@/lib/templates/catalog";
@@ -22,6 +23,8 @@ export function llmsText(origin: string): string {
     ...SOLUTIONS.map((s) => `- [${s.name}](${origin}/reconciliation/${s.slug}): ${s.description}`), "",
     "## Reconciliation templates", "",
     ...TEMPLATES.map((t) => `- [${t.title}](${origin}/reconciliation-templates/${t.id}): ${t.summary}`), "",
+    "## Help", "",
+    ...HELP_ARTICLES.map((a) => `- [${a.title}](${origin}/help/${a.slug}): ${a.description}`), "",
     "## Company", "",
     `Sawwi is a product of ${COMPANY.legalName}, a company in the United Arab Emirates.`, "",
     `- [Contact](${origin}/contact): ask a question or talk about the Enterprise plan`,
