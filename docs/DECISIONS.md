@@ -1820,3 +1820,24 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - new: `lib/dashboard/`, `lib/reports/`, `components/dashboard/`, the two pages, `GET /api/reports/{id}`, `app/actions/dashboard.ts`, the `--viz-*` tokens;
   - a new store or automation adds its records to `load.ts`, a section to `metrics.ts` and its reports to the catalogue;
   - each page load reads up to 5,000 records per area; a much bigger workspace would want pre-aggregation.
+
+### D-127: Billing like Procupal's: yearly plans, plan switching in Sawwi, trial days kept, two weeks' grace, bank transfer, billing emails
+- **Context:** the user asked (30 Dec 2026) for the paywall and Stripe integration "as we did for procupal", their other product, and confirmed that AED 399 (Starter) and AED 999 (Growth) are the real prices. The paywall, embedded checkout and webhook existed (D-11, D-99) and the paywall was already on in production. Missing: yearly prices, changing plans without Stripe's page, and sensible handling of trials, failed renewals and bank transfers. The Stripe account is shared by both products.
+- **Decision:**
+  - **Yearly plans:** a year costs ten months (AED 3,990 and 9,990), as in Procupal. `monthly` in `PLANS` is the one place a price is written.
+  - **Stripe prices are found by name:** lookup keys such as `sawwi_growth_year`, made by `scripts/stripe-setup.mts`. The script only shows what it would do unless given `--apply`, and touches only things named `sawwi_*`, the prices in `STRIPE_PRICE_*` and Sawwi's own webhook. `STRIPE_PRICE_*` still works for monthly checkout until the script has run, and always for recognising older subscriptions.
+  - **Trial days are kept:** picking a plan during the trial charges nothing until the trial ends (Stripe needs 48 hours' notice, so with under 49 hours left it charges at once). The plan's own limits apply straight away.
+  - **Switching** plan or period happens on the billing page, on the same subscription; Stripe charges or credits the difference, and a declined card changes nothing. Picking the same plan takes back a cancellation. A plan with fewer seats than the workspace has people is refused.
+  - **Failed renewals:** the plan keeps working for 14 days from the due date, then the workspace is on Free until it's paid.
+  - **Bank transfer:** a customer asks for an invoice for a month or a year and the superadmins get an email. Approving it in `/admin` runs the plan for that time, with the same 14 days after it. Renewing the same plan adds to the time already paid. A plan set by hand in the workspaces table has no end date, as before.
+  - **Emails** to owners and admins, whatever their email settings: trial or transfer-paid plan ending in a week, in a day, and ended; card payment failed. Only while the paywall is on.
+  - **No VAT** is added, and the billing page names Hypermax Solutions FZE as the seller.
+- **Different from Procupal on purpose:** the Free plan stays, where Procupal locks an account after its trial (D-99 was the user's choice for Sawwi). There are no extra seats to buy: the next plan is the way to add people.
+- **Rejected alternatives:**
+  - plan switching on Stripe's billing page: its settings belong to the whole Stripe account, and it can't check the team size;
+  - four more `STRIPE_PRICE_*` variables: an amount pasted into one of them broke checkout before (D-100).
+- **Consequences:**
+  - migration 22: `billing_period`, `cancel_at`, `past_due_since`, `paid_until` on `orgs`, `period` on `upgrade_requests`;
+  - only the subscription a workspace runs on can end its plan, so late events about an older one, a first payment that never went through, or another product's subscription change nothing;
+  - a subscription at a price Sawwi doesn't know fails the webhook (Stripe retries, the log names the price) instead of moving a paying customer to Free;
+  - changing a price: edit `PLANS`, run the script, and running subscriptions keep their old price.

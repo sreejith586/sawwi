@@ -11,7 +11,7 @@ import { SOLUTIONS } from "@/lib/seo/solutions";
 import { TryDemoButton } from "@/components/demo/try-demo";
 import { buttonClass } from "@/components/ui";
 import { demoEnabled } from "@/lib/demo/enabled";
-import { planById, PLANS } from "@/lib/saas/plans";
+import { planById, PLANS, priceText } from "@/lib/saas/plans";
 import { getSettings } from "@/lib/saas/store";
 import { TEMPLATES } from "@/lib/templates/catalog";
 import { GROUP_LABELS, type TemplateGroup } from "@/lib/templates/types";
@@ -377,6 +377,7 @@ async function Pricing() {
           <p className="font-semibold">{p.name}</p>
           <p className="mt-1 text-sm text-muted">{p.blurb}</p>
           <p className="mt-5 text-2xl font-semibold tracking-tight">{p.price}</p>
+          {p.monthly !== null && <p className="mt-1 text-sm text-muted">or {priceText(p, "year")}, two months free</p>}
           <ul className="mt-5 flex-1 space-y-2 text-sm">
             {p.features.map((f) => (
               <li key={f} className="flex gap-2">

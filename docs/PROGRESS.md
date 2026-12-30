@@ -23,6 +23,7 @@ _Updated in every commit. Newest first within each section._
 | Work | Branch | PR | Owner |
 | --- | --- | --- | --- |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | this PR | Handover session |
+| Billing: yearly plans, switching, trials, transfers (D-127) | `paywall-and-billing` | this PR | Billing session |
 | UI polish (on request) | `ui-polish` | — | U/UX session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | #81 | Handover session |
 | In-flight table brought up to date | `docs/progress-after-dashboard` | this PR | Dashboard and Reports session |
@@ -46,6 +47,16 @@ Merged on 9 Nov 2026: COD remittances → customer payments (D-74–D-77, #43).
 Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #26, #28), logo and wordmark (#27, #31), D-50 (#29), D-51 (#30), and the Magento ↔ Business Central stack D-52 to D-58 (#35, #32, #33, #34, #36, #37, #38).
 
 ## Recent changes
+
+- **Billing like Procupal's** (D-127, `paywall-and-billing`).
+  - **Customers:** pay monthly or yearly (two months free); keep their trial days when they pick a plan early; switch plan or period, or take back a cancellation, on Settings → Plan & billing; or ask for an invoice and pay by bank transfer. After a failed renewal the plan works for two more weeks, then the workspace is on Free until it's paid.
+  - **Emails:** trial or transfer-paid plan ending or ended, card payment failed, and a note to superadmins when someone asks for a plan.
+  - **Admin:** approving a plan request runs it for the month or year paid; the workspaces table shows "Transfer · until …", and plans paid by card can't be changed by hand there.
+  - **Fixed:** a first payment that never went through ended a running trial; a late event about an old subscription could end the current one; the admin page said no payment provider was connected.
+  - **Tests:** 21 new in `src/lib/stripe/billing.test.ts`, against an in-memory stand-in for Stripe (`fixtures/mock-stripe.ts`).
+  - **Checked in the browser** (production build, stand-in Stripe): trial, invoice request, checkout, return page, switching to Growth yearly, failed payment, cancellation, admin, home page prices, 375 px wide.
+  - **Not covered:** Stripe itself. No real key was used, so Stripe's own payment form and a real card payment are untested.
+  - **Waits for the user:** run `scripts/stripe-setup.mts` on the live Stripe account (docs/DEPLOY.md). Until then yearly plans can only be asked for by invoice, and monthly checkout needs valid `STRIPE_PRICE_*` as before.
 
 - **Handover package for Golden Scent** (D-124, `docs/handover-package-golden-scent`).
   - `docs/HANDOVER.md`: what Sawwi is, where it stands on 20 Dec 2026, what the package holds and leaves out, importing into Claude Code, running locally, the database, every external service to set up and what does not transfer, the living docs, a pruned roadmap and open items, tailoring and rebranding pointers, security notes.
@@ -701,7 +712,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 - **Supplier ordering from BC sales orders (D-111), to confirm:** which orders count as sleeping (now: every status, any age unless the minimum age is set; reserved or picked lines not excluded); whether BC stock should come off (now: no, it isn't per location in the API); how BC location codes map to Riyadh and Jeddah (Settings → location names).
 - **Supplier ordering Phase 1 defaults (D-110), to confirm:** demand from the uploaded sleeping-orders export; stock on hand from the file's own column; 30-day cut-off for open POs and invoices; file codes matched to BC items by item no., then barcode.
 - **Supplier ordering (D-109):** thirteen questions (the 13th added with the Aramex correction) in `docs/plans/supplier-ordering.md` §9, among them: demand source, whether stock is subtracted, open-PO cutoff (10 or 30 days), item code sent to suppliers, one PO per supplier × location, and BC's import format.
-- **Free plan limits (D-99):** 10 reconciliations, 25 purchase invoices, 2 teammates, 1 connection, no schedules, and 10 AI readings and 25 Ask Sawwi calls a day are placeholders, like the prices. Revisit them once paid plans start (`PLANS` in `lib/saas/plans.ts`).
+- **Free plan limits (D-99):** 10 reconciliations, 25 purchase invoices, 2 teammates, 1 connection, no schedules, and 10 AI readings and 25 Ask Sawwi calls a day are placeholders (the prices are final, D-127). Revisit them once paid plans start (`PLANS` in `lib/saas/plans.ts`).
 - **Barcodes in the client's BC:** are they in the item's GTIN field (Sawwi matches on it, D-62) or kept as Item References (Sawwi would need to read those too)?
 - **Purchase invoices against POs (D-88), for the client's BC partner:**
   - Is the client on Business Central or Dynamics 365 Finance & Operations? Sawwi's connector is Business Central only.

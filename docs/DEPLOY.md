@@ -32,7 +32,7 @@ a person, never by an agent or committed to the repo.
 | `ANTHROPIC_WORKSPACE_ID` | Config | Only for an unscoped key | The Claude Console workspace ID (`wrkspc_…`). Needed when the API key isn't scoped to a workspace; Anthropic refuses every call otherwise. |
 | `SAWWI_SUPERADMIN_EMAILS` | Your email | Your email | Who gets `/admin`. |
 | `APP_URL` | `https://sawwiapp.ai` | unset | Pins links and Stripe return URLs. |
-| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_GROWTH`, `STRIPE_WEBHOOK_SECRET` | Live keys, Sensitive | Test-mode keys | Card checkout. Only shown while the paywall is on. The two price variables take Stripe **Price IDs** (`price_…`, Product catalog → product → price), not amounts. Anything else is ignored and logged (D-100). |
+| `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_GROWTH`, `STRIPE_WEBHOOK_SECRET` | Live keys, Sensitive | Test-mode keys | Card checkout. Only shown while the paywall is on. The price variables are optional once `scripts/stripe-setup.mts` has run (below). They take Stripe **Price IDs** (`price_…`, Product catalog → product → price), not amounts. Anything else is ignored and logged (D-100). |
 | `SAWWI_DEMO` | unset (demo on) | unset | `off` hides the public demo store. |
 | `RESEND_API_KEY` | Sensitive | Sensitive (same key is fine) | Sends email through Resend (D-45). Without it, emails are only logged. |
 | `EMAIL_FROM` | optional, default `Sawwi <sawwi@sawwiapp.ai>` | same | The sender. Must be on the domain verified in Resend. |
@@ -71,7 +71,23 @@ There's no Content-Security-Policy header today. If one is added, allow `script-
 `https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms` and `connect-src`
 `https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms`.
 
-### Stripe webhook
+### Stripe prices, billing page and webhook
+
+`scripts/stripe-setup.mts` makes what Sawwi needs in Stripe (D-127): a monthly and a yearly price per
+plan, Sawwi's own billing page settings, and the webhook. The owner runs it with their own key. It
+first shows what it would do, and changes nothing without `--apply`:
+
+```
+STRIPE_SECRET_KEY=sk_... SITE_URL=https://sawwiapp.ai pnpm dlx tsx scripts/stripe-setup.mts
+STRIPE_SECRET_KEY=sk_... SITE_URL=https://sawwiapp.ai pnpm dlx tsx scripts/stripe-setup.mts --apply
+```
+
+To keep using prices already in Stripe, also set `STRIPE_PRICE_STARTER` and `STRIPE_PRICE_GROWTH` to
+their Price IDs: a price with the right amount gets Sawwi's name instead of a twin. Run it again after
+changing a price in `src/lib/saas/plans.ts`. If it makes a new webhook, it prints the signing secret
+once: put it in Vercel as `STRIPE_WEBHOOK_SECRET` and redeploy.
+
+### Stripe webhook by hand
 
 In the Stripe Dashboard (test mode for previews, live mode for production), add an event
 destination:

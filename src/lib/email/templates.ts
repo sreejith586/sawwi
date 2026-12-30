@@ -259,12 +259,92 @@ export function poEmail(d: PoEmailData): RenderedEmail {
   });
 }
 
+// ─── Billing (D-127) ───────────────────────────────────────────────────────
+
+const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Dubai" });
+const billingUrl = () => `${appUrl()}/settings/billing`;
+const billingFooter = { text: "You get this email because you handle the plan for this workspace. It's sent whatever your email settings." };
+
+export type EndingData = { name: string; workspace: string; stage: "week" | "day" | "ended"; endsAt: string; plan: string };
+
+export function trialEmail(d: EndingData): RenderedEmail {
+  const ended = d.stage === "ended";
+  const heading = ended ? "Your free trial has ended" : `Your free trial ends on ${date(d.endsAt)}`;
+  return layout({
+    subject: ended ? `Your Sawwi trial has ended: ${d.workspace} is on Free` : `Your Sawwi trial ends on ${date(d.endsAt)}`,
+    preheader: ended ? "Everything you've made is still there." : "Pick a plan to keep the limits you have now.",
+    heading,
+    blocks: [
+      { kind: "p", text: greeting(d.name) },
+      {
+        kind: "p",
+        text: ended
+          ? `${d.workspace} is on the Free plan now. All your reports and data are still there, with lower monthly limits and no schedules.`
+          : `After that, ${d.workspace} moves to the Free plan: your data stays, with lower monthly limits and no schedules.`,
+      },
+      { kind: "p", text: ended ? "Pick a plan whenever you need more." : "If you pick a plan now, you pay nothing until the trial ends, unless it has less than about two days left." },
+      { kind: "button", href: billingUrl(), label: "See the plans" },
+    ],
+    footer: billingFooter,
+  });
+}
+
+export function transferEmail(d: EndingData): RenderedEmail {
+  const ended = d.stage === "ended";
+  return layout({
+    subject: ended ? `Your Sawwi ${d.plan} plan is due for renewal` : `Your Sawwi ${d.plan} plan is paid until ${date(d.endsAt)}`,
+    preheader: "Ask for a renewal invoice, or switch to paying by card.",
+    heading: ended ? `${d.plan} was paid until ${date(d.endsAt)}` : `${d.plan} is paid until ${date(d.endsAt)}`,
+    blocks: [
+      { kind: "p", text: greeting(d.name) },
+      { kind: "p", text: `To keep ${d.workspace} on ${d.plan}, ask for a renewal invoice or pay by card. The plan keeps working for two weeks after that date, then the workspace moves to Free.` },
+      { kind: "button", href: billingUrl(), label: "Renew the plan" },
+    ],
+    footer: billingFooter,
+  });
+}
+
+export type PaymentFailedData = { name: string; workspace: string; plan: string; until: string };
+
+export function paymentFailedEmail(d: PaymentFailedData): RenderedEmail {
+  return layout({
+    subject: "Your Sawwi payment didn't go through",
+    preheader: `Update your card by ${date(d.until)} to keep ${d.plan}.`,
+    heading: "Your payment didn't go through",
+    blocks: [
+      { kind: "p", text: greeting(d.name) },
+      { kind: "p", text: `We couldn't renew ${d.plan} for ${d.workspace}. Everything still works. Update your card by ${date(d.until)} to keep it that way; after that, the workspace moves to the Free plan.` },
+      { kind: "button", href: billingUrl(), label: "Update your card" },
+    ],
+    footer: billingFooter,
+  });
+}
+
+export type PlanRequestData = { workspace: string; plan: string; price: string; requester: string; requesterEmail: string };
+
+export function planRequestEmail(d: PlanRequestData): RenderedEmail {
+  return layout({
+    subject: `Plan request: ${d.workspace} wants ${d.plan}`,
+    preheader: `${d.requester} asked for ${d.plan} (${d.price}).`,
+    heading: `${d.workspace} wants ${d.plan}`,
+    blocks: [
+      { kind: "p", text: `${d.requester} (${d.requesterEmail}) asked for ${d.plan}: ${d.price}. Send them an invoice, then switch the plan on in Admin once it's paid.` },
+      { kind: "button", href: `${appUrl()}/admin`, label: "Open Admin" },
+    ],
+    footer: { text: "You get this email because you're a Sawwi superadmin." },
+  });
+}
+
 // ─── By name, for the send_email job ───────────────────────────────────────
 
 const RENDERERS = {
   reminder: (d: Record<string, unknown>) => reminderEmail(d as ReminderData),
   ready: (d: Record<string, unknown>) => readyEmail(d as ReadyData),
   reset: (d: Record<string, unknown>) => resetEmail(d as ResetData),
+  trial: (d: Record<string, unknown>) => trialEmail(d as EndingData),
+  transfer: (d: Record<string, unknown>) => transferEmail(d as EndingData),
+  payment_failed: (d: Record<string, unknown>) => paymentFailedEmail(d as PaymentFailedData),
+  plan_request: (d: Record<string, unknown>) => planRequestEmail(d as PlanRequestData),
 } satisfies Record<string, (d: Record<string, unknown>) => RenderedEmail>;
 
 export type EmailTemplate = keyof typeof RENDERERS;

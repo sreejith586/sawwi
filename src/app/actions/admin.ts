@@ -2,8 +2,10 @@
 
 import { refresh } from "next/cache";
 import { PLANS, type PlanId } from "@/lib/saas/plans";
+import { paidUntilAfter } from "@/lib/saas/transfer";
 import { getCurrentSession } from "@/lib/saas/session";
 import * as store from "@/lib/saas/store";
+import { hasSubscription } from "@/lib/stripe/checkout";
 
 // Superadmin-only platform controls. Every action re-checks the session; superadmin is
 // granted only by the SAWWI_SUPERADMIN_EMAILS env var, never from inside the app.
@@ -37,6 +39,9 @@ export async function setTrialDays(days: number) {
 export async function setOrgPlan(orgId: string, plan: string) {
   await requireSuperadmin();
   if (!isPlan(plan)) return;
+  const org = await store.getOrg(orgId);
+  // Stripe would overwrite it at the next renewal, and go on charging the card.
+  if (!org || hasSubscription(org)) return;
   await store.setOrgPlan(orgId, plan);
   const open = await store.openRequestForOrg(orgId);
   if (open && open.plan === plan) await store.setRequestStatus(open.id, "done");
@@ -56,11 +61,13 @@ export async function setOrgSuspended(orgId: string, suspended: boolean) {
   refresh();
 }
 
+/** The transfer arrived: the plan runs for the month or year they paid for. Enterprise has no end date. */
 export async function approveRequest(requestId: string) {
   await requireSuperadmin();
   const req = await store.getRequest(requestId);
-  if (!req || req.status !== "open") return;
-  await store.setOrgPlan(req.orgId, req.plan);
+  const org = req && (await store.getOrg(req.orgId));
+  if (!req || !org || req.status !== "open" || hasSubscription(org)) return;
+  await store.setOrgPlan(req.orgId, req.plan, req.period && { period: req.period, until: paidUntilAfter(org, req.plan, req.period) });
   await store.setRequestStatus(req.id, "done");
   refresh();
 }
