@@ -29,7 +29,7 @@ async function Result({ searchParams }: { searchParams: Promise<{ session_id?: s
   if (checkout.client_reference_id !== session.org.id) redirect("/settings/billing");
 
   const plan = checkout.metadata?.plan ?? "";
-  if (checkout.status === "open") redirect(`/checkout/${plan}`);
+  if (checkout.status === "open") redirect(`/checkout/${plan}?period=${checkout.metadata?.period === "year" ? "year" : "month"}`);
   if (checkout.status !== "complete") {
     return (
       <Panel tone="danger" title="This checkout expired" body="Nothing was charged. Start again from Plan & billing.">
@@ -41,13 +41,20 @@ async function Result({ searchParams }: { searchParams: Promise<{ session_id?: s
   }
 
   const subscriptionId = typeof checkout.subscription === "string" ? checkout.subscription : checkout.subscription?.id;
-  const org = subscriptionId ? await syncSubscription(subscriptionId) : undefined;
+  // Paid either way: if this fails, the webhook applies the plan.
+  const org = subscriptionId
+    ? await syncSubscription(subscriptionId).catch((error) => {
+        console.error("Couldn't apply the subscription after checkout; the webhook will", error);
+        return undefined;
+      })
+    : undefined;
+  const trialing = org?.subscriptionStatus === "trialing";
 
   return (
     <Panel
       tone="success"
       title={`You're on ${planById(org?.plan ?? plan).name}`}
-      body={`Thanks! ${session.org.name} is subscribed${org?.currentPeriodEnd ? ` and renews on ${day(org.currentPeriodEnd)}` : ""}. A receipt is on its way to ${checkout.customer_details?.email ?? session.user.email}.`}
+      body={`Thanks! ${session.org.name} is subscribed${org?.currentPeriodEnd ? `${trialing ? ". The first payment is" : " and renews"} on ${day(org.currentPeriodEnd)}` : ""}.${trialing ? "" : ` A receipt is on its way to ${checkout.customer_details?.email ?? session.user.email}.`}`}
     >
       <Link href="/home" className={buttonClass("primary")}>
         Go to Sawwi

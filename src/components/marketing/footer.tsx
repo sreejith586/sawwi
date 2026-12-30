@@ -2,6 +2,7 @@ import { CookieSettingsButton } from "@/components/analytics/analytics";
 import { ctaAttrs } from "@/lib/analytics/events";
 import Link from "next/link";
 import { LogoLockup } from "@/components/brand/logo";
+import { COMPANY } from "@/lib/company";
 import { AUTOMATIONS, AUTOMATIONS_BASE } from "@/lib/seo/automations";
 import { SOLUTIONS } from "@/lib/seo/solutions";
 
@@ -16,6 +17,7 @@ export function MarketingFooter() {
             <LogoLockup size="sm" />
           </Link>
           <p className="mt-3 max-w-xs text-muted">Reconciliation and finance automation for e-commerce sellers in the UAE, Saudi Arabia and the GCC.</p>
+          <p className="mt-3 max-w-xs text-xs text-muted">A product of {COMPANY.legalName}.</p>
         </div>
         <nav aria-label="Reconciliations">
           <p className="font-medium">Reconciliations</p>
@@ -50,7 +52,7 @@ export function MarketingFooter() {
               </Link>
             </li>
             <li>
-              <Link href="/#pricing" className="hover:text-foreground">
+              <Link href="/pricing" className="hover:text-foreground">
                 Pricing
               </Link>
             </li>
@@ -62,6 +64,21 @@ export function MarketingFooter() {
             <li>
               <Link href="/login" className="hover:text-foreground" {...ctaAttrs("log_in", "footer")}>
                 Log in
+              </Link>
+            </li>
+            <li>
+              <Link href="/contact" className="hover:text-foreground">
+                Contact
+              </Link>
+            </li>
+            <li>
+              <Link href="/privacy" className="hover:text-foreground">
+                Privacy
+              </Link>
+            </li>
+            <li>
+              <Link href="/terms" className="hover:text-foreground">
+                Terms
               </Link>
             </li>
             <li>

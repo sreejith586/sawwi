@@ -9,7 +9,7 @@ const SECTIONS = [
   { href: "/reconciliation", label: "Reconciliation" },
   { href: "/finance-automation", label: "Automation" },
   { href: "/reconciliation-templates", label: "Templates" },
-  { href: "/#pricing", label: "Pricing" },
+  { href: "/pricing", label: "Pricing" },
 ];
 
 export function Logo() {

@@ -31,7 +31,7 @@ export function PlatformControls({ paywallEnabled, signupsOpen, trialDays }: { p
         <div>
           <p className="font-medium">Paywall</p>
           <p className="mt-1 max-w-xl text-sm text-muted">
-            When on, workspaces need an active trial or plan to start reconciliations, and plan limits apply. Existing reports always stay
+            When on, plan limits apply: a workspace without a paid plan or a running trial is on Free. Existing reports always stay
             readable. Pricing appears on the public page.
           </p>
           <p className={`mt-2 text-xs font-medium ${paywallEnabled ? "text-warn" : "text-muted"}`}>
@@ -43,7 +43,7 @@ export function PlatformControls({ paywallEnabled, signupsOpen, trialDays }: { p
           checked={paywallEnabled}
           disabled={pending}
           onChange={(v) => {
-            if (v && !window.confirm("Turn the paywall on? Workspaces with an ended trial will be blocked from starting reconciliations.")) return;
+            if (v && !window.confirm("Turn the paywall on? Workspaces with an ended trial get the Free plan's limits straight away.")) return;
             run(() => setPaywall(v));
           }}
         />
