@@ -7,11 +7,12 @@ import { MarketingFooter } from "@/components/marketing/footer";
 import { MarketingHeader } from "@/components/marketing/header";
 import { JsonLd } from "@/components/marketing/json-ld";
 import { softwareApplication } from "@/lib/seo/jsonld";
+import { AUTOMATIONS, AUTOMATIONS_BASE } from "@/lib/seo/automations";
 import { SOLUTIONS } from "@/lib/seo/solutions";
 import { TryDemoButton } from "@/components/demo/try-demo";
 import { buttonClass } from "@/components/ui";
 import { demoEnabled } from "@/lib/demo/enabled";
-import { planById, PLANS } from "@/lib/saas/plans";
+import { planById, PLANS, priceText } from "@/lib/saas/plans";
 import { getSettings } from "@/lib/saas/store";
 import { TEMPLATES } from "@/lib/templates/catalog";
 import { GROUP_LABELS, type TemplateGroup } from "@/lib/templates/types";
@@ -66,7 +67,7 @@ const FEATURES = [
   },
   {
     title: "Exact matching you can audit",
-    body: "A deterministic engine matches every row on keys, amounts and dates with tolerances you can see. AI only helps read column headers; it never decides a match.",
+    body: "A deterministic engine matches every row on keys, amounts and dates with tolerances you can see. AI helps map columns and explains the result; it never decides a match.",
     icon: "m4.5 10.5 3.5 3.5 7.5-8",
   },
   {
@@ -247,11 +248,28 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Automations (D-128) */}
+      <section className="border-t border-border">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <SectionHeading eyebrow="Automation" title="Fewer entries to type, too" body="Sawwi prepares the entry from the document. A person approves it before it goes anywhere." />
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {AUTOMATIONS.map((a) => (
+              <li key={a.slug}>
+                <Link href={`${AUTOMATIONS_BASE}/${a.slug}`} className="block h-full rounded-2xl border border-border bg-surface p-6 hover:border-foreground/30">
+                  <h3 className="font-semibold tracking-tight">{a.name}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{a.description}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       {/* Trust */}
       <section className="border-y border-border bg-surface">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 md:grid-cols-3">
           {[
-            { title: "Your numbers stay yours", body: "AI only sees column headers and a few sample values to map a file. Matching runs on Sawwi's own engine." },
+            { title: "Your numbers stay yours", body: "In a reconciliation, AI sees column headers, a few sample values, the totals and the largest exceptions, never your whole files. Matching runs on Sawwi's own engine." },
             { title: "Same answer every time", body: "Rules are deterministic, so a re-run on the same files gives the same report: easy to review and audit." },
             { title: "GCC-ready", body: "VAT at 5% and 15%, AED, SAR and other GCC currencies, cash on delivery, Tabby and Tamara built in." },
           ].map((t) => (
@@ -377,6 +395,7 @@ async function Pricing() {
           <p className="font-semibold">{p.name}</p>
           <p className="mt-1 text-sm text-muted">{p.blurb}</p>
           <p className="mt-5 text-2xl font-semibold tracking-tight">{p.price}</p>
+          {p.monthly !== null && <p className="mt-1 text-sm text-muted">or {priceText(p, "year")}, two months free</p>}
           <ul className="mt-5 flex-1 space-y-2 text-sm">
             {p.features.map((f) => (
               <li key={f} className="flex gap-2">

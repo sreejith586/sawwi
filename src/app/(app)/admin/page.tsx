@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { planById } from "@/lib/saas/plans";
+import { planById, priceText } from "@/lib/saas/plans";
 import { requireSuperadminPage } from "@/lib/saas/admin";
 import { orgRows } from "@/lib/saas/admin-rows";
 import { getSettings, listOpenRequests, listOrgsForAdmin, listUsersForAdmin } from "@/lib/saas/store";
@@ -46,9 +46,9 @@ async function Overview() {
 
       <section>
         <h2 className="text-[15px] font-semibold tracking-tight">Plan requests · {requests.length}</h2>
-        <p className="mt-0.5 text-sm text-muted">No payment provider is connected yet, so plans are switched here once payment is arranged.</p>
+        <p className="mt-0.5 text-sm text-muted">Enterprise, and plans paid by bank transfer. Switch one on once the money has arrived; it runs for the month or year they asked for.</p>
         <div className="mt-3">
-          <UpgradeRequests requests={requests.map((r) => ({ id: r.id, org: r.orgName, requester: r.requester, plan: planById(r.plan).name, createdAt: day(r.createdAt) }))} />
+          <UpgradeRequests requests={requests.map((r) => ({ id: r.id, org: r.orgName, requester: r.requester, plan: r.period ? `${planById(r.plan).name}, ${priceText(planById(r.plan), r.period)}` : planById(r.plan).name, createdAt: day(r.createdAt) }))} />
         </div>
       </section>
 

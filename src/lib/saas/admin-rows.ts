@@ -1,4 +1,4 @@
-import { SUBSCRIPTION_LABELS } from "@/lib/stripe/plans";
+import { isLive, SUBSCRIPTION_LABELS } from "@/lib/stripe/plans";
 import { effectivePlan, planById } from "./plans";
 import type { OrgOverview, UserOverview } from "./store";
 
@@ -18,8 +18,10 @@ export type OrgRow = {
   runs: number;
   runsThisMonth: number;
   request: string;
-  /** "Stripe · Active", or "Manual" when a superadmin set the plan. */
+  /** "Stripe · Active", "Transfer · until 5 Jan 2027", or "Manual" when a superadmin set the plan. */
   billing: string;
+  /** Has a running card subscription, so the plan isn't set by hand. */
+  cardPaid: boolean;
   created: string;
 };
 
@@ -31,7 +33,7 @@ export function orgRows(orgs: OrgOverview[], now = Date.now()): OrgRow[] {
     name: o.name,
     owner: o.ownerEmail ?? "",
     // A trial that has ended is on Free (D-99).
-    plan: o.plan === "trial" && effectivePlan(o, now).id === "free" ? "Free (trial ended)" : planById(o.plan).name,
+    plan: o.plan === "trial" && effectivePlan(o, now).id === "free" ? "Free (trial ended)" : effectivePlan(o, now).id !== o.plan ? `Free (${planById(o.plan).name} unpaid)` : planById(o.plan).name,
     planId: o.plan,
     status: o.status === "suspended" ? "Suspended" : "Active",
     trialEnds: o.trialEndsAt,
@@ -41,7 +43,8 @@ export function orgRows(orgs: OrgOverview[], now = Date.now()): OrgRow[] {
     runs: o.runs,
     runsThisMonth: o.runsThisMonth,
     request: o.openRequest ? planById(o.openRequest).name : "",
-    billing: o.subscriptionStatus ? `Stripe · ${SUBSCRIPTION_LABELS[o.subscriptionStatus] ?? o.subscriptionStatus}` : o.plan === "trial" || o.plan === "free" ? "" : "Manual",
+    billing: o.subscriptionStatus && (isLive(o.subscriptionStatus) || !o.paidUntil) ? `Stripe · ${SUBSCRIPTION_LABELS[o.subscriptionStatus] ?? o.subscriptionStatus}` : o.plan === "trial" || o.plan === "free" ? "" : o.paidUntil ? `Transfer · until ${dateLabel(o.paidUntil)}` : "Manual",
+    cardPaid: isLive(o.subscriptionStatus),
     created: o.createdAt,
   }));
 }

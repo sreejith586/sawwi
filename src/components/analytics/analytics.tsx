@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
@@ -131,7 +132,10 @@ function ConsentBanner() {
       <p className="font-medium">Analytics cookies</p>
       <p className="mt-1 text-muted">
         Sawwi uses Google Analytics and Microsoft Clarity to see which features are used and where people get stuck. They never see your invoices,
-        reports or other data, and screens with your data are masked. Accept to let them set cookies; decline and they run without cookies.
+        reports or other data, and screens with your data are masked. Accept to let them set cookies; decline and they run without cookies.{" "}
+        <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">
+          Privacy policy
+        </Link>
       </p>
       <div className="mt-3 flex justify-end gap-2">
         <button type="button" className={buttonClass("secondary")} onClick={() => setConsent("denied")}>

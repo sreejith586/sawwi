@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 import type { Profile } from "@/lib/profile/profile";
 import type { Access } from "@/lib/accounts/access";
 import { countInvited } from "@/lib/accounts/members";
-import type { BillingState, OrgStatus, PlanId } from "./plans";
+import { isPeriod, type BillingState, type OrgStatus, type Period, type PlanId } from "./plans";
 
 // All SQL for accounts, workspaces (orgs), sessions and platform settings.
 // Postgres (D-37); tables are created in src/lib/db.ts.
@@ -24,6 +24,13 @@ export type Org = {
   stripeSubscriptionId?: string;
   subscriptionStatus?: string;
   currentPeriodEnd?: string;
+  billingPeriod?: Period;
+  /** The card subscription is cancelled and stops here. */
+  cancelAt?: string;
+  /** Start of the period whose card payment failed. */
+  pastDueSince?: string;
+  /** Paid by bank transfer up to here. */
+  paidUntil?: string;
 };
 export type MembershipAccess = "owner" | Access;
 export type Membership = { orgId: string; userId: string; access: MembershipAccess };
@@ -78,6 +85,10 @@ const toOrg = (r: Row): Org => ({
   stripeSubscriptionId: r.stripe_subscription_id ? String(r.stripe_subscription_id) : undefined,
   subscriptionStatus: r.subscription_status ? String(r.subscription_status) : undefined,
   currentPeriodEnd: r.current_period_end ? String(r.current_period_end) : undefined,
+  billingPeriod: isPeriod(r.billing_period) ? r.billing_period : undefined,
+  cancelAt: r.cancel_at ? String(r.cancel_at) : undefined,
+  pastDueSince: r.past_due_since ? String(r.past_due_since) : undefined,
+  paidUntil: r.paid_until ? String(r.paid_until) : undefined,
 });
 
 async function uniqueKey(name: string): Promise<string> {
@@ -124,8 +135,9 @@ export async function saveOrgProfile(orgId: string, profile: Profile) {
   await getDb().run("UPDATE orgs SET profile_json = ?, name = ? WHERE id = ?", JSON.stringify(profile), profile.company, orgId);
 }
 
-export async function setOrgPlan(orgId: string, plan: PlanId) {
-  await getDb().run("UPDATE orgs SET plan = ? WHERE id = ?", plan, orgId);
+/** Sets the plan by hand. `paid` is for a bank transfer; without it the plan has no end date. */
+export async function setOrgPlan(orgId: string, plan: PlanId, paid?: { period: Period; until: string }) {
+  await getDb().run("UPDATE orgs SET plan = ?, billing_period = ?, paid_until = ?, past_due_since = NULL, cancel_at = NULL WHERE id = ?", plan, paid?.period ?? null, paid?.until ?? null, orgId);
 }
 
 export async function setOrgStatus(orgId: string, status: OrgStatus) {
@@ -174,6 +186,8 @@ export async function billingState(org: Org): Promise<BillingState> {
     plan: org.plan,
     status: org.status,
     trialEndsAt: org.trialEndsAt,
+    pastDueSince: org.pastDueSince,
+    paidUntil: org.paidUntil,
     runsThisMonth: runs,
     members,
     invoicesThisMonth: invoices,
@@ -249,15 +263,15 @@ export async function setSetting<K extends keyof PlatformSettings>(key: K, value
   await getDb().run("INSERT INTO platform_settings (key, value_json) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json", key, JSON.stringify(value));
 }
 
-// ─── Upgrade requests (no payment provider yet: a superadmin applies the plan) ──
+// ─── Plan requests (bank transfer and Enterprise: a superadmin applies the plan) ──
 
-export type UpgradeRequest = { id: string; orgId: string; userId: string; plan: PlanId; note?: string; status: "open" | "done" | "declined"; createdAt: string };
+export type UpgradeRequest = { id: string; orgId: string; userId: string; plan: PlanId; period?: Period; note?: string; status: "open" | "done" | "declined"; createdAt: string };
 
-export async function createUpgradeRequest(orgId: string, userId: string, plan: PlanId, note?: string): Promise<UpgradeRequest> {
+export async function createUpgradeRequest(orgId: string, userId: string, plan: PlanId, period?: Period, note?: string): Promise<UpgradeRequest> {
   // One open request per org: a new one replaces the old.
   await getDb().run("UPDATE upgrade_requests SET status = 'declined' WHERE org_id = ? AND status = 'open'", orgId);
-  const req: UpgradeRequest = { id: randomUUID(), orgId, userId, plan, note, status: "open", createdAt: now() };
-  await getDb().run("INSERT INTO upgrade_requests (id, org_id, user_id, plan, note, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", req.id, orgId, userId, plan, note ?? null, req.status, req.createdAt);
+  const req: UpgradeRequest = { id: randomUUID(), orgId, userId, plan, period, note, status: "open", createdAt: now() };
+  await getDb().run("INSERT INTO upgrade_requests (id, org_id, user_id, plan, period, note, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", req.id, orgId, userId, plan, period ?? null, note ?? null, req.status, req.createdAt);
   return req;
 }
 
@@ -266,6 +280,7 @@ const toRequest = (r: Row): UpgradeRequest => ({
   orgId: String(r.org_id),
   userId: String(r.user_id),
   plan: r.plan as PlanId,
+  period: isPeriod(r.period) ? r.period : undefined,
   note: r.note ? String(r.note) : undefined,
   status: r.status as UpgradeRequest["status"],
   createdAt: String(r.created_at),
@@ -326,19 +341,21 @@ export async function removeMembership(orgId: string, userId: string) {
   await getDb().run("DELETE FROM sessions WHERE org_id = ? AND user_id = ?", orgId, userId);
 }
 
-export type OpenRequestView = { id: string; orgName: string; requester: string; plan: PlanId; createdAt: string };
+export type OpenRequestView = { id: string; orgName: string; requester: string; plan: PlanId; period?: Period; createdAt: string };
 
 export async function listOpenRequests(): Promise<OpenRequestView[]> {
-  const rows = (await getDb().all(`SELECT q.id, q.plan, q.created_at, o.name AS org_name, u.email AS requester
+  const rows = (await getDb().all(`SELECT q.id, q.plan, q.period, q.created_at, o.name AS org_name, u.email AS requester
        FROM upgrade_requests q JOIN orgs o ON o.id = q.org_id LEFT JOIN users u ON u.id = q.user_id
        WHERE q.status = 'open' ORDER BY q.created_at`)) as Row[];
-  return rows.map((r) => ({ id: String(r.id), orgName: String(r.org_name), requester: String(r.requester ?? ""), plan: r.plan as PlanId, createdAt: String(r.created_at) }));
+  return rows.map((r) => ({ id: String(r.id), orgName: String(r.org_name), requester: String(r.requester ?? ""), plan: r.plan as PlanId, period: isPeriod(r.period) ? r.period : undefined, createdAt: String(r.created_at) }));
 }
 
 // ─── Stripe billing ──────────────────────────────────────────────────────
 
-export async function setStripeCustomer(orgId: string, customerId: string) {
-  await getDb().run("UPDATE orgs SET stripe_customer_id = ? WHERE id = ?", customerId, orgId);
+/** Keeps the first customer when two checkouts start at once, and returns the one that counts. */
+export async function setStripeCustomer(orgId: string, customerId: string): Promise<string> {
+  await getDb().run("UPDATE orgs SET stripe_customer_id = ? WHERE id = ? AND stripe_customer_id IS NULL", customerId, orgId);
+  return (await getOrg(orgId))?.stripeCustomerId ?? customerId;
 }
 
 export async function getOrgByStripeCustomer(customerId: string): Promise<Org | undefined> {
@@ -349,9 +366,39 @@ export async function getOrgByStripeCustomer(customerId: string): Promise<Org | 
 /** Applies a subscription's state to the workspace (called from checkout return and webhooks). */
 export async function applySubscription(
   orgId: string,
-  sub: { id: string; status: string; plan: PlanId; currentPeriodEnd?: string },
+  sub: { id: string; status: string; plan: PlanId; period?: Period; currentPeriodEnd?: string; cancelAt?: string; pastDueSince?: string },
 ) {
-  await getDb().run("UPDATE orgs SET stripe_subscription_id = ?, subscription_status = ?, current_period_end = ?, plan = ? WHERE id = ?", sub.id, sub.status, sub.currentPeriodEnd ?? null, sub.plan, orgId);
+  await getDb().run("UPDATE orgs SET stripe_subscription_id = ?, subscription_status = ?, current_period_end = ?, plan = ?, billing_period = ?, cancel_at = ?, past_due_since = ?, paid_until = NULL WHERE id = ?", sub.id, sub.status, sub.currentPeriodEnd ?? null, sub.plan, sub.period ?? null, sub.cancelAt ?? null, sub.pastDueSince ?? null, orgId);
   const open = await openRequestForOrg(orgId);
-  if (open && open.plan === sub.plan) await setRequestStatus(open.id, "done");
+  if (!open || sub.plan === "free") return;
+  if (open.plan === sub.plan) await setRequestStatus(open.id, "done");
+  // They pay by card now, so an invoice they asked for before isn't wanted. Asking for Enterprise still is.
+  else if (open.plan !== "enterprise") await setRequestStatus(open.id, "declined");
+}
+
+export type BillingContact = { userId: string; email: string; name: string };
+
+/** Owners and admins, who handle the plan. Billing email goes to them whatever their email settings. */
+export async function billingContacts(org: Org): Promise<BillingContact[]> {
+  const rows = (await getDb().all(
+    `SELECT u.id, u.email, u.name FROM memberships m JOIN users u ON u.id = m.user_id
+       LEFT JOIN members mb ON mb.org_key = ? AND mb.email = u.email
+     WHERE m.org_id = ? AND m.access IN ('owner', 'admin')
+       AND (m.access = 'owner' OR mb.status IS NULL OR mb.status <> 'deactivated')
+     ORDER BY m.created_at`,
+    org.key,
+    org.id,
+  )) as Row[];
+  return rows.map((r) => ({ userId: String(r.id), email: String(r.email), name: String(r.name) }));
+}
+
+/** Active workspaces whose trial, or plan paid by transfer, ends between these times. */
+export async function orgsEndingBetween(from: Date, to: Date): Promise<Org[]> {
+  const [a, b] = [from.toISOString(), to.toISOString()];
+  const rows = (await getDb().all(
+    `SELECT * FROM orgs WHERE status = 'active'
+       AND ((plan = 'trial' AND trial_ends_at BETWEEN ? AND ?) OR (plan NOT IN ('trial', 'free') AND paid_until BETWEEN ? AND ?))`,
+    a, b, a, b,
+  )) as Row[];
+  return rows.map(toOrg);
 }

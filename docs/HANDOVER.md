@@ -190,7 +190,7 @@ Everything below is Hypermax's today and stays so. Golden Scent creates its own 
 | Vercel Blob (private) | Uploaded files and generated reports | `BLOB_STORE_ID` via the integration, or `BLOB_READ_WRITE_TOKEN` | Production |
 | A domain | Cookies, Stripe webhook, SEO | `APP_URL`, `EMAIL_FROM` | Production; defaults say sawwiapp.ai (§11) |
 | Resend | Reminders, "ready to review", password reset | `RESEND_API_KEY`, `EMAIL_FROM` (verified domain) | Email; logged without it |
-| Stripe | Card checkout for paid plans | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_GROWTH`, `STRIPE_WEBHOOK_SECRET` | Only if you sell plans; paywall is off by default |
+| Stripe | Card checkout for paid plans | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`; run `scripts/stripe-setup.mts` for the prices (D-127) | Only if you sell plans; paywall is off by default |
 | Google Cloud OAuth client + Gmail API | "Connect with Gmail" (Inbox, supplier ordering) | `SAWWI_GOOGLE_CLIENT_ID`, `SAWWI_GOOGLE_CLIENT_SECRET`, optional `SAWWI_GMAIL_SCOPES` | Inbox and supplier mail; restricted scopes need test users until Google verifies the app |
 | Microsoft Entra app + Business Central | ERP reads and writes | entered per connection in Settings → Connections (tenant, environment, client id and secret); permission sets D365 READ and D365 PURCH DOC, EDIT | Three-way match, pushes, supplier ordering |
 | Intuit, Xero developer apps | "Connect with QuickBooks / Xero" | `SAWWI_QUICKBOOKS_CLIENT_ID/SECRET`, `SAWWI_QUICKBOOKS_ENVIRONMENT`, `SAWWI_XERO_CLIENT_ID/SECRET` | Only if those connectors are used |

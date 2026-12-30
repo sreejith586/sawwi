@@ -18,7 +18,7 @@ export type Solution = {
   h1: string;
   lede: string;
   /** How the data gets into Sawwi. */
-  dataIn: { heading: string; connector?: ConnectorId; paragraphs: string[] };
+  dataIn: { heading: string; connector?: ConnectorId; /** The connector can also create documents, in the automations. */ writes?: boolean; paragraphs: string[] };
   /** Catalogue templates this page is about, most relevant first. */
   templates: string[];
   faqs: Faq[];
@@ -51,7 +51,7 @@ export const SOLUTIONS: Solution[] = [
       { q: "Can Sawwi reconcile gift cards and store credit?", a: "Yes, on Adobe Commerce, where gift cards and store credit are built in; Magento Open Source doesn't have them. Sawwi checks each balance rolls forward (opening + issued − redeemed − expired = closing) against the redemptions on orders, and flags cards redeemed above their balance, negative balances and redemptions with no issuance. Store credit balances come from an admin export." },
       { q: "Does Sawwi change anything in my Magento store?", a: "No. The connector only reads orders, invoices, credit memos, shipments, stock and prices, with a token you create for Sawwi and can revoke at any time. The token is stored encrypted." },
       { q: "Which payment gateways can I reconcile Magento orders against?", a: "Any gateway whose settlement or transaction report you can download, for example Checkout.com, Tap, PayTabs, Telr or Stripe. Sawwi matches each order to its captures, refunds and chargebacks by the order reference." },
-      { q: "Does AI decide which orders match?", a: "No. Matching is done by a deterministic engine on order references, amounts and dates, with tolerances you can see. AI is only used to help read column headers." },
+      { q: "Does AI decide which orders match?", a: "No. Matching is done by a deterministic engine on order references, amounts and dates, with tolerances you can see. AI helps map columns, and explains the result from its totals and largest exceptions." },
     ],
     related: ["shopify", "payment-gateway", "cash-on-delivery", "bnpl"],
   },
@@ -65,14 +65,16 @@ export const SOLUTIONS: Solution[] = [
     dataIn: {
       heading: "Connect Business Central, or upload the exports",
       connector: "business-central",
+      writes: true,
       paragraphs: [
-        "Sawwi's Business Central connector signs in with a Microsoft Entra app registration (client credentials) and reads twelve reports through the Business Central API v2.0: sales invoices, sales invoice lines, sales credit memos, open sales order lines, sales shipment lines, open purchase order lines, purchase receipt lines, purchase invoice lines, posted sales invoices and credit memos for web orders (those carrying a store order number in External Document No.), the same invoices in document and local currency, and items with their inventory and unit price. It only reads.",
+        "Sawwi's Business Central connector signs in with a Microsoft Entra app registration (client credentials) and reads twelve reports through the Business Central API v2.0: sales invoices, sales invoice lines, sales credit memos, open sales order lines, sales shipment lines, open purchase order lines, purchase receipt lines, purchase invoice lines, posted sales invoices and credit memos for web orders (those carrying a store order number in External Document No.), the same invoices in document and local currency, and items with their inventory and unit price. Reconciliations only read.",
+        "Sawwi's automations can also create documents in Business Central, only after a person confirms: unposted purchase invoices, purchase orders, journal lines and customer payments. Sawwi never posts them.",
         "It works with Business Central online. The reports come in with fixed column names, so they map onto the templates without questions. The connector is new; you can always export the same lists to Excel and upload them instead.",
       ],
     },
     templates: ["b2b-cash-application", "b2b-order-delivery-invoice", "p2p-three-way-match", "web-erp-invoices", "web-erp-credit-memos", "web-erp-stock", "web-erp-prices", "web-erp-fx", "b2b-returns-vs-credit-notes", "b2b-price-compliance", "mkt-settlement-vs-sales", "mkt-b2b-payment-release", "b2b-customer-statement", "p2p-supplier-statement"],
     faqs: [
-      { q: "What does Sawwi need to connect to Business Central?", a: "Your IT admin registers an app in Microsoft Entra, gives it a client secret, and enables it in Business Central with a read-only permission set. You then enter the tenant, environment, client ID and secret in Sawwi. The secret is stored encrypted." },
+      { q: "What does Sawwi need to connect to Business Central?", a: "Your IT admin registers an app in Microsoft Entra, gives it a client secret, and enables it in Business Central with a permission set: read-only is enough for reconciliations, and creating purchase documents needs permission to edit them. You then enter the tenant, environment, client ID and secret in Sawwi. The secret is stored encrypted." },
       { q: "Does it work with Business Central on-premises?", a: "The connector uses the Business Central online API. For on-premises installations, export the same lists to Excel and upload them." },
       { q: "Can Sawwi read customer and vendor ledger entries?", a: "Not through the connector: Business Central's standard API v2.0 doesn't expose them. For customer and supplier statement reconciliations, export the ledger from Business Central and upload it." },
       { q: "Can Sawwi check that our web store's orders reach Business Central?", a: "Yes, for Magento 2. Sawwi compares Magento's invoices and credit memos with the posted sales invoices and credit memos that carry the Magento order number in External Document No., and flags documents that never synced, were posted twice, or whose totals, VAT or customers differ. It also compares Magento's sellable stock and prices per SKU with Business Central's inventory and unit prices. Price list lines aren't in Business Central's standard API, so special prices are checked on the Magento side only." },
@@ -164,7 +166,7 @@ export const SOLUTIONS: Solution[] = [
     },
     templates: ["bank-payouts", "web-payouts-by-method", "b2b-cash-application", "b2b-pdc-clearing"],
     faqs: [
-      { q: "Can I upload a PDF bank statement?", a: "Yes. Sawwi reads the statement table from the PDF, including multi-page tables and wrapped descriptions, and checks the running balance before it matches anything. Scanned statements are read with OCR on Sawwi's server; nothing is sent to an outside service." },
+      { q: "Can I upload a PDF bank statement?", a: "Yes. Sawwi reads the statement table from the PDF, including multi-page tables and wrapped descriptions, and checks the running balance before it matches anything. Scanned statements are read with OCR on Sawwi's server, not by an outside service. If the column names are new to Sawwi, AI may see them with a few sample values to map them." },
       { q: "Does Sawwi connect to my bank?", a: "Not yet. Statements are uploaded. A bank feed through a licensed open-banking provider is planned, not built." },
       { q: "Can it track post-dated cheques?", a: "Yes. The PDC reconciliation follows each cheque from your register to the bank: due but not deposited, bounced, or cleared for a different amount." },
     ],

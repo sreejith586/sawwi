@@ -2,7 +2,7 @@ import { ctaAttrs } from "@/lib/analytics/events";
 import Link from "next/link";
 import { LimitText } from "@/components/billing/limit-text";
 import { isDemoOrg, untilNextReset } from "@/lib/demo/demo";
-import { entitlement } from "@/lib/saas/plans";
+import { entitlement, graceEnds } from "@/lib/saas/plans";
 import { getCurrentSession } from "@/lib/saas/session";
 import { billingState, getSettings } from "@/lib/saas/store";
 
@@ -13,10 +13,23 @@ export async function PlanBanner() {
   if (!session) return null;
   if (isDemoOrg(session.org.key)) return <DemoBanner resetIn={untilNextReset(new Date().getTime())} />;
   const [state, { paywallEnabled }] = await Promise.all([billingState(session.org), getSettings()]);
+  // A renewal that wasn't paid: say so while there's still time to fix it.
+  const stops = paywallEnabled && session.org.plan !== "trial" && session.org.plan !== "free" ? graceEnds(state) : undefined;
+  if (stops && state.status === "active" && stops.getTime() > new Date().getTime()) {
+    return (
+      <div className="border-b border-warn/20 bg-warn-soft px-4 py-2 text-center text-xs leading-relaxed text-warn sm:px-8 sm:text-sm">
+        {state.pastDueSince ? "Your last payment didn't go through." : "Your plan is due for renewal."} Everything still works until{" "}
+        {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" }).format(stops)}.{" "}
+        <Link href="/settings/billing" className="font-medium underline underline-offset-4" {...ctaAttrs("plan_upgrade", "plan_banner")}>
+          {state.pastDueSince ? "Update your card" : "Renew the plan"}
+        </Link>
+      </div>
+    );
+  }
   const run = entitlement(state, paywallEnabled, "run");
   const e = run.ok ? entitlement(state, paywallEnabled, "invoice") : run;
 
-  if (e.ok && !(e.reason === "trial" && (e.daysLeft ?? 99) <= 5)) return null;
+  if (e.ok && !(e.reason === "trial" && (e.daysLeft ?? 99) <= 7)) return null;
   const blocked = !e.ok;
 
   return (

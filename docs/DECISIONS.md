@@ -1820,3 +1820,84 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - new: `lib/dashboard/`, `lib/reports/`, `components/dashboard/`, the two pages, `GET /api/reports/{id}`, `app/actions/dashboard.ts`, the `--viz-*` tokens;
   - a new store or automation adds its records to `load.ts`, a section to `metrics.ts` and its reports to the catalogue;
   - each page load reads up to 5,000 records per area; a much bigger workspace would want pre-aggregation.
+
+### D-126: Search and AI answer engine groundwork: llms.txt, AI crawlers named, dated sitemap, IndexNow, and corrected claims
+- **Context:** the user asked for Sawwi to be easier to find and quote by search engines and AI assistants. Some public claims had also fallen behind the product.
+- **Decision:**
+  - **`/llms.txt`** summarises Sawwi for AI assistants, built from the same texts as the pages (`src/lib/seo/llms.ts`). It gives no prices yet; they join it with the pricing page.
+  - **`robots.txt`** names the AI crawlers with the same limits as everyone, and now also keeps out `/inbox` and `/automation`.
+  - **`sitemap.xml`** gives each page the day its text last changed (`src/lib/seo/pages.ts`) instead of a change frequency and priority, which Google ignores.
+  - **IndexNow:** `pnpm submit:search`, run by hand after a deploy, tells Bing and others which pages changed. The key file in `public/` is public by design.
+  - **Claims corrected:** what AI sees in a reconciliation (also totals and the largest exceptions), that the Business Central connector can create documents after a person confirms, the permission set it needs, and what happens to scanned bank statements.
+- **Rejected alternatives:** an `ai-catalog.json` manifest now: it lists APIs for AI agents, and Sawwi has no public one yet.
+- **Consequences:** change a page's date in `pages.ts` when its text changes. Tests check the dates, the limits, that `llms.txt` links only to listed pages, and that a connector is called read-only only when it is.
+
+### D-127: Billing like Procupal's: yearly plans, plan switching in Sawwi, trial days kept, two weeks' grace, bank transfer, billing emails
+- **Context:** the user asked (30 Dec 2026) for the paywall and Stripe integration "as we did for procupal", their other product, and confirmed that AED 399 (Starter) and AED 999 (Growth) are the real prices. The paywall, embedded checkout and webhook existed (D-11, D-99) and the paywall was already on in production. Missing: yearly prices, changing plans without Stripe's page, and sensible handling of trials, failed renewals and bank transfers. The Stripe account is shared by both products.
+- **Decision:**
+  - **Yearly plans:** a year costs ten months (AED 3,990 and 9,990), as in Procupal. `monthly` in `PLANS` is the one place a price is written.
+  - **Stripe prices are found by name:** lookup keys such as `sawwi_growth_year`, made by `scripts/stripe-setup.mts`. The script only shows what it would do unless given `--apply`, and touches only things named `sawwi_*`, the prices in `STRIPE_PRICE_*` and Sawwi's own webhook. `STRIPE_PRICE_*` still works for monthly checkout until the script has run, and always for recognising older subscriptions.
+  - **Trial days are kept:** picking a plan during the trial charges nothing until the trial ends (Stripe needs 48 hours' notice, so with under 49 hours left it charges at once). The plan's own limits apply straight away.
+  - **Switching** plan or period happens on the billing page, on the same subscription; Stripe charges or credits the difference, and a declined card changes nothing. Picking the same plan takes back a cancellation. A plan with fewer seats than the workspace has people is refused.
+  - **Failed renewals:** the plan keeps working for 14 days from the due date, then the workspace is on Free until it's paid.
+  - **Bank transfer:** a customer asks for an invoice for a month or a year and the superadmins get an email. Approving it in `/admin` runs the plan for that time, with the same 14 days after it. Renewing the same plan adds to the time already paid. A plan set by hand in the workspaces table has no end date, as before.
+  - **Emails** to owners and admins, whatever their email settings: trial or transfer-paid plan ending in a week, in a day, and ended; card payment failed. Only while the paywall is on.
+  - **No VAT** is added, and the billing page names Hypermax Solutions FZE as the seller.
+- **Different from Procupal on purpose:** the Free plan stays, where Procupal locks an account after its trial (D-99 was the user's choice for Sawwi). There are no extra seats to buy: the next plan is the way to add people.
+- **Rejected alternatives:**
+  - plan switching on Stripe's billing page: its settings belong to the whole Stripe account, and it can't check the team size;
+  - four more `STRIPE_PRICE_*` variables: an amount pasted into one of them broke checkout before (D-100).
+- **Consequences:**
+  - migration 22: `billing_period`, `cancel_at`, `past_due_since`, `paid_until` on `orgs`, `period` on `upgrade_requests`;
+  - only the subscription a workspace runs on can end its plan, so late events about an older one, a first payment that never went through, or another product's subscription change nothing;
+  - a subscription at a price Sawwi doesn't know fails the webhook (Stripe retries, the log names the price) instead of moving a paying customer to Free;
+  - changing a price: edit `PLANS`, run the script, and running subscriptions keep their old price.
+
+### D-128: A public page for each automation, under /finance-automation
+- **Context:** the public site only described reconciliations; the five live automations had no page to be found by.
+- **Decision:**
+  - A hub at `/finance-automation` and one page per live use case, from `src/lib/seo/automations.ts`: how it works, what it checks, what reaches Business Central, questions, and a picture of the demo store.
+  - Linked from the header, the footer, the home page and `/llms.txt`. The sitemap lists each page with its picture.
+  - The header's links now go to the reconciliation, automation and template pages instead of sections of the home page.
+- **Rejected alternatives:** `/automation/...` or `/automations/...`: `robots.txt` matches by prefix and keeps crawlers out of the app's `/automation`.
+- **Consequences:** a new live use case needs a page and a picture in `public/site/` (demo data only); a test fails until it has both. Update the text and its date when an automation changes.
+
+### D-129: Pricing, contact, privacy and terms pages, naming Hypermax Solutions FZE as the seller
+- **Context:** the site takes payments but had no terms, no privacy policy and no way to write to anyone. The user confirmed (30 Dec 2026) that Sawwi belongs to Hypermax Solutions FZE and that the prices are real.
+- **Decision:**
+  - **`/pricing`** is made from `PLANS`, so a changed price or limit changes the page. The trial's length and whether plans are on are read when the page opens. The home page keeps its short version.
+  - **`/privacy` and `/terms`** come from `src/lib/seo/legal.ts` and follow the user's other product's texts, changed to what Sawwi does. The privacy policy names an analytics tool only when its ID is set in the build. The sign-up form says that creating an account accepts the terms, and the cookie banner links to the privacy policy.
+  - **`/contact`** emails the message to the company through Resend, with the visitor as reply-to. Nothing is stored except hashed counters.
+  - **Spam filter without a puzzle or an outside service:** no web address in the name or company, at most two links, no link code, and the form must have been open for three seconds in a browser that runs its script. A refused visitor is told what to change. Five messages an hour per visitor, 60 in all.
+  - Company details are in `src/lib/company.ts`.
+- **Rejected alternatives:**
+  - a captcha: another company's script on the page, and a hurdle for real visitors;
+  - a new table for the limits: password reset's counters (D-46) already store hashes and are pruned daily.
+- **Consequences:** a new outside service, a new kind of data or a changed billing rule means changing `legal.ts` and its date. The texts haven't been checked by a lawyer.
+
+### D-130: A public help centre at /help, inside the app's repository
+- **Context:** the user asked for help pages like the ones on their other product. Sawwi had no user documentation.
+- **Decision:**
+  - Articles in plain, public pages at `/help/<slug>`, grouped as in the app's menu, written from the screens as they are. The texts are data in `src/lib/help/`, with only bold and links as marks.
+  - A search box that runs in the browser over `/help/search.json`, loaded when someone uses it. No outside service.
+  - `/help/manual` has every article on one page, to print or save as a PDF.
+  - A Help button in the app's top bar opens the article for the current screen in a new tab, so unsaved work stays.
+  - The articles are in the sitemap and `/llms.txt`.
+- **Rejected alternatives:** a hosted help desk or documentation tool: another service and address, and texts that change apart from the code.
+- **Consequences:** a changed screen means changing its article, picture and date in the same pull request. A new screen fails a test until it has an article (`app-links.ts`). Pictures show demo data only, in `public/help/`.
+
+### D-131: A read-only customer API at /api/v1, with keys in Settings and public documentation at /developers
+- **Context:** the user asked for a developer area like the one on their other product, and chose (30 Dec 2026) what it shares: a workspace's own reconciliation results, exceptions, purchase invoices, marketplace settlements, COD remittances and supplier orders.
+- **Decision:**
+  - **One list drives everything.** `src/lib/api/catalog.ts` names every address, filter and field. The API's checks, the documentation, the OpenAPI file and the tests read it, and a test compares every answer with it.
+  - **Read only.** Uploaded files, file names, emails, teammates and connection details stay out.
+  - **Keys** are made and deleted by owners and admins under Settings, Developers (migration 23). Only a hash and the last four characters are stored. A key has a name, the areas it can read and an optional end date, and belongs to the workspace, not to its maker. At most 20 a workspace, none in the shared demo store.
+  - **One workspace only:** every statement in `read.ts` filters on the key's workspace first. Another workspace's record gets the same answer as one that doesn't exist.
+  - **120 calls a minute for each key,** counted in the key's own row, so there is no extra service.
+  - **Plans:** Growth, Enterprise and the free trial (`API_PLANS`), applied only while plans are switched on, like the other limits (D-99). This follows the user's other product and is an assumption until they confirm it.
+  - Exceptions are read for one reconciliation at a time, because they live inside its result. If it is run again between two pages, the reader is told to start over.
+  - `/.well-known/ai-catalog.json` and `/.well-known/ard.json` point AI agents to the API's description.
+- **Rejected alternatives:**
+  - signing in with a user's session: the access would end when that person leaves, and carry all their rights;
+  - an API that can also write: approvals must stay with a person.
+- **Consequences:** a new column stays private until someone adds it to the catalog. A change that breaks callers needs `/api/v2`.

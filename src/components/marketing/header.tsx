@@ -6,10 +6,11 @@ import { getCurrentSession } from "@/lib/saas/session";
 import { LogoLockup } from "@/components/brand/logo";
 
 const SECTIONS = [
-  { href: "/#features", label: "Features" },
-  { href: "/#how", label: "How it works" },
-  { href: "/#templates", label: "Templates" },
-  { href: "/#pricing", label: "Pricing" },
+  { href: "/reconciliation", label: "Reconciliation" },
+  { href: "/finance-automation", label: "Automation" },
+  { href: "/reconciliation-templates", label: "Templates" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/help", label: "Help" },
 ];
 
 export function Logo() {
@@ -43,7 +44,7 @@ async function AuthActions() {
 
 export function MarketingHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-md print:hidden">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
         <Logo />
         <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">

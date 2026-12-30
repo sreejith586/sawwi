@@ -30,7 +30,8 @@ export function WorkspacesTable({ rows }: { rows: OrgRow[] }) {
         <select
           aria-label={`Plan for ${r.name}`}
           value={r.planId}
-          disabled={pending}
+          disabled={pending || r.cardPaid}
+          title={r.cardPaid ? "Paid by card: they change it in Plan & billing, or cancel it in Stripe" : undefined}
           onChange={(e) => start(() => setOrgPlan(r.id, e.target.value))}
           className="h-8 rounded-md border border-border bg-surface px-2 text-sm outline-none focus:border-foreground/40"
         >

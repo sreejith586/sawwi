@@ -6,7 +6,7 @@ import type { Faq } from "./solutions";
 
 const abs = (path: string) => `${appUrl()}${path === "/" ? "" : path}`;
 
-export function softwareApplication(description: string) {
+export function softwareApplication(description: string, offers?: { name: string; price: number; url: string }[]) {
   return {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -17,6 +17,7 @@ export function softwareApplication(description: string) {
     operatingSystem: "Web browser",
     description,
     areaServed: ["AE", "SA", "KW", "QA", "BH", "OM"],
+    ...(offers && { offers: offers.map((o) => ({ "@type": "Offer", name: o.name, price: o.price, priceCurrency: "AED", url: abs(o.url) })) }),
   };
 }
 
@@ -38,3 +39,17 @@ export function breadcrumbs(items: { name: string; path: string }[]) {
 
 /** Safe inside a <script> tag: no "</script>" or HTML comment can close it early. */
 export const jsonLdString = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
+
+/** A help article. */
+export function techArticle(a: { title: string; description: string; path: string; updated: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    headline: a.title,
+    description: a.description,
+    dateModified: a.updated,
+    inLanguage: "en",
+    mainEntityOfPage: abs(a.path),
+    publisher: { "@type": "Organization", name: "Sawwi", url: abs("/") },
+  };
+}

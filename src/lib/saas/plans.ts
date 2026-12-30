@@ -1,12 +1,20 @@
 // Plans and entitlements. Pure (no DB), so the client can render plan cards and tests can
-// cover the rules. Prices are placeholders until pricing is decided; edit them here.
+// cover the rules. To change a price, edit it here and run scripts/stripe-setup.mts (docs/DEPLOY.md).
 // The limits are enforced in one place, lib/saas/limits.ts, which calls entitlement() (D-99).
 
 export type PlanId = "trial" | "free" | "starter" | "growth" | "enterprise";
 
+/** How often a plan is paid. A year costs ten months (D-127). */
+export type Period = "month" | "year";
+export const PERIODS: Period[] = ["month", "year"];
+export const isPeriod = (p: unknown): p is Period => p === "month" || p === "year";
+
 export type Plan = {
   id: PlanId;
   name: string;
+  /** AED a month for the plans sold online; null for the others. */
+  monthly: number | null;
+  /** The monthly price as text, for cards and pages. */
   price: string;
   blurb: string;
   /** Reconciliation runs started per calendar month (UTC); null = unlimited. */
@@ -30,10 +38,19 @@ export type Plan = {
 
 const UNLIMITED = { invoicesPerMonth: null, connectors: null, schedules: true, aiReadsPerDay: null, agentCallsPerDay: null } as const;
 
+export const aed = (amount: number) => `AED ${amount.toLocaleString("en-US")}`;
+/** What one period costs: a year costs ten months. */
+export const priceFor = (monthly: number, period: Period) => (period === "year" ? monthly * 10 : monthly);
+/** Price as text for a period. Plans without an online price say the same thing either way. */
+export const priceText = (plan: Plan, period: Period) => (plan.monthly === null ? plan.price : `${aed(priceFor(plan.monthly, period))} / ${period}`);
+
+const sold = (monthly: number) => ({ monthly, price: `${aed(monthly)} / month` });
+
 export const PLANS: Plan[] = [
   {
     id: "trial",
     name: "Free trial",
+    monthly: null,
     price: "Free",
     blurb: "Everything in Growth while you try Sawwi.",
     runsPerMonth: 50,
@@ -45,6 +62,7 @@ export const PLANS: Plan[] = [
   {
     id: "free",
     name: "Free",
+    monthly: null,
     price: "AED 0",
     blurb: "For trying Sawwi on a small book. No card needed.",
     runsPerMonth: 10,
@@ -60,7 +78,7 @@ export const PLANS: Plan[] = [
   {
     id: "starter",
     name: "Starter",
-    price: "AED 399 / month",
+    ...sold(399),
     blurb: "For a seller reconciling one or two channels.",
     runsPerMonth: 60,
     members: 3,
@@ -71,17 +89,18 @@ export const PLANS: Plan[] = [
   {
     id: "growth",
     name: "Growth",
-    price: "AED 999 / month",
+    ...sold(999),
     blurb: "For finance teams across marketplaces, webstore and B2B.",
     runsPerMonth: 300,
     members: 15,
     ...UNLIMITED,
-    features: ["Everything in Starter", "300 reconciliations a month", "15 teammates", "Remembered mappings across the team"],
+    features: ["Everything in Starter", "300 reconciliations a month", "15 teammates", "Remembered mappings across the team", "Read-only API"],
     public: true,
   },
   {
     id: "enterprise",
     name: "Enterprise",
+    monthly: null,
     price: "Talk to us",
     blurb: "For groups with many entities and custom reconciliations.",
     runsPerMonth: null,
@@ -106,16 +125,39 @@ export type Usage = {
   agentCallsToday: number;
 };
 
-export type BillingState = { plan: PlanId; status: OrgStatus; trialEndsAt: string } & Usage;
+/** What decides the plan that applies: the stored plan, and how it's being paid for. */
+export type PlanStanding = {
+  plan: PlanId;
+  trialEndsAt: string;
+  /** When a card renewal first failed (the start of the unpaid period). Unset once it's paid. */
+  pastDueSince?: string;
+  /** For plans paid by bank transfer: paid up to here. Unset: no end date. */
+  paidUntil?: string;
+};
+
+export type BillingState = PlanStanding & { status: OrgStatus } & Usage;
 
 const DAY = 86_400_000;
+
+/** Days a paid plan keeps working after a renewal wasn't paid, by card or by transfer (D-127). */
+export const GRACE_DAYS = 14;
+
+/** When an unpaid plan stops: two weeks after the renewal was due. Undefined while it's paid. */
+export function graceEnds(state: Pick<PlanStanding, "pastDueSince" | "paidUntil">, now = Date.now()): Date | undefined {
+  const due = state.pastDueSince ?? state.paidUntil;
+  if (!due || new Date(due).getTime() > now) return undefined;
+  return new Date(new Date(due).getTime() + GRACE_DAYS * DAY);
+}
 
 /**
  * The plan that applies now. A trial that has ended is the Free plan (D-99): the workspace keeps
  * working within Free's limits instead of being blocked. Nothing is written; picking a plan does that.
+ * A paid plan whose renewal wasn't paid does the same once its two weeks are up (D-127).
  */
-export function effectivePlan(state: Pick<BillingState, "plan" | "trialEndsAt">, now = Date.now()): Plan {
+export function effectivePlan(state: PlanStanding, now = Date.now()): Plan {
   if (state.plan === "trial" && new Date(state.trialEndsAt).getTime() <= now) return planById("free");
+  const stops = state.plan === "trial" || state.plan === "free" ? undefined : graceEnds(state, now);
+  if (stops && stops.getTime() <= now) return planById("free");
   return planById(state.plan);
 }
 
@@ -194,6 +236,12 @@ export function entitlement(state: BillingState, paywallEnabled: boolean, action
 /** The tighter of the platform cap and the plan's own (the plan's counts only with the paywall on). */
 export function dailyCap(platformCap: number, planCap: number | null, paywallEnabled: boolean): number {
   return paywallEnabled && planCap !== null ? Math.min(platformCap, planCap) : platformCap;
+}
+
+/** Why a workspace can't move to this plan yet: more people than it holds. Everything else counts per month. */
+export function tooSmall(plan: Plan, members: number): string | undefined {
+  if (plan.members === null || members <= plan.members) return undefined;
+  return `${plan.name} includes ${n(plan.members)} teammates and you have ${n(members)}, counting pending invites. Remove ${n(members - plan.members)} first.`;
 }
 
 export type UsageRow = { key: keyof Usage; label: string; used: number; limit: number | null };

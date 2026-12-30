@@ -28,6 +28,8 @@ _Updated in every commit. Newest first within each section._
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | #81 | Handover session |
 | In-flight table brought up to date | `docs/progress-after-dashboard` | this PR | Dashboard and Reports session |
 
+Merged on 30 Dec 2026: search groundwork (D-126, #84); automation pages (D-128, #87); billing (D-127, #85, came in with #88); pricing, contact, privacy and terms (D-129, #88); help centre (D-130, #89); customer API and developer pages (D-131, #90).
+
 Merged on 20 Dec 2026: Dashboard and Reports (D-125, #82); the Inbox across the app and agent files (D-121, D-123, #80); modern UI (D-122, #79); AI-drafted supplier emails (D-120, #77); the Inbox (D-121, #78); each user connects their own Gmail (D-115, #72); undo "Sent it myself" (D-117, #73); Phase 5, POs created in Business Central (D-116, #75); the chat agent covers every automation (D-118, #74).
 
 Merged on 17 Dec 2026: supplier ordering plan and prototype (D-109, #66); supplier ordering Phase 1, what to order (D-110, #67); demand from BC sales orders and the Aramex correction (D-111, #68); price requests and returned sheets (D-112, #69); pick suppliers, confirm, order sheets and BC PO workbook (D-113, #70); supplier mail through Gmail (D-114, #71); each user's own Gmail (D-115, #72).
@@ -49,6 +51,21 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 ## Recent changes
 
 - **Fixed: Supplier ordering crashed in the demo after "Load sample activity"** (`fix-demo-ordering-round`). The sample rounds had no demand or netting, so the page couldn't open the latest one. They are now whole, with a test.
+- **Customer API and developer pages** (D-131, `developer-api`, based on `help-centre`): a read-only API to a workspace's own results and finance records, keys under Settings, Developers, documentation at `/developers`, and a listing for AI agents. Migration 23 runs by itself on the first request after the deploy. **Next:** the user confirms which plans include it; one call with a real key on the live site; the Power Query example tried in Excel.
+- **Help centre** (D-130, `help-centre`, based on `pricing-contact-legal`): articles for every screen at `/help`, with search, a one-page manual and a Help button in the app that opens the article for the current screen. **Next:** a developer area with a read-only API.
+- **Pricing, contact, privacy and terms** (D-129, `pricing-contact-legal`, based on `automation-marketing-pages` and `paywall-and-billing`): four public pages linked from the header, footer, sign-up form and cookie banner. The contact form emails the company and has a spam filter. Plans and prices are in `/llms.txt`. **Open:** a lawyer's check of the two legal texts. **Next:** a help centre.
+- **A public page for each automation** (D-128, `automation-marketing-pages`, based on `search-visibility-groundwork`): `/finance-automation` and five pages with demo pictures, linked from the header, footer, home page and `/llms.txt`, and listed in the sitemap. **Next:** pricing, contact, privacy and terms.
+- **Search and AI visibility groundwork** (D-126, `search-visibility-groundwork`): `/llms.txt`, AI crawlers named in `robots.txt`, page dates in the sitemap, `pnpm submit:search` for IndexNow, and public claims corrected (what AI sees, what Sawwi writes to Business Central). Five new tests. **Next:** marketing pages for the automations, a help centre, a developer area.
+- **Billing like Procupal's** (D-127, `paywall-and-billing`).
+  - **Customers:** pay monthly or yearly (two months free); keep their trial days when they pick a plan early; switch plan or period, or take back a cancellation, on Settings → Plan & billing; or ask for an invoice and pay by bank transfer. After a failed renewal the plan works for two more weeks, then the workspace is on Free until it's paid.
+  - **Emails:** trial or transfer-paid plan ending or ended, card payment failed, and a note to superadmins when someone asks for a plan.
+  - **Admin:** approving a plan request runs it for the month or year paid; the workspaces table shows "Transfer · until …", and plans paid by card can't be changed by hand there.
+  - **Fixed:** a first payment that never went through ended a running trial; a late event about an old subscription could end the current one; the admin page said no payment provider was connected.
+  - **Tests:** 21 new in `src/lib/stripe/billing.test.ts`, against an in-memory stand-in for Stripe (`fixtures/mock-stripe.ts`).
+  - **Checked in the browser** (production build, stand-in Stripe): trial, invoice request, checkout, return page, switching to Growth yearly, failed payment, cancellation, admin, home page prices, 375 px wide.
+  - **Not covered:** Stripe itself. No real key was used, so Stripe's own payment form and a real card payment are untested.
+  - **Waits for the user:** run `scripts/stripe-setup.mts` on the live Stripe account (docs/DEPLOY.md). Until then yearly plans can only be asked for by invoice, and monthly checkout needs valid `STRIPE_PRICE_*` as before.
+
 - **Handover package for Golden Scent** (D-124, `docs/handover-package-golden-scent`).
   - `docs/HANDOVER.md`: what Sawwi is, where it stands on 20 Dec 2026, what the package holds and leaves out, importing into Claude Code, running locally, the database, every external service to set up and what does not transfer, the living docs, a pruned roadmap and open items, tailoring and rebranding pointers, security notes.
   - `scripts/handover/build-package.sh` builds the package from a clean `main`: a Git bundle with the full history, the source tree, a generated `db/schema.sql` (`dump-schema.mts`, on an in-memory PGlite), the Claude context (`CLAUDE.md`, `AGENTS.md`, launch and settings files, the project memory notes), `.env.example`, a manifest with SHA-256 sums, and a zip. It refuses uncommitted changes and fails on any key-shaped string in the tree or the history.
@@ -703,7 +720,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 - **Supplier ordering from BC sales orders (D-111), to confirm:** which orders count as sleeping (now: every status, any age unless the minimum age is set; reserved or picked lines not excluded); whether BC stock should come off (now: no, it isn't per location in the API); how BC location codes map to Riyadh and Jeddah (Settings → location names).
 - **Supplier ordering Phase 1 defaults (D-110), to confirm:** demand from the uploaded sleeping-orders export; stock on hand from the file's own column; 30-day cut-off for open POs and invoices; file codes matched to BC items by item no., then barcode.
 - **Supplier ordering (D-109):** thirteen questions (the 13th added with the Aramex correction) in `docs/plans/supplier-ordering.md` §9, among them: demand source, whether stock is subtracted, open-PO cutoff (10 or 30 days), item code sent to suppliers, one PO per supplier × location, and BC's import format.
-- **Free plan limits (D-99):** 10 reconciliations, 25 purchase invoices, 2 teammates, 1 connection, no schedules, and 10 AI readings and 25 Ask Sawwi calls a day are placeholders, like the prices. Revisit them once paid plans start (`PLANS` in `lib/saas/plans.ts`).
+- **Free plan limits (D-99):** 10 reconciliations, 25 purchase invoices, 2 teammates, 1 connection, no schedules, and 10 AI readings and 25 Ask Sawwi calls a day are placeholders (the prices are final, D-127). Revisit them once paid plans start (`PLANS` in `lib/saas/plans.ts`).
 - **Barcodes in the client's BC:** are they in the item's GTIN field (Sawwi matches on it, D-62) or kept as Item References (Sawwi would need to read those too)?
 - **Purchase invoices against POs (D-88), for the client's BC partner:**
   - Is the client on Business Central or Dynamics 365 Finance & Operations? Sawwi's connector is Business Central only.

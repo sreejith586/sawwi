@@ -95,6 +95,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   usage: "Usage & cost",
   connections: "Connections",
   email: "Email",
+  developers: "Developers",
   admin: "Admin console",
   workspaces: "Workspaces",
   users: "Users",
