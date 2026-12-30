@@ -22,7 +22,8 @@ _Updated in every commit. Newest first within each section._
 
 | Work | Branch | PR | Owner |
 | --- | --- | --- | --- |
-| Search and AI visibility groundwork (D-126) | `search-visibility-groundwork` | this PR | Growth session |
+| Automation marketing pages (D-128) | `automation-marketing-pages` | this PR | Growth session |
+| Search and AI visibility groundwork (D-126) | `search-visibility-groundwork` | #84 | Growth session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | this PR | Handover session |
 | UI polish (on request) | `ui-polish` | — | U/UX session |
 | Handover package for Golden Scent (D-124) | `docs/handover-package-golden-scent` | #81 | Handover session |
@@ -48,6 +49,7 @@ Merged on 8 Nov 2026: Neon preview database cleanup (D-59, #39); Phase 8 (#25, #
 
 ## Recent changes
 
+- **A public page for each automation** (D-128, `automation-marketing-pages`, based on `search-visibility-groundwork`): `/finance-automation` and five pages with demo pictures, linked from the header, footer, home page and `/llms.txt`, and listed in the sitemap. **Next:** pricing, contact, privacy and terms.
 - **Search and AI visibility groundwork** (D-126, `search-visibility-groundwork`): `/llms.txt`, AI crawlers named in `robots.txt`, page dates in the sitemap, `pnpm submit:search` for IndexNow, and public claims corrected (what AI sees, what Sawwi writes to Business Central). Five new tests. **Next:** marketing pages for the automations, a help centre, a developer area.
 - **Handover package for Golden Scent** (D-124, `docs/handover-package-golden-scent`).
   - `docs/HANDOVER.md`: what Sawwi is, where it stands on 20 Dec 2026, what the package holds and leaves out, importing into Claude Code, running locally, the database, every external service to set up and what does not transfer, the living docs, a pruned roadmap and open items, tailoring and rebranding pointers, security notes.

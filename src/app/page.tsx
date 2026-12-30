@@ -7,6 +7,7 @@ import { MarketingFooter } from "@/components/marketing/footer";
 import { MarketingHeader } from "@/components/marketing/header";
 import { JsonLd } from "@/components/marketing/json-ld";
 import { softwareApplication } from "@/lib/seo/jsonld";
+import { AUTOMATIONS, AUTOMATIONS_BASE } from "@/lib/seo/automations";
 import { SOLUTIONS } from "@/lib/seo/solutions";
 import { TryDemoButton } from "@/components/demo/try-demo";
 import { buttonClass } from "@/components/ui";
@@ -244,6 +245,23 @@ export default function LandingPage() {
               Browse all {TEMPLATES.length} templates
             </Link>
           </p>
+        </div>
+      </section>
+
+      {/* Automations (D-128) */}
+      <section className="border-t border-border">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <SectionHeading eyebrow="Automation" title="Fewer entries to type, too" body="Sawwi prepares the entry from the document. A person approves it before it goes anywhere." />
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {AUTOMATIONS.map((a) => (
+              <li key={a.slug}>
+                <Link href={`${AUTOMATIONS_BASE}/${a.slug}`} className="block h-full rounded-2xl border border-border bg-surface p-6 hover:border-foreground/30">
+                  <h3 className="font-semibold tracking-tight">{a.name}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{a.description}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 

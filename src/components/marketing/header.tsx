@@ -6,9 +6,9 @@ import { getCurrentSession } from "@/lib/saas/session";
 import { LogoLockup } from "@/components/brand/logo";
 
 const SECTIONS = [
-  { href: "/#features", label: "Features" },
-  { href: "/#how", label: "How it works" },
-  { href: "/#templates", label: "Templates" },
+  { href: "/reconciliation", label: "Reconciliation" },
+  { href: "/finance-automation", label: "Automation" },
+  { href: "/reconciliation-templates", label: "Templates" },
   { href: "/#pricing", label: "Pricing" },
 ];
 

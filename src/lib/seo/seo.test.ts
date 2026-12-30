@@ -9,6 +9,8 @@ import { INDEXNOW_KEY } from "@/lib/site";
 import sitemap from "@/app/sitemap";
 import { CONNECTOR_COVERAGE, connectorsFor } from "./coverage";
 import { faqPage, jsonLdString } from "./jsonld";
+import { USE_CASES } from "@/lib/automation/use-cases";
+import { AUTOMATIONS, AUTOMATIONS_BASE } from "./automations";
 import { SOLUTIONS } from "./solutions";
 
 describe("SEO pages (D-47)", () => {
@@ -105,7 +107,7 @@ describe("SEO pages (D-47)", () => {
     expect(res.headers.get("content-type")).toContain("text/plain");
     const links = [...(await res.text()).matchAll(/\]\((https:[^)]+)\)/g)].map((m) => m[1]);
     const urls = new Set(sitemap().map((u) => u.url));
-    expect(links.length).toBe(SOLUTIONS.length + TEMPLATES.length);
+    expect(links.length).toBe(AUTOMATIONS.length + SOLUTIONS.length + TEMPLATES.length);
     for (const l of links) expect(urls.has(l), l).toBe(true);
   });
 
@@ -113,6 +115,18 @@ describe("SEO pages (D-47)", () => {
     for (const s of SOLUTIONS) {
       const c = CONNECTORS.find((x) => x.id === s.dataIn.connector);
       if (c) expect(Boolean(s.dataIn.writes), s.slug).toBe(Boolean(c.purchaseOrders));
+    }
+  });
+
+  it("has one page for every live automation, with a picture and text that fits (D-128)", () => {
+    expect(AUTOMATIONS.map((a) => a.useCase).sort()).toEqual(USE_CASES.filter((u) => u.status === "live").map((u) => u.id).sort());
+    const urls = sitemap().map((u) => u.url);
+    for (const a of AUTOMATIONS) {
+      expect(`${a.title} · Sawwi`.length, a.slug).toBeLessThanOrEqual(65);
+      expect(a.description.length, a.slug).toBeLessThanOrEqual(160);
+      expect(urls).toContain(`https://sawwiapp.ai${AUTOMATIONS_BASE}/${a.slug}`);
+      expect(existsSync(`public${a.image.src}`), a.image.src).toBe(true);
+      for (const r of a.related) expect(AUTOMATIONS.some((o) => o.slug === r), `${a.slug} → ${r}`).toBe(true);
     }
   });
 

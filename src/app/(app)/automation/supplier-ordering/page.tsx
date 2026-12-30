@@ -77,7 +77,7 @@ export default function SupplierOrderingPage({ searchParams }: { searchParams: P
         description={
           <>
           Pull today&apos;s open sales orders from Business Central, or upload the sleeping orders file. Sawwi takes off what is already in stock, invoiced by suppliers and on open purchase orders in Business Central,
-          and shows what is left to order, item by item and location by location. Then ask your suppliers for prices on it. Nothing is written to the ERP.
+          and shows what is left to order, item by item and location by location. Then ask your suppliers for prices on it. Nothing is written to the ERP until you confirm it in step 4.
           </>
         }
       />

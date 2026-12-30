@@ -1,4 +1,5 @@
 import { TEMPLATES } from "@/lib/templates/catalog";
+import { AUTOMATIONS, AUTOMATIONS_BASE } from "./automations";
 import { SOLUTIONS } from "./solutions";
 
 // Every public page search engines should list, with the day its text last changed (D-126).
@@ -11,10 +12,12 @@ const EDITED: Record<string, string> = { "magento-2": "2026-12-30", "dynamics-36
 
 const solutionDate = (slug: string) => EDITED[slug] ?? SOLUTIONS_UPDATED;
 
-export const PUBLIC_PAGES: { path: string; updated: string }[] = [
+export const PUBLIC_PAGES: { path: string; updated: string; images?: string[] }[] = [
   { path: "", updated: "2026-12-30" },
   { path: "/reconciliation", updated: SOLUTIONS_UPDATED },
   ...SOLUTIONS.map((s) => ({ path: `/reconciliation/${s.slug}`, updated: solutionDate(s.slug) })),
+  { path: AUTOMATIONS_BASE, updated: AUTOMATIONS.map((a) => a.updated).sort().at(-1)! },
+  ...AUTOMATIONS.map((a) => ({ path: `${AUTOMATIONS_BASE}/${a.slug}`, updated: a.updated, images: [a.image.src] })),
   { path: "/reconciliation-templates", updated: CATALOGUE_UPDATED },
   ...TEMPLATES.map((t) => ({ path: `/reconciliation-templates/${t.id}`, updated: CATALOGUE_UPDATED })),
   { path: "/signup", updated: SOLUTIONS_UPDATED },
