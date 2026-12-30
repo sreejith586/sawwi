@@ -1,3 +1,4 @@
+import { RESOURCES } from "@/lib/api/catalog";
 import { HELP_ARTICLES } from "@/lib/help";
 import { COMPANY } from "@/lib/company";
 import { PLANS, priceText } from "@/lib/saas/plans";
@@ -25,6 +26,11 @@ export function llmsText(origin: string): string {
     ...TEMPLATES.map((t) => `- [${t.title}](${origin}/reconciliation-templates/${t.id}): ${t.summary}`), "",
     "## Help", "",
     ...HELP_ARTICLES.map((a) => `- [${a.title}](${origin}/help/${a.slug}): ${a.description}`), "",
+    "## Developers", "",
+    `A read-only REST API gives a workspace its own ${RESOURCES.map((r) => r.title.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())).join(", ")}. It needs a key that a workspace owner or admin makes. It is part of the Growth and Enterprise plans and of the free trial.`, "",
+    `- [Getting started](${origin}/developers): keys, pages, limits, errors and code examples`,
+    `- [API reference](${origin}/developers/reference): every address, filter and field`,
+    `- [OpenAPI file](${origin}/api/v1/openapi.json)`, "",
     "## Company", "",
     `Sawwi is a product of ${COMPANY.legalName}, a company in the United Arab Emirates.`, "",
     `- [Contact](${origin}/contact): ask a question or talk about the Enterprise plan`,

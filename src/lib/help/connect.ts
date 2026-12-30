@@ -156,4 +156,25 @@ export const CONNECT: HelpArticle[] = [
     related: ["inbox", "supplier-ordering"],
     updated,
   },
+  {
+    slug: "api-keys",
+    nav: "Developers and API keys",
+    title: "Create an API key for your own systems",
+    description: "Let your ERP, dashboard, Excel or a script read your Sawwi results and finance records with a read-only API key.",
+    intro: "The Sawwi API gives your own systems your reconciliation results, exceptions, purchase invoices, settlements, COD remittances and supplier orders. It only reads.",
+    who: "Owners and admins, on the Growth and Enterprise plans and in the free trial",
+    where: { label: "Settings, Developers", path: "/settings/developers" },
+    sections: [
+      { h2: "Create a key", steps: ["Open **Settings**, **Developers**.", "Enter a name, such as the system that will use the key.", "Choose what it can read, and when it stops working.", "Choose **Create key**, then **Copy**. Sawwi shows the key only once.", "Give the key to your developer through a safe channel, with the address of the [documentation](/developers)."] },
+      { h2: "Stop a key", paras: ["Choose **Delete** next to the key, then **Delete key**. It stops at once. If you lose a key, delete it and create another."] },
+      { h2: "Check who uses what", paras: ["The list shows what each key can read, who made it and when it was last used. A key belongs to the workspace and keeps working when the person who made it leaves."], note: "Anyone with the key can read those records. Treat it like a password." },
+    ],
+    faqs: [
+      { q: "Can the API change anything in Sawwi?", a: "No. It can't add, change, approve, send or delete anything." },
+      { q: "Does it give out our files or emails?", a: "No. Uploaded files, emails, teammates and the sign-in details of your connections stay in Sawwi." },
+      { q: "What happens to our keys if we change to a plan without the API?", a: "They stop working, but stay in the list. They work again when you're back on a plan that includes it." },
+    ],
+    related: ["connections", "plan-and-billing"],
+    updated: "2026-12-30",
+  },
 ];

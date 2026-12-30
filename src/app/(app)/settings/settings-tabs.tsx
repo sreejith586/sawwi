@@ -9,6 +9,7 @@ const TABS = [
   { href: "/settings/usage", label: "Usage & cost" },
   { href: "/settings/connections", label: "Connections" },
   { href: "/settings/email", label: "Email" },
+  { href: "/settings/developers", label: "Developers" },
 ] as const;
 
 export function SettingsTabs({ static: isStatic = false }: { static?: boolean }) {

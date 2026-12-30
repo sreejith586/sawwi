@@ -1,3 +1,4 @@
+import { DEVELOPERS_UPDATED } from "@/lib/api/catalog";
 import { HELP_ARTICLES, HELP_UPDATED } from "@/lib/help";
 import { TEMPLATES } from "@/lib/templates/catalog";
 import { AUTOMATIONS, AUTOMATIONS_BASE } from "./automations";
@@ -25,6 +26,8 @@ export const PUBLIC_PAGES: { path: string; updated: string; images?: string[] }[
   { path: "/help", updated: HELP_UPDATED },
   { path: "/help/manual", updated: HELP_UPDATED },
   ...HELP_ARTICLES.map((a) => ({ path: `/help/${a.slug}`, updated: a.updated, images: a.image && [a.image.src] })),
+  { path: "/developers", updated: DEVELOPERS_UPDATED },
+  { path: "/developers/reference", updated: DEVELOPERS_UPDATED },
   { path: "/pricing", updated: "2026-12-30" },
   { path: "/contact", updated: "2026-12-30" },
   { path: "/privacy", updated: LEGAL_UPDATED },

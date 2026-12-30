@@ -1885,3 +1885,19 @@ One entry per decision. Add new entries at the bottom; never rewrite an old one.
   - The articles are in the sitemap and `/llms.txt`.
 - **Rejected alternatives:** a hosted help desk or documentation tool: another service and address, and texts that change apart from the code.
 - **Consequences:** a changed screen means changing its article, picture and date in the same pull request. A new screen fails a test until it has an article (`app-links.ts`). Pictures show demo data only, in `public/help/`.
+
+### D-131: A read-only customer API at /api/v1, with keys in Settings and public documentation at /developers
+- **Context:** the user asked for a developer area like the one on their other product, and chose (30 Dec 2026) what it shares: a workspace's own reconciliation results, exceptions, purchase invoices, marketplace settlements, COD remittances and supplier orders.
+- **Decision:**
+  - **One list drives everything.** `src/lib/api/catalog.ts` names every address, filter and field. The API's checks, the documentation, the OpenAPI file and the tests read it, and a test compares every answer with it.
+  - **Read only.** Uploaded files, file names, emails, teammates and connection details stay out.
+  - **Keys** are made and deleted by owners and admins under Settings, Developers (migration 23). Only a hash and the last four characters are stored. A key has a name, the areas it can read and an optional end date, and belongs to the workspace, not to its maker. At most 20 a workspace, none in the shared demo store.
+  - **One workspace only:** every statement in `read.ts` filters on the key's workspace first. Another workspace's record gets the same answer as one that doesn't exist.
+  - **120 calls a minute for each key,** counted in the key's own row, so there is no extra service.
+  - **Plans:** Growth, Enterprise and the free trial (`API_PLANS`), applied only while plans are switched on, like the other limits (D-99). This follows the user's other product and is an assumption until they confirm it.
+  - Exceptions are read for one reconciliation at a time, because they live inside its result. If it is run again between two pages, the reader is told to start over.
+  - `/.well-known/ai-catalog.json` and `/.well-known/ard.json` point AI agents to the API's description.
+- **Rejected alternatives:**
+  - signing in with a user's session: the access would end when that person leaves, and carry all their rights;
+  - an API that can also write: approvals must stay with a person.
+- **Consequences:** a new column stays private until someone adds it to the catalog. A change that breaks callers needs `/api/v2`.
